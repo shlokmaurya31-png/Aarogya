@@ -15,7 +15,7 @@ import { OPS_READERS, type OpsReader } from "@/lib/rag/opsReaders";
  * them (the visit brief's reason). Never another person's data: access is
  * decided again on every ask.
  */
-const STAFF_MODES: Record<string, string[]> = { DOCTOR: ["VISIT_BRIEF", "CHART_QA", "HEALTH_TIMELINE"], NURSE: ["CHART_QA", "NURSE_HANDOFF"] };
+const STAFF_MODES: Record<string, string[]> = { DOCTOR: ["VISIT_BRIEF", "CHART_QA", "HEALTH_TIMELINE"], NURSE: ["CHART_QA", "NURSE_HANDOFF"], PHARMACIST: ["CHART_QA"] };
 
 export async function GET(req: NextRequest) {
   return withApiErrors(async () => {

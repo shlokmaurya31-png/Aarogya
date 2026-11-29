@@ -6,11 +6,12 @@ import { Card } from "@/components/ui/Card";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useToastStore } from "@/store/useToastStore";
 import { ToastViewport } from "@/components/shared/ToastViewport";
+import { StaffAi } from "@/components/ai/StaffAi";
 
 interface Warning { id: string; rule: string; severity: string; message: string; acknowledgedAt: string | null }
 interface CurrentMed { id: string; drugName: string; dose: string; route: string; frequency: string }
 interface QueueOrder {
-  id: string; drugName: string; dose: string; route: string; frequency: string; status: string; isControlled: boolean; orderedAt: string;
+  id: string; patientId: string; drugName: string; dose: string; route: string; frequency: string; status: string; isControlled: boolean; orderedAt: string;
   patient: { fullName: string; uhid: string; allergies: { substance: string; severity: string }[]; problems: { diagnosis: string }[] };
   orderedBy: { user: { displayName: string } };
   safetyWarnings: Warning[];
@@ -23,6 +24,7 @@ export function PharmacyWorkspace() {
   const [dash, setDash] = useState<Dashboard | null>(null);
   const [queue, setQueue] = useState<QueueOrder[] | null>(null);
   const [statusFilter, setStatusFilter] = useState("PHARMACY_REVIEW");
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [reasonFor, setReasonFor] = useState<{ orderId: string; decision: string } | null>(null);
   const [reasonText, setReasonText] = useState("");
   const [dispenseFor, setDispenseFor] = useState<string | null>(null);
@@ -116,8 +118,11 @@ export function PharmacyWorkspace() {
               <div className="flex items-center gap-1.5">
                 {o.isControlled && <StatusPill label="Controlled" tone="amber" className="rounded-md" />}
                 <StatusPill label={o.status.replace("_", " ")} tone="neutral" className="rounded-md" />
+                {/* RAG Phase 6a (Part 1d): the patient's medication history through the AI, inside the dispensing window only. */}
+                <button type="button" onClick={() => setHistoryFor(historyFor === o.id ? null : o.id)} aria-expanded={historyFor === o.id} className="rounded-md border border-hairline px-2 py-0.5 text-[11px]">Medication history (AI)</button>
               </div>
             </div>
+            {historyFor === o.id && <div className="mt-2"><StaffAi surface="pharmacy" patientId={o.patientId} title={`Medication history: ${o.patient.fullName} (AI, cited, advisory)`} /></div>}
 
             {(o.patient.allergies.length > 0 || o.patient.problems.length > 0) && (
               <div className="mt-2 flex flex-wrap gap-1.5">

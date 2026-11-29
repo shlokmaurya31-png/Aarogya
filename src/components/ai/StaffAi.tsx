@@ -38,7 +38,8 @@ export function StaffAi({ surface, patientId, title }: { surface: StaffSurface; 
   const add = (t: StaffAiTool, label: string) => { tools.push(t); labels.push(label); };
   const modes = new Set(me.modes ?? []);
   if (patientId) {
-    if (modes.has("CHART_QA")) add({ kind: "RECORD", mode: "CHART_QA", patientId, withKnowledge: !!me.knowledge }, "Ask about the chart");
+    // RAG Phase 6a (Part 1d): on the pharmacy screen, chart Q&A is the medication history (the server reads medicines only).
+    if (modes.has("CHART_QA")) add({ kind: "RECORD", mode: "CHART_QA", patientId, withKnowledge: !!me.knowledge, ...(surface === "pharmacy" ? { placeholder: "e.g. Which medicines has this patient been on?" } : {}) }, surface === "pharmacy" ? "Medication history" : "Ask about the chart");
     if (modes.has("VISIT_BRIEF")) add({ kind: "RECORD", mode: "VISIT_BRIEF", patientId, appointmentId: me.appointmentId }, "Visit brief");
     if (modes.has("NURSE_HANDOFF")) add({ kind: "RECORD", mode: "NURSE_HANDOFF", patientId }, "Nurse handoff");
   }
