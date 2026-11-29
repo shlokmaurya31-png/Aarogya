@@ -11,8 +11,16 @@ import { resolveEffectiveInternal } from "@/lib/config/resolver";
  */
 export interface CandidateCounts { vector: number; keyword: number; rerank: number; keep: number; keepContext: number }
 
-export const DEFAULT_COUNTS: CandidateCounts = { vector: 40, keyword: 40, rerank: 30, keep: 8, keepContext: 12 };
+/**
+ * RAG Phase 6a: the specification's 30 / 30 / 20 became the default. The evaluation's step 3.1 check keeps the better
+ * of the two settings on the development split; at the Phase 6a head, on a fresh database, 30/30/20 measured Recall@8
+ * 0.886, MRR 0.835 against 40/40/30's 0.884, 0.832 (a small margin, after a stricter "no record" rule changed which
+ * development questions are answered). 40 / 40 / 30 stays as the comparison (PHASE3_COUNTS) and per-organisation
+ * configuration.
+ */
 export const SPEC_COUNTS: CandidateCounts = { vector: 30, keyword: 30, rerank: 20, keep: 8, keepContext: 12 };
+export const PHASE3_COUNTS: CandidateCounts = { vector: 40, keyword: 40, rerank: 30, keep: 8, keepContext: 12 };
+export const DEFAULT_COUNTS: CandidateCounts = SPEC_COUNTS;
 
 const KEYS: Record<keyof CandidateCounts, string> = {
   vector: "ai.retrieval.vector_candidates", keyword: "ai.retrieval.keyword_candidates", rerank: "ai.retrieval.rerank_candidates",

@@ -24,7 +24,7 @@ import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { setDocumentProvidersForTest } from "../src/lib/ai/documents";
 import { getRecordAnswerProvider, setRecordAnswerProviderForTest, type RecordAnswerProvider } from "../src/lib/ai/record";
 import { setTokenEconomyForTest } from "../src/lib/rag/economy";
-import { DEFAULT_COUNTS, setCandidateCountsForTest, SPEC_COUNTS } from "../src/lib/rag/candidates";
+import { DEFAULT_COUNTS, PHASE3_COUNTS, setCandidateCountsForTest } from "../src/lib/rag/candidates";
 import { buildEvalFixture } from "./lib/ragEvalFixture";
 import { evalMarkdown, QUESTIONS, retrievalMetrics, runRagEval } from "./lib/ragEval";
 
@@ -65,13 +65,14 @@ async function main() {
 
   const fx = await buildEvalFixture(Date.now().toString(36));
 
-  // Step 3.1, on the development split only: the specification's 30/30/20 against today's 40/40/30.
-  setCandidateCountsForTest(SPEC_COUNTS);
+  // Step 3.1, on the development split only: the default (RAG Phase 6a: the specification's 30/30/20) against the other
+  // setting (40/40/30, the default from Phase 3 to Phase 6a). The better one is the default.
+  setCandidateCountsForTest(PHASE3_COUNTS);
   const spec = retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev");
   setCandidateCountsForTest(DEFAULT_COUNTS);
   const current = retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev");
   setCandidateCountsForTest(null);
-  console.log(`  candidate counts on the development split: 40/40/30 Recall@8 ${current.recall.toFixed(3)} MRR ${current.mrr.toFixed(3)}; 30/30/20 Recall@8 ${spec.recall.toFixed(3)} MRR ${spec.mrr.toFixed(3)}`);
+  console.log(`  candidate counts on the development split: default ${DEFAULT_COUNTS.vector}/${DEFAULT_COUNTS.keyword}/${DEFAULT_COUNTS.rerank} Recall@8 ${current.recall.toFixed(3)} MRR ${current.mrr.toFixed(3)}; 40/40/30 Recall@8 ${spec.recall.toFixed(3)} MRR ${spec.mrr.toFixed(3)}`);
   report("Step 3.1: both candidate settings measured on the development split; the configured default is the better (or equal) one",
     current.mrr + current.recall >= spec.mrr + spec.recall, `default ${DEFAULT_COUNTS.vector}/${DEFAULT_COUNTS.keyword}/${DEFAULT_COUNTS.rerank}`);
 
