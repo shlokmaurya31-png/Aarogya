@@ -16,7 +16,7 @@ const TONES = {
   success: "text-success bg-success/12 border-success/25",
   warning: "text-warning bg-warning/12 border-warning/25",
   danger: "text-danger bg-danger/12 border-danger/25",
-  critical: "text-critical bg-critical/14 border-critical/30 font-semibold",
+  critical: "text-critical-text bg-critical/14 border-critical/30 font-semibold",
   info: "text-info bg-info/12 border-info/25",
   pending: "text-text-secondary bg-fill-muted border-hairline",
   // legacy color aliases -> mapped to roles
