@@ -61,8 +61,12 @@ export async function aiDecision(personId: string): Promise<"GRANTED" | "DECLINE
  * nothing more. REAL data needs the switch on AND the Person's AI_ASSISTANCE
  * consent (a facility record's Person is its ACTIVE link's; a record with no
  * Person can't consent, so it is refused).
+ *
+ * RAG Phase 6b: `explicitConsent` — the AI answering a person (their own records, a proxy's, the portal assistant) is
+ * OFF until the person turns it on: their GRANTED decision is needed, synthetic data included (CONSENT_REQUIRED
+ * otherwise). Indexing and the staff paths keep the rule above.
  */
-export async function mayUseAiOver(owner: AiDataOwner, env = process.env): Promise<{ allowed: true; real: boolean; personId: string | null } | { allowed: false; reason: AiRefusal }> {
+export async function mayUseAiOver(owner: AiDataOwner, env = process.env, opts: { explicitConsent?: boolean } = {}): Promise<{ allowed: true; real: boolean; personId: string | null } | { allowed: false; reason: AiRefusal }> {
   if ("personId" in owner) {
     const person = await prisma.person.findUnique({ where: { id: owner.personId }, select: { status: true, dataClassification: true } });
     if (!person) return { allowed: false, reason: "NOT_FOUND" };
@@ -70,6 +74,7 @@ export async function mayUseAiOver(owner: AiDataOwner, env = process.env): Promi
     const decision = await aiDecision(owner.personId);
     if (decision === "DECLINED") return { allowed: false, reason: "AI_DECLINED" };
     if (decision === "LAPSED") return { allowed: false, reason: "AI_CONSENT_LAPSED" };
+    if (opts.explicitConsent && decision !== "GRANTED") return { allowed: false, reason: "CONSENT_REQUIRED" };
     if (person.dataClassification === "SYNTHETIC") return { allowed: true, real: false, personId: owner.personId };
     if (!realDataEnabled(env)) return { allowed: false, reason: "REAL_DATA_DISABLED" };
     return decision === "GRANTED" ? { allowed: true, real: true, personId: owner.personId } : { allowed: false, reason: "CONSENT_REQUIRED" };
@@ -87,8 +92,8 @@ export async function mayUseAiOver(owner: AiDataOwner, env = process.env): Promi
 }
 
 /** The AI's gate: a permit (the only way to call an embedding or answer provider), or a closed refusal. */
-export async function aiAssistancePermit(owner: AiDataOwner, env = process.env): Promise<{ allowed: true; permit: AiPermit; real: boolean; personId: string | null } | { allowed: false; reason: AiRefusal }> {
-  const r = await mayUseAiOver(owner, env);
+export async function aiAssistancePermit(owner: AiDataOwner, env = process.env, opts: { explicitConsent?: boolean } = {}): Promise<{ allowed: true; permit: AiPermit; real: boolean; personId: string | null } | { allowed: false; reason: AiRefusal }> {
+  const r = await mayUseAiOver(owner, env, opts);
   if (!r.allowed) return r;
   const subject = "personId" in owner ? `person:${owner.personId}` : `patient:${owner.patientId}`;
   return { ...r, permit: issueAiPermit(subject, r.real) };

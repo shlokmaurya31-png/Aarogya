@@ -7,7 +7,7 @@ import type { AiModelKey } from "@/lib/ai/models";
  * mode's prompt and refusal rules (§9.9).
  */
 /** RAG Phase 3, step 3.4: KNOWLEDGE_QA answers from the organisation's approved documents in force (knowledgeAsk.ts), never about a patient. */
-export const AI_MODES = ["VISIT_BRIEF", "CHART_QA", "NURSE_HANDOFF", "EXPLAIN_REPORT", "HEALTH_TIMELINE", "PREVISIT_QUESTIONS", "KNOWLEDGE_QA"] as const;
+export const AI_MODES = ["VISIT_BRIEF", "CHART_QA", "NURSE_HANDOFF", "EXPLAIN_REPORT", "HEALTH_TIMELINE", "PREVISIT_QUESTIONS", "KNOWLEDGE_QA", "PATIENT_QA"] as const;
 export type AiMode = (typeof AI_MODES)[number];
 
 export type AiAudience = "STAFF" | "PATIENT";
@@ -40,6 +40,8 @@ export const MODES: Record<AiMode, ModeSpec> = {
   HEALTH_TIMELINE: { audience: "PATIENT", keep: 12, context: true, model: "health_timeline", threshold: "ai.threshold.health_timeline", defaultThreshold: 550, maxWords: 450 },
   KNOWLEDGE_QA: { audience: "STAFF", keep: 8, context: false, model: "knowledge_qa", threshold: "ai.threshold.knowledge_qa", defaultThreshold: 550, maxWords: 200 },
   PREVISIT_QUESTIONS: { audience: "PATIENT", keep: 8, context: false, model: "previsit_questions", threshold: "ai.threshold.previsit_questions", defaultThreshold: 550, maxWords: 200 },
+  // RAG Phase 6b: a person's (or their proxy's) question about their own records, uploads included, in plain language.
+  PATIENT_QA: { audience: "PATIENT", keep: 8, context: false, model: "patient_qa", threshold: "ai.threshold.patient_qa", defaultThreshold: 550, maxWords: 200 },
 };
 
 export function isAiMode(m: unknown): m is AiMode {

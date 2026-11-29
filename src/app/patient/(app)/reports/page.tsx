@@ -44,7 +44,7 @@ export default function ReportsPage() {
           </ul>
         )}
       </Card>
-      {explaining && <PatientAi key={explaining} modes={["EXPLAIN_REPORT"]} documentId={explaining.split(":").slice(1).join(":")} title="Explain this report (AI, advisory — not a diagnosis)" />}
+      {explaining && <PatientAi key={explaining} modes={["EXPLAIN_REPORT"]} documentId={explaining.split(":").slice(1).join(":")} />}
     </div>
   );
 }

@@ -96,7 +96,7 @@ async function gate(actor: ChatActor): Promise<{ real: boolean; personId: string
       if (!realDataEnabled()) throw new AskError(403, "AI_REAL_DATA_DISABLED");
       throw new AskError(403, "AI_CONSENT_REQUIRED");
     }
-    const g = await mayUseAiOver({ personId });
+    const g = await mayUseAiOver({ personId }, process.env, { explicitConsent: true });
     if (!g.allowed) throw new AskError(403, `AI_${g.reason}`);
     const language = (await prisma.person.findUnique({ where: { id: personId }, select: { preferredLanguage: true } }))?.preferredLanguage ?? "en";
     return { real: g.real, personId, organizationId: null, facilityId: null, language };

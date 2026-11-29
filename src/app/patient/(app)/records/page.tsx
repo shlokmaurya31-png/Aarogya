@@ -18,7 +18,8 @@ export default function RecordsPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-[18px] font-semibold">Your health record</h1>
-      <PatientAi modes={["HEALTH_TIMELINE", "PREVISIT_QUESTIONS"]} />
+      {/* RAG Phase 6b: questions about my own records (uploads included), the timeline, questions for my visit. */}
+      <PatientAi modes={["PATIENT_QA", "HEALTH_TIMELINE", "PREVISIT_QUESTIONS"]} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>

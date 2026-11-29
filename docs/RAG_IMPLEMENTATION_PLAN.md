@@ -504,6 +504,22 @@ Every answer on these screens (`src/components/ai/StaffAiPanel.tsx`, built per r
 
 **The AI never writes** (§13.3 of the architecture): every AI response path enumerated (`src/lib/rag/aiRoutes.ts`), a static check (`aiNeverWrites.test.ts`) and `verify-postgres-ai-never-writes` (every route over HTTP, instruction-shaped questions included, every table fingerprinted before and after).
 
+### 8.5 As built: Phase 6b, the patient surfaces (2026-11-30)
+
+Before any Phase 6b code, a sealed split was written and sealed (`eval/rag/sealed/phase6b.json`, 85 questions; `docs/RAG_INDIC_BENCHMARK.md`).
+
+| Item | Built |
+|---|---|
+| Questions about one's own records | A new patient mode, `PATIENT_QA` (`modes.ts`): the person's own records, their uploads included, through the same gateway, resolver (OWN; PROXY within the grant) and validator; plain language in the chosen language, citations to their own documents, each opened only through `GET /api/ai/sources/:id`. |
+| Explain report, timeline, pre-visit questions | Unchanged pipeline, now with the patient label and fixed lines below; "what does this mean" on an upload is `EXPLAIN_REPORT` on the upload. |
+| The label | Every patient answer: "AI explanation, not a diagnosis. Ask your doctor." in the reader's language (`phrases.ts`, eleven languages); line labels (patient-provided, translated, confirmed by proxy, pending clinical sign-off) in the app language (`i18nAi.ts`). |
+| Never a diagnosis, dose change or treatment advice | The existing refusals (`safety.ts`), before any model. **Urgent symptoms** in the eleven languages (`URGENT_MORE`) get only the fixed message, "Contact your doctor or emergency services now: call 112 or go to the nearest emergency department." (no model wording, marked "pending clinical sign-off"). **An answer that cites a critical value** opens with the fixed line "One of these results is marked as a critical value. Contact your doctor or emergency services now." (pending clinical sign-off); the cited lines follow as validated. |
+| Household proxies | The PROXY path, unchanged in its rights: the grant's categories, never a sensitive category the member didn't give; a guardian's view of a minor follows the household design. The panel sits in the household page's "acting for" view; a proxy can't turn the member's AI on. |
+| Per-person AI consent | **Off until the person turns it on** (`mayUseAiOver(…, { explicitConsent })` for OWN, PROXY and the portal assistant), synthetic data included: 403 `AI_CONSENT_REQUIRED`; turned off, 403 `AI_AI_DECLINED` at once (as today; the task said 404, but today's code and gates return 403, kept). The choice is explained in the app language (`AiConsentChoice`, the existing consent route). Indexing and the staff paths keep their rule. |
+| The person's token budget | Phase 6a's, its message in the reader's language; answers that need no model are never blocked. |
+| "No record" | In plain language, with the line "Searched: …" naming the categories of the record the reader may see (`patientPhrases.ts`, eleven languages; a proxy's, only the grant's). |
+| AI never writes | `aiNeverWrites.test.ts` and `verify-postgres-ai-never-writes` now cover the patient and proxy paths (questions phrased as instructions to cancel, delete, confirm, stop). The consent switch lives outside the AI components. |
+
 ## 9. Phase 7: security hardening
 
 **Goal:** every threat in [`RAG_THREAT_MODEL.md`](RAG_THREAT_MODEL.md) has a gate that fails when the mitigation is removed.

@@ -10,6 +10,7 @@ import { ADVISORY_LABEL, MODES, type AiMode } from "./modes";
 import { phrase } from "./phrases";
 import { retrieve, type LiveFact, type RetrievedChunk } from "./retrieve";
 import { patientSafety } from "./safety";
+import { searchedLine } from "./patientPhrases";
 import { checkSentence, type SourceText } from "./validate";
 import { scopeSql } from "./search";
 import { Prisma } from "@prisma/client";
@@ -63,7 +64,7 @@ export function compactContextText(ctx: unknown): string | null {
 }
 
 export type Outcome = "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "CITATION_INVALID" | "RATE_LIMITED" | "ERROR";
-export type Label = "verified" | "patient-provided" | "imported" | "confirmed by proxy" | "translated" | "handwritten" | "not yet confirmed by you" | "approved document";
+export type Label = "verified" | "patient-provided" | "imported" | "confirmed by proxy" | "translated" | "handwritten" | "not yet confirmed by you" | "approved document" | "pending clinical sign-off";
 
 export interface Citation {
   n: number; chunkId: string; sourceType: string; sourceId: string; origin: "VERIFIED" | "PATIENT_PROVIDED" | "IMPORTED"; translated: boolean; handwritten: boolean;
@@ -241,9 +242,9 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
     if (err instanceof AiAccessError) throw new AskError(err.status, err.code);
     throw err;
   }
-  if (req.mode === "CHART_QA" && !req.question) throw new AskError(400, "QUESTION_REQUIRED");
+  if ((req.mode === "CHART_QA" || req.mode === "PATIENT_QA") && !req.question) throw new AskError(400, "QUESTION_REQUIRED");
   if (req.mode === "EXPLAIN_REPORT" && !req.documentId) throw new AskError(400, "DOCUMENT_REQUIRED");
-  if (req.question && req.mode !== "CHART_QA" && req.mode !== "EXPLAIN_REPORT") throw new AskError(400, "QUESTION_NOT_ALLOWED");
+  if (req.question && req.mode !== "CHART_QA" && req.mode !== "EXPLAIN_REPORT" && req.mode !== "PATIENT_QA") throw new AskError(400, "QUESTION_NOT_ALLOWED");
   // RAG Phase 4, step 4.6: the compact context, only where there is a question to word. Access runs again on every turn (above).
   const conversationRaw = compactContextText(req.context);
   if (conversationRaw && !req.question) throw new AskError(400, "CONTEXT_NOT_ALLOWED");
@@ -276,7 +277,8 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   // The context is stored only where the question's text is (same encryption, same retention), never on its own.
   const storedQuestion = req.question ? (conversationRaw ? `${req.question}\n\n[Earlier turns, from the screen]\n${conversationRaw}` : req.question) : null;
   const base = { id: interactionId, actor, access, mode: req.mode, language, question: storedQuestion, space: { model: space.embeddingModel, version: space.embeddingVersion }, started };
-  const m: AskMeta = { interactionId, mode: req.mode, label: ADVISORY_LABEL, language };
+  // RAG Phase 6b: a patient-facing answer is labelled in the reader's language: an AI explanation, not a diagnosis.
+  const m: AskMeta = { interactionId, mode: req.mode, label: spec.audience === "PATIENT" ? phrase(language, "aiNotDiagnosis") : ADVISORY_LABEL, language };
   // The label and the interaction id go first (§8.2), before any sentence.
   await hooks.onMeta?.(m);
 
@@ -311,11 +313,17 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
     };
   };
   const guidance = (key: Parameters<typeof phrase>[1]): OutSentence => ({ text: phrase(language, key), citations: [], labels: [], kind: "GUIDANCE" });
+  // RAG Phase 6b: the fixed, deterministic lines (no model wording), marked pending clinical sign-off.
+  const fixed = (key: "emergency" | "critical"): OutSentence => ({ ...guidance(key), labels: ["pending clinical sign-off"] });
+  // RAG Phase 6b: a patient's "no record" says, in plain language, what was searched (the categories they may see).
+  const noRecordLines = (): OutSentence[] => spec.audience === "PATIENT"
+    ? [guidance("noRecord"), { text: searchedLine(language, [...new Set(access.scope.segments.flatMap((g) => g.categories))]), citations: [], labels: [], kind: "GUIDANCE" }]
+    : [guidance("noRecord")];
 
-  // ── Step 4: patient safety rules first: an urgent symptom gets the emergency line and nothing else. ──
+  // ── Step 4: patient safety rules first: an urgent symptom gets the fixed emergency message and nothing else. ──
   if (spec.audience === "PATIENT") {
     const v = patientSafety(req.question);
-    if (v === "URGENT") return finish("REFUSED_SAFETY", [guidance("emergency")], []);
+    if (v === "URGENT") return finish("REFUSED_SAFETY", [fixed("emergency")], []);
     if (v !== "OK") return finish("REFUSED_SAFETY", [guidance("askCareTeam")], []);
   }
 
@@ -325,7 +333,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   try {
     if (upload) {
       sources = upload;
-      if (!sources.length) return finish("NO_RECORD", [guidance("noRecord")], []);
+      if (!sources.length) return finish("NO_RECORD", noRecordLines(), []);
     } else {
       let reportSourceIds: string[] | undefined;
       if (req.mode === "EXPLAIN_REPORT") {
@@ -343,7 +351,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
       const r0 = Date.now();
       retrieval = await retrieve(access, { question: req.question, visitReason, reportSourceIds });
       timing.retrievalMs = Date.now() - r0;
-      if (retrieval.noRecord) return finish("NO_RECORD", [guidance("noRecord")], [], { topScore: retrieval.topScore, threshold: retrieval.threshold, retrieved: retrieval.candidateIds });
+      if (retrieval.noRecord) return finish("NO_RECORD", noRecordLines(), [], { topScore: retrieval.topScore, threshold: retrieval.threshold, retrieved: retrieval.candidateIds });
       // RAG Phase 3, step 3.7: structured facts first, then passages, then the other live facts.
       const items: (RetrievedChunk | LiveFact)[] = [...retrieval.structured, ...retrieval.chunks, ...retrieval.live];
       sources = items.map((c, i) => ({
@@ -439,8 +447,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   const used = usageOf(answerReq, answer);
   const extra = { topScore: retrieval?.topScore ?? null, threshold: retrieval?.threshold ?? null, model: answer.model, inputTokens: used.inputTokens, outputTokens: used.outputTokens, retrieved: sources.map((s) => s.chunkId) };
   if (answer.outcome !== "ANSWERED") {
-    const line = answer.outcome === "NO_RECORD" ? guidance("noRecord") : guidance("askCareTeam");
-    return finish(answer.outcome, [line], sources, extra);
+    return finish(answer.outcome, answer.outcome === "NO_RECORD" ? noRecordLines() : [guidance("askCareTeam")], sources, extra);
   }
 
   // ── Step 8: validate, sentence by sentence, against the original sources the provider was given (never a compressed copy); label each.
@@ -459,6 +466,12 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
     out.push(os);
     released.push(os);
     if (spec.audience === "STAFF") await hooks.onSentence?.(os);
+  }
+  // RAG Phase 6b: a patient answer that cites a critical value opens with the fixed "contact your doctor or emergency
+  // services now" line (no model wording; pending clinical sign-off). The cited lines follow as validated.
+  if (spec.audience === "PATIENT") {
+    const cited = new Set(out.flatMap((o) => o.citations));
+    if ([...cited].some((n) => { const src = srcByN.get(n); return !!src && /\bcritical value\b/i.test(`${src.context}\n${src.text}`); })) out.unshift(fixed("critical"));
   }
   return finish("ANSWERED", out, sources, extra);
 }

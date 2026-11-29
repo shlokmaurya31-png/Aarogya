@@ -25,7 +25,7 @@ import { analyteAliases, panelIn } from "./clinicalAbbreviations";
 export type Intent = "STRUCTURED_LOOKUP" | "NARRATIVE" | "MIXED" | "KNOWLEDGE" | "OPERATIONAL" | "UNSUPPORTED";
 export type ReaderId = "VITALS" | "LAB_LATEST" | "LAB_TREND" | "ORDERS_PENDING" | "ENCOUNTER_CURRENT" | "PROBLEMS" | "ALLERGIES" | "MEDICINES";
 export type VitalKind = "BP" | "HR" | "SPO2" | "TEMP" | "RR" | "PAIN";
-export type RouteMode = "VISIT_BRIEF" | "CHART_QA" | "NURSE_HANDOFF" | "EXPLAIN_REPORT" | "HEALTH_TIMELINE" | "PREVISIT_QUESTIONS" | "KNOWLEDGE_QA";
+export type RouteMode = "VISIT_BRIEF" | "CHART_QA" | "NURSE_HANDOFF" | "EXPLAIN_REPORT" | "HEALTH_TIMELINE" | "PREVISIT_QUESTIONS" | "KNOWLEDGE_QA" | "PATIENT_QA";
 
 export interface RetrievalPlan {
   intent: Intent;

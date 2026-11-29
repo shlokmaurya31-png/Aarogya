@@ -103,6 +103,7 @@ const DEFAULT_QUERY: Record<AiMode, string> = {
   EXPLAIN_REPORT: "report result value reference range findings impression",
   HEALTH_TIMELINE: "visits diagnoses results procedures medicines discharge",
   PREVISIT_QUESTIONS: "diagnoses results medicines follow up",
+  PATIENT_QA: "",
   KNOWLEDGE_QA: "",
 };
 

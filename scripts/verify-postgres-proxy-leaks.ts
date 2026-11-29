@@ -24,7 +24,7 @@ import { parseSensitive, revokeGrantAsMember } from "../src/lib/household/grants
 import { askAi, AskError } from "../src/lib/rag/ask";
 import { reindexPerson } from "../src/lib/rag/indexer";
 import { PUNE, drain, lab, notFound, refused, reporter, staff, tag } from "./lib/shareFixture";
-import { child, manager } from "./lib/householdFixture";
+import { child, guardianAiConsent, manager } from "./lib/householdFixture";
 
 const { report, done } = reporter();
 process.env.AI_TEXT_KEY_VERSION = "1";
@@ -60,6 +60,9 @@ async function main() {
   report("…but not the HIV result or the psychiatric diagnosis (no opt-in)", !yv.includes(canary("hivy")) && !yv.includes(canary("psyy")));
   const ask = (userId: string, patientId: string, mode: "HEALTH_TIMELINE" | "CHART_QA" = "HEALTH_TIMELINE") =>
     askAi({ kind: "PATIENT", userId }, { mode, patientId, memberPersonId: patientId ? undefined : undefined } as never).then((r) => JSON.stringify(r), (e) => (e instanceof AskError ? `refused ${e.status}` : `error ${e}`));
+  // RAG Phase 6b: the children's AI is off until the guardian turns it on.
+  await guardianAiConsent(M, young.childPersonId);
+  await guardianAiConsent(M, teen.childPersonId);
   const ai = await ask(M.userId, y.patientId);
   report("The AI (USE_AI): the guardian's timeline answers, without the sensitive canaries", !ai.startsWith("refused") && !ai.includes(canary("hivy")) && !ai.includes(canary("psyy")));
   // Opt in for the 9-year-old (allowed under 12).

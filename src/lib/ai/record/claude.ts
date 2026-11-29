@@ -41,6 +41,7 @@ const KNOWLEDGE_COMMON = [
 
 const BY_MODE: Record<AiMode, string> = {
   VISIT_BRIEF: "Write a visit brief for the doctor: the history relevant to the visit's reason, in SOAP order (subjective, objective, assessment, plan so far). Short sentences, one fact each. A draft to read, not a note.",
+  PATIENT_QA: "Answer the person's question about their own records in plain, everyday language in the requested language, in at most 200 words, only from the sources, citing each fact. Never a diagnosis, a dose change or treatment advice; for those, say to ask their doctor. When the sources do not answer the question, say so.",
   CHART_QA: "Answer the clinician's question directly in at most 150 words. When the latest value is asked for, give the newest and say when it was recorded; when a value was amended, give the amended one.",
   NURSE_HANDOFF: "Write a nursing handoff: situation, changes since the last handoff (or the last 12 hours), due and missed doses, pending results, lines and devices, risks. Short sentences, one fact each.",
   EXPLAIN_REPORT: "Explain this one report to the patient in plain language, in the requested language: what each value or finding is, and whether the report's own reference range marks it out of range. Never diagnose, never interpret symptoms, never suggest starting, stopping or changing a medicine or dose. For anything else, a GUIDANCE sentence asking them to ask their care team (outcome REFUSED_SAFETY if that is all you can say).",

@@ -46,11 +46,12 @@ test("patient: upload, review, timeline, explain", async ({ page }) => {
   await page.goto("/patient/reports");
   const report = page.locator("li", { hasText: f.sampleTitle });
   await report.getByRole("button", { name: "Explain" }).click();
-  const ai = page.locator("section[aria-label]").filter({ has: page.getByRole("tab", { name: "Explain this report" }) });
-  await ai.getByRole("tab", { name: "Explain this report" }).click();
+  // RAG Phase 6b: the AI is off until the person turns it on; then the explanation, labelled as one (not a diagnosis).
+  await page.getByRole("button", { name: "Turn on AI explanations" }).click();
+  const ai = page.getByRole("region", { name: "AI explanations of my records" });
   await ai.getByRole("button", { name: "Generate" }).click();
-  await expect(ai.getByText(/AI-generated/i)).toBeVisible();
+  await expect(ai.getByText("AI explanation, not a diagnosis. Ask your doctor.")).toBeVisible();
   await expect(ai.locator("ol li").first()).toBeVisible();
   await expect(ai.locator("ol li sup").first()).toBeVisible();
-  await expect(ai.getByText("Sources")).toBeVisible();
+  await expect(ai.getByText("Sources (your records)")).toBeVisible();
 });

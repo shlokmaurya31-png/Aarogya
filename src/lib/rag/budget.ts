@@ -26,6 +26,7 @@ export const MODE_BUDGETS: Record<AiMode, ModeBudget> = {
   KNOWLEDGE_QA: { query: 250, history: 300, context: 3000 },
   EXPLAIN_REPORT: { query: 250, history: 300, context: 4000 },
   PREVISIT_QUESTIONS: { query: 0, history: 0, context: 3000 },
+  PATIENT_QA: { query: 250, history: 0, context: 3000 },
   VISIT_BRIEF: { query: 0, history: 0, context: 8000 },
   NURSE_HANDOFF: { query: 0, history: 0, context: 8000 },
   HEALTH_TIMELINE: { query: 0, history: 0, context: 8000 },
