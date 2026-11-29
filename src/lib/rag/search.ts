@@ -14,7 +14,7 @@ import { QUERY_SCRIPTS, transliterateLatin } from "./romanize";
  * a request is about one patient, so this is a scan over that patient's rows
  * (the latency gate holds it under 150 ms at p95 for 20,000 chunks).
  */
-export interface Candidate { chunkId: string; vectorRank: number | null; similarity: number | null; keywordRank: number | null; keywordScore: number | null; matchedTerms: number; /** RAG Phase 6a: the passage text's md5, for a deterministic tie-break. */ tieKey?: string }
+export interface Candidate { chunkId: string; vectorRank: number | null; similarity: number | null; keywordRank: number | null; keywordScore: number | null; matchedTerms: number; /** RAG Phase 6a: the passage's source id and chunk number, for a deterministic tie-break. */ tieKey?: string }
 
 export interface EmbeddingSpaceRef { model: string; version: number }
 
@@ -128,12 +128,17 @@ export async function withoutExactLatin(db: Pick<typeof prisma, "$queryRaw">, wh
  */
 export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, table = "RagChunk"): Prisma.Sql {
   const T = Prisma.raw(`"${table}"`);
+  // RAG Phase 6a: the tie-break (see the end of this function): the source and chunk number in the index; another table
+  // (the Indic benchmark's) has only its row id, which is its insertion order.
+  const indexTable = table === "RagChunk";
+  const tie = indexTable ? Prisma.raw(`c."sourceId", c."chunkNo", c."id"`) : Prisma.raw(`c."id"`);
+  const tieKey = indexTable ? Prisma.raw(`c."sourceId" || ':' || lpad(c."chunkNo"::text, 6, '0')`) : Prisma.raw(`c."id"`);
   const parts: Prisma.Sql[] = [];
   const tsMatcher = (column: string, config: "simple" | "english", tsq: string, weight: number) => {
     if (!tsq) return;
     const col = Prisma.raw(`c."${column}"`);
     // ts_rank, not ts_rank_cd: over 20,000 matching rows a common word made cover density cost ~50 ms against ~13 (RAG Phase 3 latency gate).
-    parts.push(Prisma.sql`(SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(${col}, q) DESC, md5(c."text"), c."id") AS r, ${weight}::float8 AS w FROM ${T} c, to_tsquery(${config}::regconfig, ${tsq}) q WHERE ${col} @@ q AND ${where} ORDER BY ts_rank(${col}, q) DESC, md5(c."text"), c."id" LIMIT ${limit})`);
+    parts.push(Prisma.sql`(SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(${col}, q) DESC, ${tie}) AS r, ${weight}::float8 AS w FROM ${T} c, to_tsquery(${config}::regconfig, ${tsq}) q WHERE ${col} @@ q AND ${where} ORDER BY ts_rank(${col}, q) DESC, ${tie} LIMIT ${limit})`);
   };
   /** `indicOnly`: only chunks with shadow text (Indic words or a medicine name), the only ones these words can match; keeps an English record's scan cheap. */
   const trigram = (text: readonly string[], shadow: readonly string[], weight: number, indicOnly = false) => {
@@ -141,7 +146,7 @@ export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, tabl
     const ops = [...text.map((w) => Prisma.sql`${w} <% c."text"`), ...shadow.map((w) => Prisma.sql`${w} <% c."shadowText"`)];
     if (!ops.length) return;
     parts.push(Prisma.sql`(SELECT t."chunkId", row_number() OVER (ORDER BY t.sim DESC, t.h, t."chunkId") AS r, ${weight}::float8 AS w FROM (
-      SELECT c."id" AS "chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim, md5(c."text") AS h FROM ${T} c WHERE ${indicOnly ? Prisma.sql`c."shadowText" <> '' AND ` : Prisma.empty}(${Prisma.join(ops, " OR ")}) AND ${where}
+      SELECT c."id" AS "chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim, ${tieKey} AS h FROM ${T} c WHERE ${indicOnly ? Prisma.sql`c."shadowText" <> '' AND ` : Prisma.empty}(${Prisma.join(ops, " OR ")}) AND ${where}
       ORDER BY sim DESC, h, c."id" LIMIT ${limit}) t)`);
   };
   // The question's own words (and their abbreviations and medicine names), weight 1. The exact matcher is a CTE: the
@@ -149,13 +154,13 @@ export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, tabl
   // the whole table for it cost ~130 ms at 20,000 chunks and rarely found anything new).
   const exactTsq = orTsQuery(k.exact);
   const exactCte = exactTsq
-    ? Prisma.sql`SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(c."tsv", q) DESC, md5(c."text"), c."id") AS r, 1::float8 AS w FROM ${T} c, to_tsquery('simple', ${exactTsq}) q WHERE c."tsv" @@ q AND ${where} ORDER BY ts_rank(c."tsv", q) DESC, md5(c."text"), c."id" LIMIT ${limit}`
+    ? Prisma.sql`SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(c."tsv", q) DESC, ${tie}) AS r, 1::float8 AS w FROM ${T} c, to_tsquery('simple', ${exactTsq}) q WHERE c."tsv" @@ q AND ${where} ORDER BY ts_rank(c."tsv", q) DESC, ${tie} LIMIT ${limit}`
     : Prisma.sql`SELECT NULL::text AS "chunkId", NULL::bigint AS r, 1::float8 AS w WHERE false`;
   parts.push(Prisma.sql`(SELECT * FROM ex)`);
   if (k.trigramLatin.length) {
     const sims = k.trigramLatin.map((w) => Prisma.sql`strict_word_similarity(${w}, c."text")`);
     parts.push(Prisma.sql`(SELECT t."chunkId", row_number() OVER (ORDER BY t.sim DESC, t.h, t."chunkId") AS r, 1::float8 AS w FROM (
-      SELECT ex."chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim, md5(c."text") AS h FROM ex JOIN ${T} c ON c."id" = ex."chunkId") t WHERE t.sim >= ${TYPO_THRESHOLD})`);
+      SELECT ex."chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim, ${tieKey} AS h FROM ex JOIN ${T} c ON c."id" = ex."chunkId") t WHERE t.sim >= ${TYPO_THRESHOLD})`);
   }
   tsMatcher("tsvEnglish", "english", englishTsQuery(k.english), 1);
   tsMatcher("tsvShadow", "simple", plainTsQuery(k.shadow), 1);
@@ -164,11 +169,12 @@ export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, tabl
   // concept's names in related languages romanise alike (madhumeh, madhumeha), so those would match other languages'
   // lines as strongly as the question's own words match its own (found on the held-out split; see the plan's §5.4).
   tsMatcher("tsv", "simple", orTsQuery(k.expansion.exact), expansionWeight);
-  // RAG Phase 6a: exact ties are broken by the passage's text (its md5) before its id, here and in every matcher above, so
-  // the ranks don't depend on randomly generated ids (the evaluation must rank a fresh fixture the same way every run).
-  return Prisma.sql`WITH ex AS (${exactCte}) SELECT x."chunkId", row_number() OVER (ORDER BY x.s DESC, md5(c."text"), x."chunkId") AS rank, x.s AS score FROM (
+  // RAG Phase 6a: exact ties are broken by the passage's source (its id, created in order by the service that wrote it)
+  // and its chunk number, then the chunk's id, here and in every matcher above: chunk ids are made by the indexer, whose
+  // runs may interleave, so a fresh fixture built the same way could otherwise rank its ties differently.
+  return Prisma.sql`WITH ex AS (${exactCte}) SELECT x."chunkId", row_number() OVER (ORDER BY x.s DESC, ${tie}) AS rank, x.s AS score FROM (
     SELECT u."chunkId", sum(u.w / (60 + u.r)) AS s FROM (${Prisma.join(parts, " UNION ALL ")}) u GROUP BY u."chunkId"
-  ) x JOIN ${T} c ON c."id" = x."chunkId" ORDER BY x.s DESC, md5(c."text"), x."chunkId" LIMIT ${limit}`;
+  ) x JOIN ${T} c ON c."id" = x."chunkId" ORDER BY x.s DESC, ${tie} LIMIT ${limit}`;
 }
 
 /** The candidate query itself (exported for EXPLAIN in the latency gate). */
@@ -197,7 +203,7 @@ export function candidateSql(input: CandidateQuery): Prisma.Sql {
       FROM kw0 JOIN "RagChunk" c ON c."id" = kw0."chunkId"
     )
     SELECT coalesce(vec."chunkId", kw."chunkId") AS "chunkId", vec.rank AS "vectorRank", vec.similarity, kw.rank AS "keywordRank", kw.score AS "keywordScore", kw.matched AS "matchedTerms",
-           (SELECT md5(t."text") FROM "RagChunk" t WHERE t."id" = coalesce(vec."chunkId", kw."chunkId")) AS "tieKey"
+           (SELECT t."sourceId" || ':' || lpad(t."chunkNo"::text, 6, '0') FROM "RagChunk" t WHERE t."id" = coalesce(vec."chunkId", kw."chunkId")) AS "tieKey"
     FROM vec FULL OUTER JOIN kw ON kw."chunkId" = vec."chunkId"`;
 }
 

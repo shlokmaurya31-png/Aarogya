@@ -109,7 +109,7 @@ const DEFAULT_QUERY: Record<AiMode, string> = {
 /** Reciprocal-rank fusion (k = 60) of the vector and keyword ranks, best first (§7.2 step 3). */
 export function fuse<T extends { chunkId: string; vectorRank: number | null; keywordRank: number | null; tieKey?: string }>(candidates: T[]): (T & { rrf: number })[] {
   return candidates.map((c) => ({ ...c, rrf: (c.vectorRank ? 1 / (RRF_K + c.vectorRank) : 0) + (c.keywordRank ? 1 / (RRF_K + c.keywordRank) : 0) }))
-    // RAG Phase 6a: an exact tie by the passage's text (tieKey) before the id: the order mustn't depend on random ids.
+    // RAG Phase 6a: an exact tie by the passage's source and chunk number (tieKey) before the chunk id.
     .sort((a, b) => b.rrf - a.rrf || (a.tieKey ?? "").localeCompare(b.tieKey ?? "") || a.chunkId.localeCompare(b.chunkId));
 }
 
@@ -308,10 +308,10 @@ export async function retrieve(access: AiAccess, input: { question?: string; vis
   });
   // Verified above imported above patient-provided on the same footing; then the newer.
   const ORIGIN_RANK = { VERIFIED: 0, IMPORTED: 1, PATIENT_PROVIDED: 2 } as const;
-  // RAG Phase 6a: an exact tie is broken by the passage itself (its source type and text) before its id, so the order
-  // doesn't depend on randomly generated ids (the evaluation builds a fresh fixture each run and must rank it the same way).
+  // RAG Phase 6a: an exact tie is broken by the passage's source (type and id, written in order by its service) before the
+  // chunk's id, which the indexer makes in no fixed order.
   scored.sort((a, b) => b.score - a.score || ORIGIN_RANK[a.origin] - ORIGIN_RANK[b.origin] || b.recordedAt.getTime() - a.recordedAt.getTime()
-    || a.sourceType.localeCompare(b.sourceType) || a.text.localeCompare(b.text) || a.chunkId.localeCompare(b.chunkId));
+    || a.sourceType.localeCompare(b.sourceType) || a.sourceId.localeCompare(b.sourceId) || a.chunkId.localeCompare(b.chunkId));
   // Step 3.7: a passage about a row a reader already gave is dropped; the same words twice are one passage.
   let chunks = dedupePassages(dropCoveredByFacts(scored, structured)).slice(0, spec.context ? counts.keepContext : counts.keep);
 
