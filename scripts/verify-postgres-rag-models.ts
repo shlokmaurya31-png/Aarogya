@@ -94,7 +94,9 @@ async function main() {
   report("The reviewer roles exist and hold only the review permissions",
     [Role.CLINICAL_ADVISOR, Role.SAFETY_OFFICER].every((r) => roleHasPermission(r, "ai:interaction:text:read") && roleHasPermission(r, "ai:interaction:review") && !roleHasPermission(r, "patient:read") && !roleHasPermission(r, "clinical:chart:read") && !roleHasPermission(r, "ai:record:ask")));
   report("No other role can decrypt retained text", Object.values(Role).filter((r) => roleHasPermission(r, "ai:interaction:text:read")).sort().join() === "CLINICAL_ADVISOR,SAFETY_OFFICER");
-  report("Staff AI modes are for doctors and nurses", Object.values(Role).filter((r) => roleHasPermission(r, "ai:record:ask")).sort().join() === "DOCTOR,NURSE");
+  // RAG Phase 6a (Part 1d, the product owner's decision): pharmacists too, for medication history only — the access
+  // resolver confines them to chart Q&A over the medicines, inside the dispensing window (verify-postgres-ai-pharmacy-access).
+  report("Staff AI modes are for doctors and nurses, and pharmacists (medication history only)", Object.values(Role).filter((r) => roleHasPermission(r, "ai:record:ask")).sort().join() === "DOCTOR,NURSE,PHARMACIST");
   const col = await prisma.$queryRaw<{ t: string }[]>(Prisma.sql`SELECT format_type(a.atttypid, a.atttypmod) AS t FROM pg_attribute a WHERE a.attrelid = '"RagEmbedding"'::regclass AND a.attname = 'embedding'`);
   report("The embedding column is an untyped halfvec (no fixed dimension)", col[0]?.t === "halfvec", col[0]?.t);
   const storage = await prisma.$queryRaw<{ s: string; opts: string[] | null }[]>(Prisma.sql`SELECT a.attstorage AS s, c.reloptions AS opts FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid WHERE a.attrelid = '"RagEmbedding"'::regclass AND a.attname = 'embedding'`);
