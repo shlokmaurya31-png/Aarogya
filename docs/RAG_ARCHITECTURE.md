@@ -571,6 +571,8 @@ Unchanged from `RAG_DESIGN.md` §9, restated because the scope is wider now:
 - modify a signed note, issue a prescription, or change an order, admission or plan;
 - diagnose or advise treatment for a patient or a proxy.
 
+**Gated (RAG Phase 6a).** Every AI response path is enumerated (`src/lib/rag/aiRoutes.ts`: every route under `/api/ai` and `/api/chat`, with its methods). `src/lib/rag/aiNeverWrites.test.ts` fails on an unlisted route, on a gateway module that writes any table but the AI's own (`ALLOWED_AI_WRITES`: the interaction and its sources, the two caches, the text-read log, the person's access log, the AI's own events, the facility budget notification), on an AI panel that calls anything but the AI routes, and on an answer shape that carries anything but meta, sentences, citations, outcome, trace and what was searched. `verify-postgres-ai-never-writes` calls every route over HTTP, as staff and patients, including questions phrased as orders, prescriptions, discharges and approvals, and fingerprints every table (row count and newest row version) before and after: nothing outside the AI's own tables may change.
+
 ### 13.4 Citations that last
 
 A citation today names a chunk id, and chunks are hard-deleted when their source is superseded. `AiInteractionSource` records, per cited or retrieved source: the source type and id, the document version, the page and section, the origin, the rank and whether it was cited. It holds no text. A reviewer can then see what an answer rested on a year later, and the UI can open the original only after access is checked again.
@@ -604,9 +606,9 @@ Invalidation for the knowledge caches is by key, not by event: the key contains 
 | Route | Status | Permission |
 |---|---|---|
 | `POST /api/ai/ask` | Exists; gains modes | Per mode |
-| `GET /api/ai/me` | Exists | Signed in |
+| `GET /api/ai/me` | Exists; Phase 6a adds what the staff surfaces may offer the role (knowledge Q&A, the live readers, the usage report) | Signed in |
 | `GET /api/ai/interactions`, `…/report`, `POST …/:id/text` | Exist | Reviewer roles |
-| `GET /api/ai/sources/:id` | Built (Phase 5, `sourceOpen.ts`) | Access re-checked for the caller, now; 404 otherwise |
+| `GET /api/ai/sources/:id` | Built (Phase 5, `sourceOpen.ts`); Phase 6a: every citation carries its `sourceRef`; a Tier 0 reader fact opens as its source's indexed chunk; a live operational fact is read again (its reader's permission, the answer's facility, counts only) | Access re-checked for the caller, now; 404 otherwise |
 | `POST /api/ai/ops/ask` | Built (Phase 5, `opsAsk.ts`) | Staff; each operational reader its screen's own permission |
 | `POST /api/ai/knowledge`, `GET /api/ai/knowledge/:id`, `POST …/versions`, `POST …/versions/:v/approve`, `POST …/withdraw` | New | `knowledge:manage`, `knowledge:approve` |
 | `GET /api/ai/usage` | Built (Phase 4) | `ai:usage:read` |

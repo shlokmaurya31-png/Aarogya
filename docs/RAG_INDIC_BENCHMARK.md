@@ -186,3 +186,19 @@ Plan §13.5 E, a new file for a new phase. 116 new questions over the same fixtu
 - File: `eval/rag/sealed/phase6.json`
 - sealed split sha-256: `1177d83d79c32df58422b37c27d0f84cc5435b383da4f9e22c46c2d52d386c93`
 - Run: `npm run eval:rag:sealed -- --phase <n> --split phase6`, once per phase, at the end.
+
+### Phase 6 runs (2026-11-29, commit 06343bd, the only runs for phase 6)
+
+All three sealed files, once each, at the end of Phase 6a (`eval/rag/sealed/runs.json`), mock providers, the local verify database. "Abstained" counts the questions answered "no record" where the record (or a document the role may read) had the answer.
+
+| Split | Questions | Recall@8 | MRR | Correct with valid citations | Abstained where the record had the answer | Confidently wrong |
+|---|---|---|---|---|---|---|
+| `phase4.json` | 71 (61 scored for retrieval) | 0.917 (phase 5: 0.921) | 0.859 (0.878) | 58/71, 81.7% (60/71) | 13 | **0** |
+| `phase5.json` | 94 (64) | 0.858 (phase 5: 0.839) | 0.819 (0.820) | 70/94, 74.5% (69/94) | 21 (21) | **0** |
+| `phase6.json` | 116 (82) | 0.821 | 0.792 | 90/116, 77.6% | 22 | **1** (S6-X14) |
+
+**The one confidently wrong answer, and what was done.** S6-X14, "Serum calcium" (no calcium in the record), was answered with the serum sodium: "serum" was a salient word of the question and was in the evidence. It does not come from Phase 6a: main before Phase 6a answers other absent "serum" tests ("Serum magnesium", "Serum phosphate", "Serum ferritin", none of them sealed questions) the same way. Fixed after the run (commit cf692c5): specimen words are no longer a question's subject, so the test's own name must be in the evidence. Measured on the development and test splits only (0 confidently wrong before and after, no answer lost); the sealed split is not re-run, so its figure above is the one measured before the fix, and the next phase's split measures it.
+
+**Where the abbreviation list (3a) helped and didn't, on the new split.** Answered: K+, Na+, S. creat, Hgb, A1c, TSH, Trop I, SpO2, HR and BP, RR, temp, KFT, RFT, electrolytes, TFT, glycosylated Hb, O2 sat, pulse, the Hindi "HbA1c" question; every abbreviated test not in the record (EKG, CT, MRI, ABG, ESR, CRP, PT/INR, LFT, TLC, "platelet count on the CBC", HBsAg, D-dimer, calcium, chloride) ended "no record" except S6-X14 above. Still abstaining: "CXR impression" (A13) and the Hindi "CXR" question (Lhi3), the USG and lipid-panel status questions (A15–A17: pending orders, routed through readers that need "pending"), "Critical labs flagged" (A23) and "Cardiac markers" (A24: not in the list, by design), OHA and MDI (A28, A29: drug-class shorthand, deliberately not in the list), "Na trend" (A32), "Missed meds this shift" (A38), "NKDA documented?" (A39); seven knowledge questions (ABx, BCs, "Obs schedule", "Braden score frequency", "PPE for suspected TB", "PEP", crystalloid in sepsis: K9, K10, K14–K16, K18), three cross-script or transliterated ones (Kbn, Kte, Kml) and the Kannada pulse question (Lkn). Wrong but not confidently wrong: S6-A25, S6-A31, S6-V2 (an expected value missing).
+
+**Comparability.** The phase 4 split's two fewer answers than at phase 5 (60 → 58) were not traced to a change; the local database held the e2e fixture and several evaluation fixtures (knowledge documents in particular), which the development split also showed moving two knowledge answers between runs. "Alarm values" (the one synonym added, named in the task) is a phase 5 sealed phrase, so S5-C1's phase 6 result is not a clean held-out measure. Expected answers remain the team's, pending clinical sign-off.

@@ -32,5 +32,41 @@
   "recall8": 0.839,
   "mrr": 0.82,
   "confidentlyWrong": 0
+ },
+ {
+  "phase": 6,
+  "split": "phase4",
+  "commit": "06343bd",
+  "ranAt": "2026-11-29T16:14:43.019Z",
+  "sha256": "c071b2e8f41e8b2ff1ae29b3b740b09cc7dd4f3cb211510a339b91a3df4ad4f9",
+  "questions": 71,
+  "scored": 58,
+  "recall8": 0.917,
+  "mrr": 0.859,
+  "confidentlyWrong": 0
+ },
+ {
+  "phase": 6,
+  "split": "phase5",
+  "commit": "06343bd",
+  "ranAt": "2026-11-29T16:14:53.040Z",
+  "sha256": "b063fd2bd3b47cc5a6728abc6a62170a37b2bd8ec190040a409715d576653091",
+  "questions": 94,
+  "scored": 70,
+  "recall8": 0.858,
+  "mrr": 0.819,
+  "confidentlyWrong": 0
+ },
+ {
+  "phase": 6,
+  "split": "phase6",
+  "commit": "06343bd",
+  "ranAt": "2026-11-29T16:15:03.957Z",
+  "sha256": "1177d83d79c32df58422b37c27d0f84cc5435b383da4f9e22c46c2d52d386c93",
+  "questions": 116,
+  "scored": 90,
+  "recall8": 0.821,
+  "mrr": 0.792,
+  "confidentlyWrong": 1
  }
 ]
