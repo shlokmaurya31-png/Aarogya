@@ -250,7 +250,10 @@ async function main() {
       JSON.stringify([...c.retrievedChunkIds].sort()) === JSON.stringify([...b.retrievedChunkIds].sort()) && c.patientId === P.patientId
         && (await prisma.ragChunk.count({ where: { id: { in: c.retrievedChunkIds }, patientId: other.patientId } })) === 0);
     report("K5: stored only where the question's text is (encrypted with it), and nowhere else on the row",
-      !!c.questionCiphertext && decryptText(c.questionCiphertext, c.keyVersion!).includes("9.1 g/dL") && !JSON.stringify({ ...c, questionCiphertext: null, answerCiphertext: null }).includes("9.1"));
+      // Every field but the two ciphertexts, except the timestamps: a Date can't hold the context, and its milliseconds
+      // ("…:59.123Z") contain "9.1" by chance (a false failure seen once, RAG Phase 6a).
+      !!c.questionCiphertext && decryptText(c.questionCiphertext, c.keyVersion!).includes("9.1 g/dL")
+        && !JSON.stringify(Object.fromEntries(Object.entries({ ...c, questionCiphertext: null, answerCiphertext: null }).filter(([, v]) => !(v instanceof Date)))).includes("9.1"));
     // A number only in the context fails validation.
     setRecordAnswerProviderForTest(liar([{ text: "Her hemoglobin was 9.1 g/dL.", citations: [1], kind: "FACT" }]));
     const fromCtx = await ask(doctor.actor, { mode: "CHART_QA", question: MODEL_Q, context: { summary: "her hemoglobin was 9.1 g/dL" } });
