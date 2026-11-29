@@ -47,7 +47,8 @@ export function readAt(d: Date): string {
   return `${ist.toISOString().slice(11, 16)} IST on ${ist.toISOString().slice(0, 10)}`;
 }
 
-interface Fact { reader: OpsReader; text: string }
+/** RAG Phase 6a: `ref` is the item a stock line is about (an id, never text), so its citation can be read again. */
+interface Fact { reader: OpsReader; text: string; ref?: string }
 
 async function readBeds(facilityId: string, at: string): Promise<Fact[]> {
   const rows = await prisma.bed.groupBy({ by: ["status"], where: { facilityId }, _count: { _all: true } });
@@ -83,9 +84,18 @@ async function readStock(facilityId: string, at: string, question: string): Prom
   for (const it of items) {
     const b = await prisma.stockBalance.aggregate({ where: { facilityId, itemId: it.id }, _sum: { onHandQty: true, reservedQty: true } });
     const onHand = b._sum.onHandQty ?? 0, reserved = b._sum.reservedQty ?? 0;
-    out.push({ reader: "STOCK", text: `As of ${at}: ${it.name}: ${onHand - reserved} ${String(it.baseUnit).toLowerCase()} usable (${onHand} on hand, ${reserved} reserved).` });
+    out.push({ reader: "STOCK", ref: it.id, text: `As of ${at}: ${it.name}: ${onHand - reserved} ${String(it.baseUnit).toLowerCase()} usable (${onHand} on hand, ${reserved} reserved).` });
   }
   return out;
+}
+
+/** RAG Phase 6a: one item's usable stock now, for a stock citation read again (the facility's own or a shared item). */
+async function readStockItem(facilityId: string, at: string, itemId: string): Promise<Fact[]> {
+  const it = await prisma.item.findFirst({ where: { id: itemId, OR: [{ facilityId }, { facilityId: null }] }, select: { id: true, name: true, baseUnit: true } });
+  if (!it) return [];
+  const b = await prisma.stockBalance.aggregate({ where: { facilityId, itemId: it.id }, _sum: { onHandQty: true, reservedQty: true } });
+  const onHand = b._sum.onHandQty ?? 0, reserved = b._sum.reservedQty ?? 0;
+  return [{ reader: "STOCK", ref: it.id, text: `As of ${at}: ${it.name}: ${onHand - reserved} ${String(it.baseUnit).toLowerCase()} usable (${onHand} on hand, ${reserved} reserved).` }];
 }
 
 async function readCritical(facilityId: string, at: string, names: boolean): Promise<Fact[]> {
@@ -135,7 +145,7 @@ export async function askOps(actor: Extract<AiActor, { kind: "STAFF" }>, req: { 
       metadataExpiresAt: new Date(now.getTime() + 365 * 86_400_000), createdAt: now,
       // RAG Phase 6a: what the answer rested on, one row per live fact (the reader; no text), so a citation can be
       // re-read through GET /api/ai/sources/:id with the reader's permission checked again.
-      sources: { create: (outcome === "ANSWERED" ? facts : []).map((f, i) => ({ rank: i + 1, cited: true, sourceKind: "LIVE", sourceType: "OPERATIONAL", sourceId: f.reader, origin: "VERIFIED" as const, recordedAt: now })) },
+      sources: { create: (outcome === "ANSWERED" ? facts : []).map((f, i) => ({ rank: i + 1, cited: true, sourceKind: "LIVE", sourceType: "OPERATIONAL", sourceId: f.reader, sectionPath: f.ref ?? null, origin: "VERIFIED" as const, recordedAt: now })) },
     },
   });
   const refs = await sourceRefsFor(id);
@@ -151,13 +161,14 @@ export async function askOps(actor: Extract<AiActor, { kind: "STAFF" }>, req: { 
  * RAG Phase 6a — a cited live fact, read again now for GET /api/ai/sources/:id: the caller's own facility (the
  * answer's), the reader's screen permission checked again, counts only (no names on a re-read). Null: not theirs.
  */
-export async function rereadOps(actor: Extract<AiActor, { kind: "STAFF" }>, reader: string, answeredFacilityId: string | null): Promise<{ text: string; link: string; at: Date } | null> {
+export async function rereadOps(actor: Extract<AiActor, { kind: "STAFF" }>, reader: string, answeredFacilityId: string | null, itemId?: string | null): Promise<{ text: string; link: string; at: Date } | null> {
   if (!(reader in OPS_READERS) || answeredFacilityId !== actor.facilityId) return null;
   const r = reader as OpsReader;
   if (!roleHasPermission(actor.role as never, OPS_READERS[r].permission)) return null;
   const now = new Date();
   const at = readAt(now);
-  const facts = r === "BEDS" ? await readBeds(actor.facilityId, at) : r === "QUEUE" ? await readQueue(actor.facilityId, at, false) : r === "CRITICAL" ? await readCritical(actor.facilityId, at, false) : [];
+  const facts = r === "BEDS" ? await readBeds(actor.facilityId, at) : r === "QUEUE" ? await readQueue(actor.facilityId, at, false) : r === "CRITICAL" ? await readCritical(actor.facilityId, at, false)
+    : r === "STOCK" && itemId ? await readStockItem(actor.facilityId, at, itemId) : [];
   if (!facts.length) return null;
   return { text: facts.map((f) => f.text).join("\n"), link: OPS_READERS[r].link, at: now };
 }

@@ -94,7 +94,7 @@ export async function askOnce(tool: StaffAiTool, question: string, group: StaffA
 }
 
 function SourceItem({ c }: { c: Citation }) {
-  const [state, setState] = useState<{ open: boolean; text?: string; title?: string; refused?: boolean; busy?: boolean }>({ open: false });
+  const [state, setState] = useState<{ open: boolean; text?: string; title?: string; link?: string | null; live?: boolean; refused?: boolean; busy?: boolean }>({ open: false });
   const regionId = useId();
   async function open() {
     if (state.open) { setState({ open: false }); return; }
@@ -102,8 +102,8 @@ function SourceItem({ c }: { c: Citation }) {
     setState({ open: true, busy: true });
     const res = await fetch(`/api/ai/sources/${encodeURIComponent(c.sourceRef)}`, { cache: "no-store" }).catch(() => null);
     if (!res || !res.ok) { setState({ open: true, refused: true }); return; }
-    const d = (await res.json()) as { title: string; text: string };
-    setState({ open: true, title: d.title, text: d.text });
+    const d = (await res.json()) as { title: string; text: string; link: string | null; live?: { at: string } };
+    setState({ open: true, title: d.title, text: d.text, link: d.link, live: !!d.live });
   }
   return (
     <li className="text-[11.5px]">
@@ -115,7 +115,12 @@ function SourceItem({ c }: { c: Citation }) {
         <div id={regionId} role="region" aria-label={`Source ${c.n}`} className="mt-1 rounded-md border border-hairline bg-black/[0.02] p-2 text-[12px]">
           {state.busy ? "Opening…" : state.refused
             ? "You can't open this source now: it has changed, or you no longer have access to it."
-            : <><p className="font-medium">{state.title}</p><p className="mt-0.5 whitespace-pre-wrap">{state.text}</p></>}
+            : <>
+                <p className="font-medium">{state.title}</p>
+                <p className="mt-0.5 whitespace-pre-wrap">{state.text}</p>
+                {/* RAG Phase 6a: a live value is read again now (never a stored copy); its screen only if the viewer may open it. */}
+                {state.live && state.link && <a href={state.link} className="mt-1 inline-block underline underline-offset-2">Open the screen that shows it</a>}
+              </>}
         </div>
       )}
     </li>

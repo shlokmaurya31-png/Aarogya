@@ -1,4 +1,6 @@
 import { Prisma } from "@prisma/client";
+import { rereadLive } from "./readers";
+import { roleHasPermission } from "@/lib/auth/permissions";
 import { rereadOps } from "./opsAsk";
 import { prisma } from "@/lib/db";
 import { AiAccessError, resolveAiAccess, type AiActor } from "./access";
@@ -27,7 +29,8 @@ import { isoDay } from "./render";
  * an id reveals nothing to someone who may not read it. Every response is
  * no-store (the route).
  */
-export interface OpenedSource { sourceType: string; sourceId: string; title: string; text: string; origin: string; recordedAt: string; link: string | null }
+/** RAG Phase 6a: `live` marks a value read again now ("live value at hh:mm"); its link only for a viewer with that screen's permission. */
+export interface OpenedSource { sourceType: string; sourceId: string; title: string; text: string; origin: string; recordedAt: string; link: string | null; live?: { at: string } }
 
 const NOT_FOUND = () => new AskError(404, "NOT_FOUND");
 
@@ -49,9 +52,11 @@ export async function openSource(actor: AiActor, id: string): Promise<OpenedSour
   // RAG Phase 6a: a live operational fact (OPS_QA): read again now, for the answer's facility, with the reader's permission; counts only.
   if (row.sourceType === "OPERATIONAL") {
     if (actor.kind !== "STAFF") throw NOT_FOUND();
-    const again = await rereadOps(actor, row.sourceId, row.interaction.facilityId);
+    const again = await rereadOps(actor, row.sourceId, row.interaction.facilityId, row.sectionPath);
     if (!again) throw NOT_FOUND();
-    return { sourceType: row.sourceType, sourceId: row.sourceId, title: `Live ${row.sourceId.toLowerCase()}, read again now`, text: again.text, origin: "VERIFIED", recordedAt: again.at.toISOString(), link: again.link };
+    const at = hhmm(again.at);
+    // The reader's screen permission was checked by rereadOps; the link is that screen.
+    return { sourceType: row.sourceType, sourceId: row.sourceId, title: `Live value at ${at} · ${row.sourceId.toLowerCase()}`, text: again.text, origin: "VERIFIED", recordedAt: again.at.toISOString(), link: again.link, live: { at } };
   }
 
   const patientId = row.interaction.patientId;
@@ -80,9 +85,19 @@ export async function openSource(actor: AiActor, id: string): Promise<OpenedSour
       const d = await prisma.medicationAdministration.findFirst({ where: { id: row.sourceId, medicationOrder: { patientId: { in: patientIds }, encounter: { facilityId: { in: facilityIds } } } }, select: { status: true, scheduledAt: true, medicationOrder: { select: { drugName: true, dose: true } } } });
       if (d) return { sourceType: row.sourceType, sourceId: row.sourceId, title: `Medicine dose · ${d.medicationOrder.drugName} · ${isoDay(d.scheduledAt)}`, text: `${d.medicationOrder.drugName} ${d.medicationOrder.dose}, ${d.status.toLowerCase()} at ${d.scheduledAt.toISOString().slice(11, 16)} UTC on ${isoDay(d.scheduledAt)}.`, origin: "VERIFIED", recordedAt: d.scheduledAt.toISOString(), link };
     }
+    // RAG Phase 6a (Part 1c): a pending order or the current encounter is live state: read again now through the
+    // readers' scope ("live value at hh:mm", never the copy the answer saw), linked to the chart only for a viewer with
+    // the chart's permission.
+    if (row.sourceType === "LAB_ORDER" || row.sourceType === "IMAGING_ORDER" || row.sourceType === "ENCOUNTER") {
+      if (actor.kind !== "STAFF") throw NOT_FOUND();
+      const again = await rereadLive(access, row.sourceType, row.sourceId);
+      if (!again) throw NOT_FOUND();
+      const at = hhmm(again.at);
+      const what = row.sourceType === "ENCOUNTER" ? "encounter" : row.sourceType === "LAB_ORDER" ? "lab order" : "imaging order";
+      return { sourceType: row.sourceType, sourceId: row.sourceId, title: `Live value at ${at} · ${what}`, text: again.text, origin: "VERIFIED", recordedAt: again.at.toISOString(), link: roleHasPermission(actor.role as never, "clinical:chart:read") ? link : null, live: { at } };
+    }
     // RAG Phase 6a: a structured reader's fact (a lab result, a vital, an imported value: Tier 0 answers cite these)
-    // opens as its source's indexed chunk, through the scope SQL below, now; a fact with no indexed source (a pending
-    // order, the current encounter) does not open (404).
+    // opens as its source's indexed chunk, through the scope SQL below, now.
     if (row.sourceType === "MEDICATION_ORDER" || row.sourceType === "ALLERGY" || row.sourceType === "MEDICATION_DOSE") throw NOT_FOUND();
   }
 
@@ -94,4 +109,9 @@ export async function openSource(actor: AiActor, id: string): Promise<OpenedSour
   const [current] = chunk ? [chunk] : await pick(Prisma.sql`c."sourceType"::text = ${row.sourceType} AND c."sourceId" = ${row.sourceId}`);
   if (!current) throw NOT_FOUND();
   return { sourceType: row.sourceType, sourceId: row.sourceId, title: current.context.replace(/^\[|\]$/g, ""), text: current.text, origin: current.origin, recordedAt: current.recordedAt.toISOString(), link };
+}
+
+/** "14:05 IST": when a live value was read, in the hospital's day (as OPS_QA states it). */
+function hhmm(d: Date): string {
+  return `${new Date(d.getTime() + 330 * 60_000).toISOString().slice(11, 16)} IST`;
 }

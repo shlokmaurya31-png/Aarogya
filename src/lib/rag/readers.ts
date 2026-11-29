@@ -277,3 +277,48 @@ export async function runReaders(access: AiAccess, plan: RetrievalPlan): Promise
   }
   return out;
 }
+
+/**
+ * RAG Phase 6a (Part 1c) — a live fact cited by an answer, read again NOW for GET /api/ai/sources/:id: a lab or
+ * imaging order (its status now, whatever it was when the answer was given) or an encounter, through the same scope
+ * segments and sensitivity rule the readers use. Never a stored copy. Null: not the caller's to see now.
+ */
+export async function rereadLive(access: AiAccess, sourceType: string, sourceId: string): Promise<{ text: string; at: Date } | null> {
+  const now = new Date();
+  if (sourceType === "LAB_ORDER") {
+    for (const s of readerSegments(access, "LABS")) {
+      const [o] = await prisma.$queryRaw<{ testName: string; status: string; resulted: boolean }[]>(Prisma.sql`
+        SELECT coalesce(ct."name", o."testName") AS "testName", o."status"::text,
+               EXISTS (SELECT 1 FROM "LabResult" r WHERE r."labOrderId" = o."id" AND r."isCurrent" AND r."status" IN ('VERIFIED', 'AMENDED')) AS resulted
+        FROM "LabOrder" o JOIN "Encounter" e ON e."id" = o."encounterId" LEFT JOIN "LabTestCatalog" ct ON ct."id" = o."catalogTestId"
+        WHERE o."id" = ${sourceId} AND o."patientId" = ANY(${s.facility!.patientIds}::text[]) AND e."facilityId" = ANY(${s.facility!.facilityIds}::text[])
+          AND ${notSensitiveSql(s.sensitive, [Prisma.sql`coalesce(ct."name", o."testName")`])}`);
+      if (o) return { text: `Lab order: ${o.testName}, ${o.status.toLowerCase().replace(/_/g, " ")} now; ${o.resulted ? "a result has been released" : "no released result yet"}.`, at: now };
+    }
+    return null;
+  }
+  if (sourceType === "IMAGING_ORDER") {
+    for (const s of readerSegments(access, "IMAGING")) {
+      const [o] = await prisma.$queryRaw<{ studyDescription: string; modality: string; status: string; reported: boolean }[]>(Prisma.sql`
+        SELECT o."studyDescription", o."modality"::text, o."status"::text,
+               EXISTS (SELECT 1 FROM "ImagingReport" r WHERE r."imagingOrderId" = o."id" AND r."isCurrent" AND r."status" IN ('VERIFIED', 'AMENDED')) AS reported
+        FROM "ImagingOrder" o JOIN "Encounter" e ON e."id" = o."encounterId"
+        WHERE o."id" = ${sourceId} AND o."patientId" = ANY(${s.facility!.patientIds}::text[]) AND e."facilityId" = ANY(${s.facility!.facilityIds}::text[])
+          AND ${notSensitiveSql(s.sensitive, [Prisma.sql`o."studyDescription"`])}`);
+      if (o) return { text: `Imaging order: ${o.studyDescription} (${o.modality}), ${o.status.toLowerCase().replace(/_/g, " ")} now; ${o.reported ? "a report has been released" : "no released report yet"}.`, at: now };
+    }
+    return null;
+  }
+  if (sourceType === "ENCOUNTER") {
+    for (const s of readerSegments(access, null)) {
+      const [e] = await prisma.$queryRaw<{ type: string; status: string; bed: string | null; ward: string | null }[]>(Prisma.sql`
+        SELECT e."type"::text, e."status"::text, b."label" AS "bed", w."name" AS "ward"
+        FROM "Encounter" e LEFT JOIN "Admission" a ON a."encounterId" = e."id" LEFT JOIN "Bed" b ON b."id" = a."bedId" LEFT JOIN "Ward" w ON w."id" = b."wardId"
+        WHERE e."id" = ${sourceId} AND e."patientId" = ANY(${s.facility!.patientIds}::text[]) AND e."facilityId" = ANY(${s.facility!.facilityIds}::text[])
+          AND ${notSensitiveSql(s.sensitive, [Prisma.sql`e."chiefComplaint"`, Prisma.sql`a."reason"`])}`);
+      if (e) return { text: `Encounter: ${e.type}, ${e.status.toLowerCase().replace(/_/g, " ")} now${e.bed ? `; bed ${e.bed}${e.ward ? `, ${e.ward}` : ""}` : ""}.`, at: now };
+    }
+    return null;
+  }
+  return null;
+}
