@@ -495,6 +495,13 @@ Every answer on these screens (`src/components/ai/StaffAiPanel.tsx`, built per r
 - **Candidate counts (f95a05f):** after the tightening below, the step 3.1 check measured the specification's 30/30/20 above 40/40/30 on the development split at the Phase 6a head on a fresh database (Recall@8 0.886 / MRR 0.835 against 0.884 / 0.832); its rule keeps the better one as the default, so the default is now 30/30/20 (40/40/30 remains a per-organisation setting and the check's comparison). The margin is small. The sealed figures above were measured at 40/40/30, before both changes.
 - **A subject-rule tightening (cf692c5):** specimen words (serum, plasma, blood, urine, sample, specimen) are not a question's subject; development and test splits on one database, without → with: 200/230 → 202/230, confidently wrong 0 → 0.
 
+**Finishing Phase 6a (the product owner's decisions on PR #24, §13.6):**
+- **The evaluation's own scope** (3d0866e, 7ba2a97): `buildEvalFixture` provisions a fresh organisation and facility for each build (`provisionOrganization`, synthetic, the AI enabled through the configuration API); knowledge documents are looked up in it only; exact score ties are broken by the passage's source id and chunk number, then the chunk id (chunk ids are the indexer's, made in no fixed order). Two consecutive `rag-eval` runs on a database full of other gates' rows print identical results, and `verify:all` and `verify:isolated` give the same evaluation numbers (PR #24 reports both side by side).
+- **Candidate counts** (76abd95): back to 40/40/30; step 3.1's comparison only has a written tie tolerance of 0.005 (below one development question). The 30/30/20 interlude (f95a05f) is superseded.
+- **Live-state citations** (679f682): a cited stock line, pending order or current encounter opens as "live value at hh:mm", read again; its screen linked only with that screen's permission. Gate `verify-postgres-ai-live-citations` (6).
+- **The pharmacist path** (2ad2964): PHARMACY in the access resolver, medicines only, the dispensing window (7 days after the last dispense), sensitive only if shared, every access logged. Gate `verify-postgres-ai-pharmacy-access` (8). The pharmacy worklist has a per-order medication-history panel.
+- **Lab and radiology technicians:** approved documents only (§13.6 D).
+
 **The AI never writes** (§13.3 of the architecture): every AI response path enumerated (`src/lib/rag/aiRoutes.ts`), a static check (`aiNeverWrites.test.ts`) and `verify-postgres-ai-never-writes` (every route over HTTP, instruction-shaped questions included, every table fingerprinted before and after).
 
 ## 9. Phase 7: security hardening
