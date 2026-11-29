@@ -124,9 +124,9 @@ const EXACT: Record<string, KeySpec> = {
   "ai.person_daily_token_budget": number({ scopes: ["ORGANIZATION"], platformOnly: true, default: 200_000, min: 0, max: 100_000_000, description: "RAG Phase 6a: model tokens (input and output) one person's patient-facing AI requests may use over a rolling 24 hours, their own and their household proxies' together. Platform administrators only. At 100% answers that need a model are refused with a message in the person's language; answers that need no model carry on. A person in several organisations gets the lowest." }),
   "ai.daily_request_budget": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 2000, min: 0, max: 1_000_000, description: "AI requests a facility may make per day, all staff together." }),
   // RAG Phase 3, step 3.1 (docs/RAG_ARCHITECTURE.md §7.1): candidate counts, tuned on the evaluation's development split only.
-  "ai.retrieval.vector_candidates": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 30, min: 5, max: 200, description: "Nearest chunks by vector distance taken as retrieval candidates." }),
-  "ai.retrieval.keyword_candidates": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 30, min: 5, max: 200, description: "Best keyword matches taken as retrieval candidates." }),
-  "ai.retrieval.rerank_candidates": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 20, min: 5, max: 100, description: "Fused candidates sent to the reranker." }),
+  "ai.retrieval.vector_candidates": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 40, min: 5, max: 200, description: "Nearest chunks by vector distance taken as retrieval candidates." }),
+  "ai.retrieval.keyword_candidates": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 40, min: 5, max: 200, description: "Best keyword matches taken as retrieval candidates." }),
+  "ai.retrieval.rerank_candidates": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 30, min: 5, max: 100, description: "Fused candidates sent to the reranker." }),
   "ai.retrieval.keep": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 8, min: 3, max: 20, description: "Passages kept for a question (chart Q&A, explain my report, pre-visit questions, knowledge Q&A)." }),
   "ai.retrieval.keep_context": number({ scopes: ["ORGANIZATION", "FACILITY"], default: 12, min: 3, max: 30, description: "Passages kept for the visit brief, the nurse handoff and the health timeline." }),
   // RAG Phase 4, step 4.1: the token budget for sources, per mode (src/lib/rag/budget.ts); it can only be lowered from the default.
