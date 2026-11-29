@@ -1,5 +1,6 @@
 import { contentWords } from "@/lib/ai/record/mock";
 import { classesIn } from "./medicineClasses";
+import { analyteAliases, panelIn } from "./clinicalAbbreviations";
 
 /**
  * RAG Phase 3, step 3.2 — the intent router (docs/RAG_ARCHITECTURE.md §5.2).
@@ -28,7 +29,7 @@ export type RouteMode = "VISIT_BRIEF" | "CHART_QA" | "NURSE_HANDOFF" | "EXPLAIN_
 
 export interface RetrievalPlan {
   intent: Intent;
-  entities: { analyte?: string; vitals?: VitalKind[]; medicine?: string; /** RAG Phase 5, step 3c: an ATC class or form the question names (medicineClasses.ts), when it names no medicine. */ medicineClass?: string; period?: { from?: Date; to?: Date }; latest: boolean; trend: boolean };
+  entities: { analyte?: string; /** RAG Phase 6a: a panel's analytes ("KFT"), when the question names no single analyte. */ panel?: string[]; vitals?: VitalKind[]; medicine?: string; /** RAG Phase 5, step 3c: an ATC class or form the question names (medicineClasses.ts), when it names no medicine. */ medicineClass?: string; period?: { from?: Date; to?: Date }; latest: boolean; trend: boolean };
   readers: ReaderId[];
   semantic: boolean;
   keyword: boolean;
@@ -65,8 +66,14 @@ export const ANALYTE_NAMES: Record<string, string[]> = {
   ALT: ["alt", "sgpt"],
   AST: ["ast", "sgot"],
   "Uric acid": ["uric acid"],
+  // RAG Phase 6a: analytes the clinical abbreviation list names (clinicalAbbreviations.ts); LDH before lactate, so "lactate dehydrogenase" is LDH.
+  LDH: ["ldh", "lactate dehydrogenase"],
   Lactate: ["lactate", "lactic acid"],
+  Chloride: ["chloride"], Bicarbonate: ["bicarbonate"], FT4: ["thyroxine", "free thyroxine"], APTT: ["partial thromboplastin"], "D-dimer": ["d-dimer"],
+  ALP: ["alkaline phosphatase"], GGT: ["gamma gt"], Troponin: ["troponin"], CK: ["creatine kinase"], BNP: ["natriuretic peptide"], "Blood gas": ["blood gas"],
 };
+// RAG Phase 6a: the abbreviation list's forms join each analyte's names (vocabulary only; the matching is unchanged).
+for (const [a, forms] of Object.entries(analyteAliases())) ANALYTE_NAMES[a] = [...new Set([...(ANALYTE_NAMES[a] ?? []), ...forms])];
 
 /** Test-name patterns per canonical analyte (lower case, matched as whole words in the lab test's name). */
 export const ANALYTE_TEST_NAMES: Record<string, string[]> = {
@@ -75,7 +82,13 @@ export const ANALYTE_TEST_NAMES: Record<string, string[]> = {
   Platelets: ["platelet", "platelets", "platelet count"], WBC: ["wbc", "tlc", "white blood cell", "total leucocyte count", "total leukocyte count"], CRP: ["crp", "c-reactive protein"],
   Cholesterol: ["cholesterol", "ldl", "hdl", "lipid profile"], Urea: ["urea", "bun"], Bilirubin: ["bilirubin"], "Vitamin D": ["vitamin d", "25-oh vitamin d"],
   INR: ["inr", "prothrombin time"], ESR: ["esr"], Calcium: ["calcium"], Albumin: ["albumin"], ALT: ["alt", "sgpt"], AST: ["ast", "sgot"], "Uric acid": ["uric acid"], Lactate: ["lactate"],
+  // RAG Phase 6a (clinicalAbbreviations.ts).
+  LDH: ["ldh", "lactate dehydrogenase"], Chloride: ["chloride"], Bicarbonate: ["bicarbonate", "hco3"], FT4: ["free t4", "ft4", "t4", "thyroxine"], APTT: ["aptt", "partial thromboplastin time"],
+  "D-dimer": ["d-dimer", "d dimer"], ALP: ["alkaline phosphatase", "alp"], GGT: ["ggt", "gamma-glutamyl transferase", "gamma gt"], Troponin: ["troponin"], CK: ["creatine kinase", "ck", "cpk", "ck-mb"],
+  BNP: ["bnp", "nt-probnp", "natriuretic peptide"], "Blood gas": ["abg", "vbg", "blood gas", "arterial blood gas"],
 };
+/** RAG Phase 6a: test names an analyte's pattern must not match (lactate is not lactate dehydrogenase). */
+export const ANALYTE_TEST_EXCLUDE: Record<string, string> = { Hemoglobin: "glycated|glycosylated|a1c", Lactate: "dehydrogenase" };
 
 const VITAL_NAMES: Record<VitalKind, string[]> = {
   BP: ["bp", "blood pressure", "pressure", "systolic", "diastolic", "रक्तचाप", "बीपी", "ब्लड प्रेशर", "रक्तदाब", "রক্তচাপ", "বিপি", "இரத்த அழுத்தம்", "ரத்த அழுத்தம்", "రక్తపోటు", "బీపీ", "ರಕ್ತದೊತ್ತಡ", "ಬಿಪಿ", "രക്തസമ്മർദ്ദം", "ബിപി", "બ્લડ પ્રેશર", "બીપી", "રક્તદાબ", "ରକ୍ତଚାପ", "ବିପି", "بلڈ پریشر", "بی پی"],
@@ -151,6 +164,7 @@ export function routeQuestion(question: string | undefined, mode: RouteMode, opt
   const q = norm(question);
   const matched: string[] = [];
   const analyte = Object.entries(ANALYTE_NAMES).find(([, names]) => anyOf(q, names).length)?.[0];
+  const panel = analyte ? undefined : panelIn(question);
   const vitals = (Object.entries(VITAL_NAMES) as [VitalKind, string[]][]).filter(([, names]) => anyOf(q, names).length).map(([k]) => k);
   const vitalsGeneric = anyOf(q, VITALS_GENERIC).length > 0;
   const latest = anyOf(q, LATEST).length > 0;
@@ -170,21 +184,22 @@ export function routeQuestion(question: string | undefined, mode: RouteMode, opt
   const operational = anyOf(q, OPERATIONAL).length > 0;
   const narrative = anyOf(q, NARRATIVE).length > 0;
   const risk: RetrievalPlan["risk"] = anyOf(q, HIGH_RISK).length ? "HIGH_RISK" : knowledge || operational ? "LOW" : "CLINICAL";
-  const entities: RetrievalPlan["entities"] = { ...(analyte ? { analyte } : {}), ...(vitals.length ? { vitals } : {}), ...(medicine ? { medicine } : {}), ...(medicineClass ? { medicineClass } : {}), ...(period ? { period } : {}), latest, trend };
+  const entities: RetrievalPlan["entities"] = { ...(analyte ? { analyte } : {}), ...(panel ? { panel: panel.analytes } : {}), ...(vitals.length ? { vitals } : {}), ...(medicine ? { medicine } : {}), ...(medicineClass ? { medicineClass } : {}), ...(period ? { period } : {}), latest, trend };
   const base = { entities, risk, matched };
 
   // Structured readers the question asks for.
   const readers: ReaderId[] = [];
   // "Pending potassium" is an order, not a value.
-  if (pending && (orderWords || analyte)) { readers.push("ORDERS_PENDING"); matched.push("pending"); }
+  if (pending && (orderWords || analyte || panel)) { readers.push("ORDERS_PENDING"); matched.push("pending"); }
   else {
     if (analyte) { readers.push(trend || (period && !latest) ? "LAB_TREND" : "LAB_LATEST"); matched.push(`analyte:${analyte}`); }
+    else if (panel) { readers.push(trend || (period && !latest) ? "LAB_TREND" : "LAB_LATEST"); matched.push(`panel:${panel.name}`); }
     if (vitals.length || vitalsGeneric) { readers.push("VITALS"); matched.push("vitals"); }
   }
   if (encounter && !operational) { readers.push("ENCOUNTER_CURRENT"); matched.push("encounter"); }
   if (problems) { readers.push("PROBLEMS"); matched.push("problems"); }
   if (allergy) { readers.push("ALLERGIES"); matched.push("allergies"); }
-  if (medicineWords && !analyte) { readers.push("MEDICINES"); matched.push("medicines"); }
+  if (medicineWords && !analyte && !panel) { readers.push("MEDICINES"); matched.push("medicines"); }
   if (knowledge) matched.push("knowledge");
   if (operational) matched.push("operational");
   if (narrative) matched.push("narrative");
@@ -201,7 +216,7 @@ export function routeQuestion(question: string | undefined, mode: RouteMode, opt
     // Knowledge Q&A has no patient: a patient value can't be read here. Operational questions aren't answered yet.
     if (operational && knowledge) return { kind: "AMBIGUOUS", candidates: [knowledgePlan(), opsPlan()] };
     if (operational) return { kind: "PLAN", plan: opsPlan() };
-    if (structured && !knowledge && (analyte || vitals.length) && /\b(her|his|this patient|the patient's|patient's)\b/i.test(question)) return { kind: "PLAN", plan: plan({ intent: "UNSUPPORTED", semantic: false, keyword: false }, base) };
+    if (structured && !knowledge && (analyte || panel || vitals.length) && /\b(her|his|this patient|the patient's|patient's)\b/i.test(question)) return { kind: "PLAN", plan: plan({ intent: "UNSUPPORTED", semantic: false, keyword: false }, base) };
     return { kind: "PLAN", plan: knowledge ? knowledgePlan() : { ...knowledgePlan(), confidence: "DEFAULT" } };
   }
   // A record mode. A supply question is about the hospital, never the patient's value.

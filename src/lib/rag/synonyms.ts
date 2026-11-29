@@ -16,6 +16,9 @@ export const SYNONYMS: Record<string, string[]> = {
   // Critical values (the instruction for this step: "panic values" = critical values; the lab system writes "critical value").
   panic: ["critical"], "panic value": ["critical value"], "panic values": ["critical value"],
   "critical result": ["critical value"], "critical results": ["critical value"],
+  // RAG Phase 6a, 3a: named in the task's instruction ("alarm values" = critical values). The phrase also appears in a
+  // phase 5 sealed question (S5-C1), so that question's phase 6 run is not a clean held-out measure (reported).
+  "alarm value": ["critical value"], "alarm values": ["critical value"],
   // Imaging: the record says "Imaging report" and the study ("X-ray Chest PA view", "USG abdomen"); dev Q5, D1 ask "X-ray".
   scan: ["imaging"], scans: ["imaging"], radiology: ["imaging"], radiograph: ["x-ray"], ultrasound: ["usg"], sonography: ["usg"],
   // Referrals: the record says "Referral" and the department.

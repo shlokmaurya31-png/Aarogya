@@ -5,6 +5,7 @@ import { MEDICINE_VARIANTS, canonicalMedicine } from "./medicineNames";
 import { stem } from "./stem";
 import { classesIn } from "./medicineClasses";
 import { synonymForms } from "./synonyms";
+import { abbreviationsIn } from "./clinicalAbbreviations";
 
 /**
  * RAG Phase 5, step 3b — "no record" before a wrong answer
@@ -73,6 +74,10 @@ registerSubjectExpander((word, question) => classesIn(question).filter((c) => Ob
 
 // RAG Phase 5, step 3d: a synonym's record word ("panic" is covered by "critical").
 registerSubjectExpander(synonymForms);
+
+// RAG Phase 6a, 3a: an analyte's or a study's abbreviation is covered by its long form ("trop" by "troponin", "cxr" by
+// "chest x-ray"). Never a panel's analytes: a CBC's haemoglobin is not evidence about a platelet count.
+registerSubjectExpander((word, question) => abbreviationsIn(question).filter((a) => a.target.kind !== "PANEL" && a.forms.some((f) => f.split(/[\s/+-]+/).includes(word))).flatMap((a) => (a.target.kind === "STUDY" ? [a.longForm.toLowerCase(), ...a.target.words] : [a.longForm.toLowerCase()])));
 
 const fold = (w: string) => stem(w.replace(/ae/g, "e").replace(/oe/g, "e"));
 

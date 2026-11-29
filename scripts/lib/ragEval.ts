@@ -53,6 +53,7 @@ export async function runRagEval(fx: EvalFixture, opts: { split?: "dev" | "test"
   for (const [id, k] of keyOf) (idsOf[k] ??= []).push(id);
   for (const q of (opts.questions ?? QUESTIONS.questions).filter((x) => !opts.split || (x.split ?? "dev") === opts.split)) {
     const actor = fx.actors[q.actor as keyof EvalFixture["actors"]];
+    if (!actor) throw new Error(`The fixture has no actor "${q.actor}" (question ${q.id}).`);
     await cool(actor.userId);
     const started = Date.now();
     try {

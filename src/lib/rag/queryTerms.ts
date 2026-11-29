@@ -1,5 +1,6 @@
 import { contentWords } from "@/lib/ai/record/mock";
 import { abbreviationTerms } from "./abbreviations";
+import { clinicalAbbreviationTerms } from "./clinicalAbbreviations";
 import { medicineTerms } from "./medicineNames";
 import { lexiconTerms } from "./lexicon";
 import { classMembersIn } from "./medicineClasses";
@@ -51,7 +52,7 @@ const MAX_TRIGRAM = 24;
 
 export function queryTerms(question: string, f: QueryFeatures = queryFeatures()): QueryTerms {
   const original = [...new Set(contentWords(question))];
-  const abbr = f.abbreviations ? abbreviationTerms(question) : [];
+  const abbr = f.abbreviations ? [...new Set([...abbreviationTerms(question), ...clinicalAbbreviationTerms(question)])] : [];
   const med = f.medicines ? medicineTerms(original) : [];
   // RAG Phase 5, steps 3c and 3d: a medicine class or form expands to its members' INN names, and a synonym to the record's word.
   const lex = f.lexicon ? [...lexiconTerms(question, { romanized: f.shadow }), ...classMembersIn(question).flatMap((m) => m.split(/[\s-]+/)), ...synonymTerms(question)] : [];

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import type { AiAccess } from "./access";
 import type { LiveFact } from "./retrieve";
 import { isoDay, renderSource } from "./render";
-import { ANALYTE_TEST_NAMES, type ReaderId, type RetrievalPlan, type VitalKind } from "./router";
+import { ANALYTE_TEST_EXCLUDE, ANALYTE_TEST_NAMES, type ReaderId, type RetrievalPlan, type VitalKind } from "./router";
 import { ALL_SENSITIVE, type ScopeSegment } from "./scope";
 import { SENSITIVE_CODE_PATTERNS, SENSITIVE_WORD_PATTERNS } from "./sensitivity";
 
@@ -69,12 +69,22 @@ export function analytePattern(analyte: string): { match: string; exclude: strin
   const names = ANALYTE_TEST_NAMES[analyte];
   if (!names) return null;
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return { match: `\\y(${names.map(esc).join("|")})\\y`, exclude: analyte === "Hemoglobin" ? "glycated|glycosylated|a1c" : null };
+  return { match: `\\y(${names.map(esc).join("|")})\\y`, exclude: ANALYTE_TEST_EXCLUDE[analyte] ?? null };
+}
+
+/** RAG Phase 6a: the analytes a plan reads, one named analyte or a panel's ("KFT"). */
+const planAnalytes = (plan: RetrievalPlan): string[] => (plan.entities.analyte ? [plan.entities.analyte] : plan.entities.panel ?? []);
+
+/** RAG Phase 6a: the panel's analytes, each read as if the question had named it (latest or trend), in the panel's order. */
+async function labs(access: AiAccess, plan: RetrievalPlan, reader: "LAB_LATEST" | "LAB_TREND"): Promise<ReaderFact[]> {
+  const out: ReaderFact[] = [];
+  for (const a of planAnalytes(plan)) out.push(...(await labsFor(access, { ...plan, entities: { ...plan.entities, analyte: a } }, reader)));
+  return out;
 }
 
 // ── labs (verified, and imported for the treating team) ─────────────────────
 
-async function labs(access: AiAccess, plan: RetrievalPlan, reader: "LAB_LATEST" | "LAB_TREND"): Promise<ReaderFact[]> {
+async function labsFor(access: AiAccess, plan: RetrievalPlan, reader: "LAB_LATEST" | "LAB_TREND"): Promise<ReaderFact[]> {
   const p = plan.entities.analyte ? analytePattern(plan.entities.analyte) : null;
   if (!p) return [];
   const take = reader === "LAB_LATEST" ? 1 : TREND_TAKE;
@@ -161,7 +171,9 @@ async function vitals(access: AiAccess, plan: RetrievalPlan): Promise<ReaderFact
 
 async function pendingOrders(access: AiAccess, plan: RetrievalPlan): Promise<ReaderFact[]> {
   const out: ReaderFact[] = [];
-  const p = plan.entities.analyte ? analytePattern(plan.entities.analyte) : null;
+  // RAG Phase 6a: a panel's analytes together ("is the KFT pending?").
+  const ps = planAnalytes(plan).map(analytePattern).filter((x): x is NonNullable<typeof x> => !!x);
+  const p = ps.length ? { match: ps.map((x) => x.match).join("|") } : null;
   for (const s of readerSegments(access, "LABS")) {
     const rows = await prisma.$queryRaw<{ id: string; testName: string; priority: string; status: string; orderedAt: Date }[]>(Prisma.sql`
       SELECT o."id", coalesce(ct."name", o."testName") AS "testName", o."priority"::text, o."status"::text, o."orderedAt" FROM "LabOrder" o
