@@ -21,10 +21,10 @@ describe("the sealed split", () => {
   it("is read only by scripts/eval-rag-sealed.ts", () => {
     const readers = [...files(path.join(ROOT, "scripts")), ...files(path.join(ROOT, "src")), ...files(path.join(ROOT, "eval"))]
       .filter((f) => !f.endsWith("sealedSplit.test.ts"))
-      .filter((f) => /sealed[/\\"', ]+.*phase[45]|phase[45]\.json|"sealed"\s*,\s*"phase[45]/.test(readFileSync(f, "utf8")));
+      .filter((f) => /sealed[/\\"', ]+.*phase[4-6]|phase[4-6]\.json|"sealed"\s*,\s*"phase[4-6]/.test(readFileSync(f, "utf8")));
     expect(readers.map((f) => path.relative(ROOT, f))).toEqual(["scripts/eval-rag-sealed.ts"]);
   });
-  for (const split of ["phase4", "phase5"]) {
+  for (const split of ["phase4", "phase5", "phase6"]) {
     it(`${split}.json matches the sha-256 recorded for it in docs/RAG_INDIC_BENCHMARK.md`, () => {
       const sha = createHash("sha256").update(readFileSync(path.join(ROOT, "eval", "rag", "sealed", `${split}.json`))).digest("hex");
       expect(recordedHashes(readFileSync(path.join(ROOT, "docs", "RAG_INDIC_BENCHMARK.md"), "utf8"))[split]).toBe(sha);
@@ -34,7 +34,7 @@ describe("the sealed split", () => {
     const norm = (s?: string) => (s ?? "").trim().toLowerCase();
     const read = (...p: string[]) => JSON.parse(readFileSync(path.join(ROOT, "eval", "rag", ...p), "utf8")).questions as { ask?: { question?: string } }[];
     const seen = new Set(read("questions.json").map((q) => norm(q.ask?.question)).filter(Boolean));
-    for (const split of ["phase4", "phase5"]) {
+    for (const split of ["phase4", "phase5", "phase6"]) {
       const sealed = read("sealed", `${split}.json`);
       expect(sealed.filter((q) => q.ask?.question && seen.has(norm(q.ask.question)))).toEqual([]);
       for (const q of sealed) if (q.ask?.question) seen.add(norm(q.ask.question));
@@ -47,5 +47,13 @@ describe("the sealed split", () => {
     const langs = new Set(qs.flatMap((q) => [q.ask?.language, q.group.startsWith("LANG_") ? q.group.slice(5).toLowerCase() : undefined, ...script.filter(([, re]) => re.test(q.ask?.question ?? "")).map(([l]) => l)]).filter(Boolean));
     for (const l of ["en", "hi", "mr", "bn", "ta", "te", "kn", "ml", "gu", "or", "ur"]) expect(langs.has(l), l).toBe(true);
     expect(qs.filter((q) => q.expect.outcome === "NO_RECORD").length).toBeGreaterThanOrEqual(15);
+  });
+  it("phase6.json covers the staff modes, the eleven languages, at least 20 'no record' questions and the staff surfaces' roles", () => {
+    const qs = JSON.parse(readFileSync(path.join(ROOT, "eval", "rag", "sealed", "phase6.json"), "utf8")).questions as { mode: string; actor: string; group: string; ask?: { question?: string; language?: string }; expect: { outcome: string } }[];
+    expect(new Set(qs.map((q) => q.mode))).toEqual(new Set(["CHART_QA", "KNOWLEDGE_QA", "VISIT_BRIEF", "NURSE_HANDOFF"]));
+    for (const a of ["doctor", "nurse", "pharmacist", "labTech", "radiologyTech", "billing", "admin"]) expect(qs.some((q) => q.actor === a), a).toBe(true);
+    const langs = new Set(qs.filter((q) => q.group.startsWith("LANG_")).map((q) => q.group.slice(5).toLowerCase()));
+    for (const l of ["en", "hi", "mr", "bn", "ta", "te", "kn", "ml", "gu", "or", "ur"]) expect(langs.has(l), l).toBe(true);
+    expect(qs.filter((q) => q.expect.outcome === "NO_RECORD").length).toBeGreaterThanOrEqual(20);
   });
 });

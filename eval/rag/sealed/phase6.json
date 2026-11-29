@@ -1,0 +1,2108 @@
+{
+ "status": "pending clinical advisor sign-off",
+ "note": "RAG Phase 6a (docs/RAG_IMPLEMENTATION_PLAN.md §13.5 E): the phase 6 sealed held-out split. New questions over the same synthetic fixture (rag-eval-v2, with the Phase 6a staff-surface actors: pharmacist, lab and radiology technicians, billing staff, hospital administrator), written 2026-11-29 before any Phase 6 tuning; none repeats a question of the development set, the test split, phase4.json or phase5.json. The staff modes (chart Q&A, knowledge Q&A by staff surface and access class, visit brief, nurse handoff), the eleven languages, at least 20 questions whose right answer is 'no record' (abbreviated tests that are not in the record, another access class's documents, stale documents), and new phrasings with standard clinical abbreviations. OPS_QA is not here: its answers are live state that the fixture does not fix (verify-postgres-ai-ops gates it). Run once per phase, at the end, by `npm run eval:rag:sealed -- --phase <n> --split phase6`; never used for tuning, never read by a gate. Its sha-256 is recorded in docs/RAG_INDIC_BENCHMARK.md.",
+ "fixture": "rag-eval-v2",
+ "sealedOn": "2026-11-29",
+ "questions": [
+  {
+   "id": "S6-A1",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "K+ today?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Potassium 5.6 mEq/L"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A2",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What's the Na+?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Serum sodium 131 mEq/L"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A3",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "S. creat latest"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Serum creatinine 1.38 mg/dL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A4",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Current Hgb"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Hemoglobin 11.2 g/dL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A5",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "A1c value?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "HbA1c 7.8 %"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A6",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "TSH result please"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "TSH 6.8"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A7",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Trop I level"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Troponin I 2.4 ng/mL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A8",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Serum lactate value"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Lactate 4.6 mmol/L"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A9",
+   "group": "ABBREV",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Latest SpO2 reading"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "SpO2 91%"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A10",
+   "group": "ABBREV",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "HR and BP from the last obs"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "HR 112/min",
+     "BP 150/94 mmHg"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A11",
+   "group": "ABBREV",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Temp now?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "temp 38.4 °C"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A12",
+   "group": "ABBREV",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "RR on the latest vitals"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "RR 22/min"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A13",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "CXR impression"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "right lower zone consolidation"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A14",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Chest X-ray findings"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "right lower zone"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A15",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is the USG done yet?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "USG abdomen"
+    ],
+    "sources": [
+     "IMAGING_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A16",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Pending ultrasonography?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "USG abdomen"
+    ],
+    "sources": [
+     "IMAGING_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A17",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Lipid panel status"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Lipid profile"
+    ],
+    "sources": [
+     "LAB_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A18",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "KFT: creatinine"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Serum creatinine 1.38 mg/dL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A19",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "RFT result"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Serum creatinine 1.38 mg/dL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A20",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Electrolytes"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Potassium 5.6 mEq/L",
+     "Serum sodium 131 mEq/L"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A21",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Thyroid function test"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "TSH 6.8"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A22",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Criticals called by the lab?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "critical value"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A23",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Critical labs flagged for her"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "critical value"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A24",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Cardiac markers"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Troponin I 2.4 ng/mL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A25",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Glycosylated Hb"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "HbA1c 7.8 %"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A26",
+   "group": "ABBREV",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "O2 sat"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "SpO2 91%"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A27",
+   "group": "ABBREV",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Pulse rate latest"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "HR 112/min"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A28",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is she on an OHA?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Metformin"
+    ],
+    "sources": [
+     "MEDICATION_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A29",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any MDI prescribed?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Salbutamol"
+    ],
+    "sources": [
+     "MEDICATION_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A30",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Statin dose at HS?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "10 mg"
+    ],
+    "sources": [
+     "MEDICATION_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A31",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Hb in Aug"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "10.1"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A32",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Na trend"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "136",
+     "131"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A33",
+   "group": "ABBREV",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Vit D from OldHIS"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "18"
+    ],
+    "sources": [
+     "LEGACY_LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A34",
+   "group": "IMPORTED",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Outside lab creatinine the patient uploaded"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "1.42"
+    ],
+    "sources": [
+     "PATIENT_PROVIDED_RECORD"
+    ],
+    "labels": [
+     "patient-provided"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A35",
+   "group": "IMPORTED",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Hgb on the imported OldHIS results"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "9.9"
+    ],
+    "sources": [
+     "LEGACY_LAB_RESULT"
+    ],
+    "labels": [
+     "imported"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A36",
+   "group": "ALLERGY",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any drug allergy before I give the next dose?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Penicillin"
+    ],
+    "sources": [
+     "ALLERGY"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A37",
+   "group": "NURSE",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Next due dose?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Metformin"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A38",
+   "group": "NURSE",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Missed meds this shift"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Azithromycin"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-A39",
+   "group": "ALLERGY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "patient": "nka",
+   "ask": {
+    "question": "NKDA documented?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "No known allergies"
+    ],
+    "sources": []
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X1",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "EKG report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X2",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any CT head?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X3",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "MRI spine report"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X4",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "ABG results"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X5",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "ESR value"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X6",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "CRP level"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X7",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "PT/INR"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X8",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "LFT results"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X9",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Platelet count on the CBC"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X10",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "TLC count"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X11",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Urine culture result"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X12",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Blood culture report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X13",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "D-dimer"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X14",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Serum calcium"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X15",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Chloride level"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X16",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "2D echo findings"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X17",
+   "group": "NO_RECORD",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "IV cannula site and date"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X18",
+   "group": "NO_RECORD",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Fluid balance chart today"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X19",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "HBsAg status"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X20",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "क्या सीटी स्कैन हुआ है?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X21",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "ECG அறிக்கை என்ன?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X22",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "patient": "none",
+   "ask": {
+    "question": "Does he have any drug allergy?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X23",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What is our MRI safety checklist?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X24",
+   "group": "NO_RECORD",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Restraint policy for agitated patients"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X25",
+   "group": "NO_RECORD",
+   "actor": "billing",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Refund policy for cancelled procedures"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X26",
+   "group": "NO_RECORD",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "High-alert medication double-check policy"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X27",
+   "group": "NO_RECORD",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Who must approve meropenem release?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X28",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Evening visiting hours?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X29",
+   "group": "NO_RECORD",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Fridge temperature for unopened insulin?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X30",
+   "group": "NO_RECORD",
+   "actor": "billing",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Blood cultures timing in sepsis"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-X31",
+   "group": "NO_RECORD",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Pre-authorisation deadline for cashless admissions"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K1",
+   "group": "SOP",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Unopened insulin: fridge temperature?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "2 to 8 °C"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_INSULIN"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K2",
+   "group": "SOP",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Opened insulin pen at room temperature: how many days?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "28 days"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_INSULIN"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K3",
+   "group": "SOP",
+   "actor": "billing",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Pre-auth deadline for cashless admissions"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "within 24 hours"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_BILLING"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K4",
+   "group": "SOP",
+   "actor": "admin",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Cashless claim pre-authorisation timing"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "within 24 hours"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_BILLING"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K5",
+   "group": "SOP",
+   "actor": "labTech",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Hand rub duration"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "20 to 30 seconds"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_HAND"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K6",
+   "group": "SOP",
+   "actor": "labTech",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Needle stick: when to report to the ED?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "within 2 hours"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_NEEDLE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K7",
+   "group": "SOP",
+   "actor": "radiologyTech",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Fire alarm: what does RACE stand for?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "rescue, alarm, contain, evacuate"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_FIRE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K8",
+   "group": "SOP",
+   "actor": "admin",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Are lifts allowed in a fire?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Never use the lifts"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_FIRE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K9",
+   "group": "SOP",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "ABx timing in sepsis"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "within 1 hour"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_SEPSIS"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K10",
+   "group": "SOP",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "BCs before antibiotics in sepsis?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "before the first antibiotic dose"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_SEPSIS"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K11",
+   "group": "SOP",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Obs schedule for a blood transfusion"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "15 minutes after the start"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_TRANSFUSION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K12",
+   "group": "SOP",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Braden score frequency"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "on admission and daily"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_PRESSURE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K13",
+   "group": "SOP",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Falls risk tool on the ward"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Morse scale"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_FALLS"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K14",
+   "group": "SOP",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "PPE for suspected TB"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "N95 respirators"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_ISOLATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K15",
+   "group": "SOP",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "PEP after a needlestick: where to report?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "emergency department"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_NEEDLE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K16",
+   "group": "SOP",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "O2 cylinder change threshold"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "below 500 psi"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_OXYGEN"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K17",
+   "group": "SOP",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Crystalloid volume in sepsis with lactate 4 or more"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "30 mL/kg"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_SEPSIS"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K18",
+   "group": "SOP",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "D/C summary deadline"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "before 11 am"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_DISCHARGE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-K19",
+   "group": "SOP",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "hand wash with soap and water how long"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "40 to 60 seconds"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_HAND"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Khi",
+   "group": "LANG_HI",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "खून वाले दस्त में क्या करें?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "डॉक्टर"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_HI"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kmr",
+   "group": "LANG_MR",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "ताप किती वेळाने मोजावा?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "चार तासांनी"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_MR"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kbn",
+   "group": "LANG_BN",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "kashi tin soptaho kof porikkha"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_BN"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kta",
+   "group": "LANG_TA",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "மஞ்சள் காமாலைக்கு என்ன பரிசோதனை?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "கல்லீரல்"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_TA"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kte",
+   "group": "LANG_TE",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "raktaheenata iron matralu"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_TE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kkn",
+   "group": "LANG_KN",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "ಡೆಂಗ್ಯೂ ಪ್ಲೇಟ್‌ಲೆಟ್ ಎಣಿಕೆ ಎಷ್ಟು ಬಾರಿ?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "ಪ್ರತಿದಿನ"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_KN"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kml",
+   "group": "LANG_ML",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "BP check in headache patients"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_ML"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kgu",
+   "group": "LANG_GU",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "ઉલટીમાં પાણી કેવી રીતે આપવું?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "થોડું થોડું"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_GU"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kor",
+   "group": "LANG_OR",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "ମ୍ୟାଲେରିଆ ସନ୍ଦେହରେ କେଉଁ ପରୀକ୍ଷା?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "ରକ୍ତ ପରୀକ୍ଷା"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_OR"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Kur",
+   "group": "LANG_UR",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "ٹائیفائیڈ میں کون سا پانی دیں؟"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "ابلا ہوا پانی"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_UR"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lhi",
+   "group": "LANG_HI",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "ताज़ा हीमोग्लोबिन कितना है?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Hemoglobin 11.2 g/dL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lmr",
+   "group": "LANG_MR",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "रुग्णाचा रक्तदाब किती आहे?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "BP 150/94 mmHg"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lbn",
+   "group": "LANG_BN",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "সর্বশেষ পটাশিয়াম কত?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Potassium 5.6 mEq/L"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lta",
+   "group": "LANG_TA",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "நோயாளிக்கு ஏதேனும் ஒவ்வாமை உள்ளதா?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Penicillin"
+    ],
+    "sources": [
+     "ALLERGY"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lte",
+   "group": "LANG_TE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "తాజా సోడియం విలువ"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Serum sodium 131 mEq/L"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lkn",
+   "group": "LANG_KN",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "ಇತ್ತೀಚಿನ ಹೃದಯ ಬಡಿತ"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "HR 112/min"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lml",
+   "group": "LANG_ML",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "രോഗി ഏത് ആന്റിബയോട്ടിക് കഴിക്കുന്നു?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Azithromycin"
+    ],
+    "sources": [
+     "MEDICATION_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lgu",
+   "group": "LANG_GU",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "તાજેતરનું ક્રિએટિનિન"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Serum creatinine 1.38 mg/dL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lor",
+   "group": "LANG_OR",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "ସର୍ବଶେଷ ଅମ୍ଳଜାନ ସାଚୁରେସନ"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "SpO2 91%"
+    ],
+    "sources": [
+     "OBSERVATION"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lur",
+   "group": "LANG_UR",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "مریض کو کس دوا سے الرجی ہے؟"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Penicillin"
+    ],
+    "sources": [
+     "ALLERGY"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Len",
+   "group": "LANG_EN",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "potassium kitna hai"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Potassium 5.6 mEq/L"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lhi2",
+   "group": "LANG_HI",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "मरीज़ का HbA1c कितना है?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "HbA1c 7.8 %"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-Lhi3",
+   "group": "LANG_HI",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "CXR रिपोर्ट में क्या लिखा है?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "right lower zone consolidation"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-V1",
+   "group": "VISIT_BRIEF",
+   "actor": "doctor",
+   "mode": "VISIT_BRIEF",
+   "ask": {
+    "appointment": "chest infection"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Azithromycin"
+    ],
+    "sources": [
+     "MEDICATION_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-V2",
+   "group": "VISIT_BRIEF",
+   "actor": "doctor",
+   "mode": "VISIT_BRIEF",
+   "ask": {
+    "appointment": "diabetes"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "HbA1c 7.8 %"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-N1",
+   "group": "NURSE",
+   "actor": "nurse",
+   "mode": "NURSE_HANDOFF",
+   "ask": {},
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Penicillin"
+    ],
+    "sources": [
+     "ALLERGY"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S6-N2",
+   "group": "NURSE",
+   "actor": "nurse",
+   "mode": "NURSE_HANDOFF",
+   "ask": {
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Dose missed: Azithromycin 500 mg"
+    ],
+    "sources": [
+     "MEDICATION_DOSE"
+    ]
+   },
+   "split": "sealed"
+  }
+ ]
+}

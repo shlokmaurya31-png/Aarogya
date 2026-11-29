@@ -21,7 +21,7 @@ import path from "node:path";
 import { recordedHashes } from "./lib/sealedHashes";
 
 const ROOT = path.resolve(__dirname, "..");
-export const SEALED_SPLITS = ["phase4", "phase5"] as const;
+export const SEALED_SPLITS = ["phase4", "phase5", "phase6"] as const;
 const sealedFile = (split: string) => path.join(ROOT, "eval", "rag", "sealed", `${split}.json`);
 const LEDGER = path.join(ROOT, "eval", "rag", "sealed", "runs.json");
 const BENCHMARK = path.join(ROOT, "docs", "RAG_INDIC_BENCHMARK.md");

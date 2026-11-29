@@ -25,13 +25,17 @@ import { KNOWLEDGE_DOCS } from "../../eval/rag/knowledgeDocs";
 
 export const EVAL_FACILITY = "fac-amc-pune";
 
+/** RAG Phase 6a: the staff surfaces' roles (pharmacy, lab, radiology, billing, administration), for their knowledge access classes. */
+export type StaffSurfaceActor = "pharmacist" | "labTech" | "radiologyTech" | "billing" | "admin";
+const SURFACE_ROLES = { pharmacist: "PHARMACIST", labTech: "LAB_TECHNICIAN", radiologyTech: "RADIOLOGY_TECH", billing: "BILLING_STAFF", admin: "HOSPITAL_ADMIN" } as const;
+
 export interface EvalFixture {
   patientId: string;
   /** RAG Phase 3 (rag-eval-v2): the other patients ("nka": no known allergies recorded; "none": nothing about allergies). */
   patients: Record<string, string>;
   /** Knowledge documents by the questions' keys (eval/rag/knowledgeDocs.ts). */
   knowledge: Record<string, string>;
-  actors: { doctor: AiActor; nurse: AiActor; patient: AiActor; doctorShare: AiActor };
+  actors: { doctor: AiActor; nurse: AiActor; patient: AiActor; doctorShare: AiActor } & Partial<Record<StaffSurfaceActor, AiActor>>;
   shareId: string;
   documents: Record<string, string>;
   appointments: Record<string, string>;
@@ -177,6 +181,11 @@ export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
   }
   // The events of everything above (imported results, critical results, the allergy status) reach the indexer.
   await drainEvents();
+  const surface: Partial<Record<StaffSurfaceActor, AiActor>> = {};
+  for (const [key, role] of Object.entries(SURFACE_ROLES) as [StaffSurfaceActor, (typeof SURFACE_ROLES)[StaffSurfaceActor]][]) {
+    const u = await staffUser(`rag-eval-${key.toLowerCase()}-${tag}@verify.aarogya`, role, F);
+    surface[key] = { kind: "STAFF", userId: u.userId, role, facilityId: F };
+  }
 
   return {
     patients: { main: patientId, nka, none }, knowledge,
@@ -186,6 +195,7 @@ export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
       nurse: { kind: "STAFF", userId: nurse.userId, role: "NURSE", facilityId: F },
       patient: { kind: "PATIENT", userId: reg.userId },
       doctorShare: { kind: "STAFF", userId: shareDoc.userId, role: "DOCTOR", facilityId: F },
+      ...surface,
     },
     documents: { "lab:TSH": tsh.r.id, "lab:HbA1c": a1c.r.id, "lab:Hemoglobin:latest": hbLatest.r.id, "upload:kft": up.id },
   };
