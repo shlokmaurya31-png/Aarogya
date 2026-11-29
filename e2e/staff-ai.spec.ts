@@ -17,9 +17,14 @@ async function axe(page: Page, who: string) {
   expect(r.violations.map((v) => `${who}: ${v.id} (${v.impact}) ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`), "WCAG 2.2 AA").toEqual([]);
 }
 
+// Each journey's sign-in comes from its own client address (as the HTTP gates' logins do), so this file's seven
+// sign-ins don't spend the shared per-address sign-in limit (30 in 15 minutes) the rest of the suite relies on.
+let client = 0;
+const block = 40 + Math.floor(Math.random() * 150);
 async function as(browser: Browser, email: string, path: string): Promise<Page> {
   const f = fixture();
-  const page = await (await browser.newContext()).newPage();
+  client += 1;
+  const page = await (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `10.${block}.6.${client}` } })).newPage();
   await signIn(page, "/login", email, f.password);
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto(path);
@@ -94,7 +99,7 @@ test("lab: a critical-value lookup from the approved documents, opened; a 'no re
   test.setTimeout(120_000);
   const f = fixture();
   const page = await as(browser, f.labTech.email, "/hospital-os/lab");
-  const panel = page.getByRole("region", { name: "AI for the lab: result explanations and critical values (cited, advisory)" });
+  const panel = page.getByRole("region", { name: "AI for the lab: result explanations and lookups (cited, advisory)" });
   await ask(panel, "Critical-value lookup", "What is the critical value for potassium?");
   await answeredAndCited(page, panel, "From approved documents (not about this patient)", "6.0 mEq/L");
   await ask(panel, "Explain a result type", "How do we dispose of radioactive waste?");

@@ -349,7 +349,7 @@ export function PatientChart({ patientId }: { patientId: string }) {
               <Card className="rounded-[20px]">
                 <div className="flex items-center gap-2"><ScanLine size={14} className="text-cyan" /><CardLabel>Imaging order</CardLabel></div>
                 <div className="mt-3 flex gap-2">
-                  <select value={imagingModality} onChange={(e) => setImagingModality(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
+                  <select aria-label="Imaging modality" value={imagingModality} onChange={(e) => setImagingModality(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
                     {["XRAY", "CT", "MRI", "USG"].map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                   <input value={imagingDesc} onChange={(e) => setImagingDesc(e.target.value)} placeholder="Study description" className="flex-1 rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40" />
@@ -366,7 +366,7 @@ export function PatientChart({ patientId }: { patientId: string }) {
                 <p className="mt-1 text-[11.5px] text-text-tertiary">Tied to this encounter — distinct from the problem list, which persists across encounters.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <input value={diagnosisText} onChange={(e) => setDiagnosisText(e.target.value)} placeholder="Diagnosis" className="flex-1 rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40" />
-                  <select value={diagnosisType} onChange={(e) => setDiagnosisType(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
+                  <select aria-label="Diagnosis type" value={diagnosisType} onChange={(e) => setDiagnosisType(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
                     {["PRIMARY", "SECONDARY", "PROVISIONAL", "RULE_OUT", "FINAL"].map((t) => <option key={t} value={t}>{t}</option>)}
                   </select>
                   <button onClick={addDiagnosis} disabled={!encounterId} className="rounded-md bg-cyan px-4 py-1.5 text-[12.5px] font-medium text-ink hover:brightness-110 disabled:opacity-40">Add</button>
@@ -385,7 +385,7 @@ export function PatientChart({ patientId }: { patientId: string }) {
                 <div className="flex items-center gap-2"><ShieldAlert size={14} className="text-red" /><CardLabel>Record allergy</CardLabel></div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <input value={allergySubstance} onChange={(e) => setAllergySubstance(e.target.value)} placeholder="Substance" className="flex-1 rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40" />
-                  <select value={allergySeverity} onChange={(e) => setAllergySeverity(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
+                  <select aria-label="Allergy severity" value={allergySeverity} onChange={(e) => setAllergySeverity(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
                     {["mild", "moderate", "severe"].map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                   <button onClick={addAllergy} className="rounded-md bg-red px-4 py-1.5 text-[12.5px] font-medium text-white hover:brightness-110">Record</button>
@@ -473,7 +473,7 @@ export function PatientChart({ patientId }: { patientId: string }) {
               <Card className="rounded-[20px]">
                 <CardLabel>New note</CardLabel>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <select value={noteType} onChange={(e) => setNoteType(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
+                  <select aria-label="Note type" value={noteType} onChange={(e) => setNoteType(e.target.value)} className="rounded-md border border-hairline bg-black/[0.02] px-2.5 py-2 text-[12.5px] outline-none focus:border-cyan/40">
                     {["PROGRESS", "CONSULT", "ADMISSION", "DAILY_ROUND", "PROCEDURE", "DISCHARGE_SUMMARY", "FOLLOW_UP", "HANDOVER"].map((t) => <option key={t} value={t}>{t.replace("_", " ")}</option>)}
                   </select>
                 </div>

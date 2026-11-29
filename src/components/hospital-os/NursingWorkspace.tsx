@@ -142,6 +142,8 @@ export function NursingWorkspace({ patientId }: { patientId: string }) {
         <ToastViewport />
         <h1 className="text-[20px] font-semibold tracking-tight">{chart.patient.fullName}</h1>
         <StatusPill label="Open this patient from an active encounter to use the nursing workspace" tone="amber" className="mt-3 rounded-md" />
+        {/* RAG Phase 6a: the handoff and chart Q&A are about the patient, not the encounter (the server checks the assignment). */}
+        <div className="mt-4"><StaffAi surface="nurse" patientId={patientId} title="AI assistant (cited, advisory)" /></div>
       </div>
     );
   }
