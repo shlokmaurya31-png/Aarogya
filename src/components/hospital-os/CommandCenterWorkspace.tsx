@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffAi } from "@/components/ai/StaffAi";
 import { useCallback, useEffect, useState } from "react";
 import { Activity, RefreshCw, AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -66,6 +67,8 @@ export function CommandCenterWorkspace() {
           <Button size="sm" variant="ghost" onClick={refresh} loading={loading}><RefreshCw size={14} /> Refresh</Button>
         </div>
       </div>
+      {/* RAG Phase 6a (plan §8): this surface's AI; tools by the role's permissions, every request decided by the server. */}
+      <StaffAi surface="command" title="Ask the live hospital state (AI, read just now)" />
 
       {error && <Card className="p-3 text-[13px] text-danger">{error}</Card>}
 

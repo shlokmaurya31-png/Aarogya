@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffAi } from "@/components/ai/StaffAi";
 import { useEffect, useState, useCallback } from "react";
 import { Receipt, Plus, FileText, CreditCard } from "lucide-react";
 import { Card, CardLabel } from "@/components/ui/Card";
@@ -129,6 +130,8 @@ export function BillingCenter() {
       <ToastViewport />
       <div className="flex items-center gap-2"><Receipt size={18} className="text-cyan" /><h1 className="text-[20px] font-semibold tracking-tight">Billing</h1></div>
       <p className="mt-1 text-[13px] text-text-secondary">Charge capture, invoicing, and payments — every amount server-priced and traceable to its clinical source.</p>
+      {/* RAG Phase 6a: knowledge Q&A on billing documents, and the AI usage report for those who may read it. */}
+      <div className="mt-3"><StaffAi surface="billing" title="Billing documents (AI, cited, advisory)" /></div>
 
       <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[300px_1fr]">
         <Card className="rounded-[20px]">

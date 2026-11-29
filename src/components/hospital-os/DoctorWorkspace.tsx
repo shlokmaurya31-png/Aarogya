@@ -9,6 +9,7 @@ import { useToastStore } from "@/store/useToastStore";
 import { ToastViewport } from "@/components/shared/ToastViewport";
 import { HandoffInbox } from "@/components/hospital-os/shared/HandoffInbox";
 import { ageLabel } from "@/lib/patient/age";
+import { StaffAi } from "@/components/ai/StaffAi";
 
 interface Encounter {
   id: string; type: string; status: string; chiefComplaint: string | null; triageLevel: number | null;
@@ -130,6 +131,9 @@ export function DoctorWorkspace({ staffId }: { staffId?: string }) {
           <div className="mt-2.5"><HandoffInbox toStaffId={staffId} showPatientName /></div>
         </Card>
       )}
+
+      {/* RAG Phase 6a: knowledge Q&A from the workspace (no patient); chart Q&A and the visit brief are on each patient's chart. */}
+      <div className="mt-4"><StaffAi surface="doctor" title="Approved documents (AI, cited)" /></div>
 
       {staffId && (
         <Card className="mt-4 rounded-[20px]">

@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffAi } from "@/components/ai/StaffAi";
 import { useCallback, useEffect, useState } from "react";
 import { ScanLine, ClipboardCheck, Aperture } from "lucide-react";
 import { Card, CardLabel } from "@/components/ui/Card";
@@ -43,6 +44,8 @@ export function RadiologyWorkspace() {
         <ScanLine size={18} className="text-cyan" />
         <h1 className="text-[20px] font-semibold tracking-tight">Radiology</h1>
       </div>
+      {/* RAG Phase 6a (plan §8): this surface's AI; tools by the role's permissions, every request decided by the server. */}
+      <StaffAi surface="radiology" title="AI for radiology: report explanations and critical findings (cited, advisory)" />
       <div className="flex flex-wrap gap-1.5">
         {([["worklist", "Worklist & Reporting", ClipboardCheck], ["acquisition", "Acquisition / PACS", Aperture]] as const).map(([t, label, Icon]) => (
           <button key={t} onClick={() => setTab(t)} className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] ${tab === t ? "border-cyan/40 bg-cyan/5 text-cyan" : "border-hairline text-text-secondary hover:border-hairline-strong"}`}>

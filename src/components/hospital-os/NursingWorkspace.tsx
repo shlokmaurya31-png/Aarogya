@@ -10,6 +10,7 @@ import { ToastViewport } from "@/components/shared/ToastViewport";
 import { HandoffComposer } from "@/components/hospital-os/shared/HandoffComposer";
 import { HandoffInbox } from "@/components/hospital-os/shared/HandoffInbox";
 import { ageLabel } from "@/lib/patient/age";
+import { StaffAi } from "@/components/ai/StaffAi";
 
 const FINDING_SECTIONS: { key: string; label: string }[] = [
   { key: "general", label: "General appearance" },
@@ -159,6 +160,9 @@ export function NursingWorkspace({ patientId }: { patientId: string }) {
       </div>
 
       {handoffOpen && <Card className="rounded-[20px]"><HandoffComposer patientId={patientId} encounterId={encounterId} type="NURSE" onCreated={() => setHandoffOpen(false)} onCancel={() => setHandoffOpen(false)} /></Card>}
+
+      {/* RAG Phase 6a: the nurse handoff, chart Q&A and approved documents (assigned patients only; the server decides). */}
+      <StaffAi surface="nurse" patientId={patientId} title="AI assistant (cited, advisory)" />
 
       <Card className="rounded-[20px]">
         <div className="flex items-center gap-2"><Inbox size={14} className="text-cyan" /><CardLabel>Handoffs for this patient</CardLabel></div>

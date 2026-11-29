@@ -2,7 +2,7 @@
 
 import { NEWS2_STATUS } from "@/lib/clinical/news2";
 import { useEffect, useState, useCallback } from "react";
-import { ChartAi } from "@/components/ai/ChartAi";
+import { StaffAi } from "@/components/ai/StaffAi";
 import { RecordRequests } from "./RecordRequests";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, FlaskConical, ScanLine, Pill, FileText, ShieldAlert, Stethoscope, History, ClipboardList, Send, Activity, Inbox } from "lucide-react";
@@ -282,7 +282,7 @@ export function PatientChart({ patientId }: { patientId: string }) {
         </Card>
       )}
 
-      <div className="mt-3"><ChartAi patientId={patientId} /></div>
+      <div className="mt-3"><StaffAi surface="chart" patientId={patientId} title="AI assistant (cited, advisory)" /></div>
       <div className="mt-3"><RecordRequests patientId={patientId} /></div>
       {allergyStatus && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[11.5px]">
