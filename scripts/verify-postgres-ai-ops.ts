@@ -51,14 +51,16 @@ async function staffAt(facilityId: string, role: Role) {
 
 async function fixture(facilityId: string, label: string) {
   const queued = await patient(facilityId, `Opsqueue ${label} ${tag}`);
-  await prisma.queueEntry.create({ data: { facilityId, queueType: "OPD_DOCTOR", patientId: queued, priorityScore: 50, status: "WAITING", enteredAt: new Date(Date.now() - 25 * 60_000) } });
+  // The longest waiting (a week), so the readers' "first ten" include this gate's patient whatever other gates left
+  // waiting at the facility (on CI they once filled the first ten).
+  await prisma.queueEntry.create({ data: { facilityId, queueType: "OPD_DOCTOR", patientId: queued, priorityScore: 50, status: "WAITING", enteredAt: new Date(Date.now() - 7 * 86_400_000) } });
   const critical = await patient(facilityId, `Opscritical ${label} ${tag}`);
   const dept = await prisma.department.findFirstOrThrow({ where: { facilityId }, select: { id: true } });
   const u = await prisma.user.create({ data: { email: `ops-orderer-${facilityId}-${tag}@verify.aarogya`, passwordHash: "x", role: "DOCTOR", displayName: "Ops gate orderer" } });
   const staff = await prisma.hospitalStaffProfile.create({ data: { userId: u.id, departmentId: dept.id, displayRole: "Physician" } });
   const enc = await prisma.encounter.create({ data: { patientId: critical, facilityId, type: "OPD", status: "IN_CONSULTATION", chiefComplaint: "ops gate" } });
   const order = await prisma.labOrder.create({ data: { encounterId: enc.id, patientId: critical, testName: "Serum potassium", category: "Biochemistry", orderedByStaffId: staff.id } });
-  await prisma.labResult.create({ data: { labOrderId: order.id, value: "7.9", unit: "mEq/L", abnormalFlag: "HIGH", isCritical: true, status: "VERIFIED", resultedAt: new Date(Date.now() - 40 * 60_000) } });
+  await prisma.labResult.create({ data: { labOrderId: order.id, value: "7.9", unit: "mEq/L", abnormalFlag: "HIGH", isCritical: true, status: "VERIFIED", resultedAt: new Date(Date.now() - 7 * 86_400_000) } });
   const item = await prisma.item.create({ data: { facilityId, sku: `OPS-${label}-${tag}`, name: `Opsgauze ${label} ${tag}`, category: "CONSUMABLE", baseUnit: "PIECE" } });
   const loc = await prisma.stockLocation.create({ data: { facilityId, name: `Ops store ${label} ${tag}`, type: "STORE" } });
   const lot = await prisma.itemLot.create({ data: { itemId: item.id, facilityId, lotNumber: `L-${tag}` } });
