@@ -211,7 +211,7 @@ Retrieved on 2026-11-17. Third-party price listings and partial benchmark tables
 
 ## Addendum, 2026-11-24: the price table, checked (RAG Phase 5, step 3e)
 
-**Status: checked, pending owner confirmation.** Every price in `src/lib/rag/prices.ts` (the per-request cost estimate and the usage report) was read on its provider's own pricing page on **2026-11-24**. They are list prices in US dollars; the account's actual rates (credits, discounts, the Haiku long-prompt band, data-residency multipliers) are for the product owner to confirm, and `confirmed` stays `false` until then.
+**Status: checked, pending owner confirmation (owner: Shlok; restated 2026-11-29, RAG Phase 6a decision 3c — unchanged, no price was re-read or altered).** Every price in `src/lib/rag/prices.ts` (the per-request cost estimate and the usage report) was read on its provider's own pricing page on **2026-11-24**. They are list prices in US dollars; the account's actual rates (credits, discounts, the Haiku long-prompt band, data-residency multipliers) are for the product owner to confirm, and `confirmed` stays `false` until then.
 
 | Item | Price in the table | Source (checked 2026-11-24) | Finding |
 |---|---|---|---|
