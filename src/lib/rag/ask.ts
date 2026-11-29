@@ -20,6 +20,7 @@ import { tokenEconomy } from "./economy";
 import { prepareSources, systemPromptFor, usageOf, type Prepared } from "./prepare";
 import { estimateCostMicroUsd, priceTable } from "./prices";
 import { assertTokenBudget, checkTokenBudgetAlerts, TOKEN_BUDGET_MESSAGE, TokenBudgetExceededError } from "./tokenBudget";
+import { assertPersonTokenBudget, PersonTokenBudgetExceededError } from "./personTokenBudget";
 
 /**
  * Week 4b — one AI request, end to end (docs/RAG_DESIGN.md §8–§9):
@@ -366,6 +367,16 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
       if (!(err instanceof TokenBudgetExceededError)) throw err;
       await finish("RATE_LIMITED", [], sources, { retrieved: sources.map((s) => s.chunkId) });
       throw new AskError(429, "FACILITY_TOKEN_BUDGET", TOKEN_BUDGET_MESSAGE);
+    }
+  } else {
+    // RAG Phase 6a, 3b: the person's daily token budget, for a patient-facing request: the person it is about (a proxy's
+    // counts against the member). Only a model call is refused; nothing above this line used a model.
+    try {
+      await assertPersonTokenBudget(access.subject.personId, language, actor.userId);
+    } catch (err) {
+      if (!(err instanceof PersonTokenBudgetExceededError)) throw err;
+      await finish("RATE_LIMITED", [], sources, { retrieved: sources.map((s) => s.chunkId) });
+      throw new AskError(429, "PERSON_TOKEN_BUDGET", err.message);
     }
   }
 

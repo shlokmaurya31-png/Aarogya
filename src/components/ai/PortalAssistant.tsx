@@ -201,6 +201,11 @@ export function AiConversation({
         body: JSON.stringify({ message: toSend, page: pageLabel }),
       });
       const data = await res.json();
+      // RAG Phase 6a, 3b: a refusal with its own sentence (the person's daily AI allowance, in their language) is shown as it is.
+      if (!res.ok && typeof data?.message === "string") {
+        setMessages((m) => m.map((msg) => (msg.id === loadingId ? { id: loadingId, role: "ai", text: data.message } : msg)));
+        return;
+      }
       if (!res.ok) throw new Error(data?.error ?? "Request failed");
       setMessages((m) =>
         m.map((msg) => (msg.id === loadingId ? { id: loadingId, role: "ai", text: data.text } : msg))
