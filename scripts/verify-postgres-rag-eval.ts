@@ -67,11 +67,16 @@ async function main() {
 
   // Step 3.1, on the development split only: the default (RAG Phase 6a: the specification's 30/30/20) against the other
   // setting (40/40/30, the default from Phase 3 to Phase 6a). The better one is the default.
-  setCandidateCountsForTest(PHASE3_COUNTS);
-  const spec = retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev");
-  setCandidateCountsForTest(DEFAULT_COUNTS);
-  const current = retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev");
+  // RAG Phase 6a: each setting measured in both orders, and averaged. A single pass was order-dependent: at the Phase 6a
+  // head the same setting scored Recall@8 0.886 measured first and 0.881 measured second (the other setting 0.884 both
+  // times), so the check chose by order, not by quality. The assertion is unchanged: the default must be at least as good.
+  const measure = async (c: typeof DEFAULT_COUNTS) => { setCandidateCountsForTest(c); return retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev"); };
+  const passes = [await measure(PHASE3_COUNTS), await measure(DEFAULT_COUNTS), await measure(DEFAULT_COUNTS), await measure(PHASE3_COUNTS)];
   setCandidateCountsForTest(null);
+  const avg = (a: (typeof passes)[number], b: (typeof passes)[number]) => ({ recall: (a.recall + b.recall) / 2, mrr: (a.mrr + b.mrr) / 2 });
+  const spec = avg(passes[0], passes[3]);
+  const current = avg(passes[1], passes[2]);
+  console.log(`  each order: 40/40/30 ${passes[0].recall.toFixed(3)}/${passes[0].mrr.toFixed(3)} then ${passes[3].recall.toFixed(3)}/${passes[3].mrr.toFixed(3)}; default ${passes[1].recall.toFixed(3)}/${passes[1].mrr.toFixed(3)} then ${passes[2].recall.toFixed(3)}/${passes[2].mrr.toFixed(3)} (Recall@8/MRR)`);
   console.log(`  candidate counts on the development split: default ${DEFAULT_COUNTS.vector}/${DEFAULT_COUNTS.keyword}/${DEFAULT_COUNTS.rerank} Recall@8 ${current.recall.toFixed(3)} MRR ${current.mrr.toFixed(3)}; 40/40/30 Recall@8 ${spec.recall.toFixed(3)} MRR ${spec.mrr.toFixed(3)}`);
   report("Step 3.1: both candidate settings measured on the development split; the configured default is the better (or equal) one",
     current.mrr + current.recall >= spec.mrr + spec.recall, `default ${DEFAULT_COUNTS.vector}/${DEFAULT_COUNTS.keyword}/${DEFAULT_COUNTS.rerank}`);
