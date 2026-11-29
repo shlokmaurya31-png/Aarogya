@@ -14,7 +14,7 @@ import { QUERY_SCRIPTS, transliterateLatin } from "./romanize";
  * a request is about one patient, so this is a scan over that patient's rows
  * (the latency gate holds it under 150 ms at p95 for 20,000 chunks).
  */
-export interface Candidate { chunkId: string; vectorRank: number | null; similarity: number | null; keywordRank: number | null; keywordScore: number | null; matchedTerms: number }
+export interface Candidate { chunkId: string; vectorRank: number | null; similarity: number | null; keywordRank: number | null; keywordScore: number | null; matchedTerms: number; /** RAG Phase 6a: the passage text's md5, for a deterministic tie-break. */ tieKey?: string }
 
 export interface EmbeddingSpaceRef { model: string; version: number }
 
@@ -133,29 +133,29 @@ export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, tabl
     if (!tsq) return;
     const col = Prisma.raw(`c."${column}"`);
     // ts_rank, not ts_rank_cd: over 20,000 matching rows a common word made cover density cost ~50 ms against ~13 (RAG Phase 3 latency gate).
-    parts.push(Prisma.sql`(SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(${col}, q) DESC, c."id") AS r, ${weight}::float8 AS w FROM ${T} c, to_tsquery(${config}::regconfig, ${tsq}) q WHERE ${col} @@ q AND ${where} ORDER BY ts_rank(${col}, q) DESC, c."id" LIMIT ${limit})`);
+    parts.push(Prisma.sql`(SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(${col}, q) DESC, md5(c."text"), c."id") AS r, ${weight}::float8 AS w FROM ${T} c, to_tsquery(${config}::regconfig, ${tsq}) q WHERE ${col} @@ q AND ${where} ORDER BY ts_rank(${col}, q) DESC, md5(c."text"), c."id" LIMIT ${limit})`);
   };
   /** `indicOnly`: only chunks with shadow text (Indic words or a medicine name), the only ones these words can match; keeps an English record's scan cheap. */
   const trigram = (text: readonly string[], shadow: readonly string[], weight: number, indicOnly = false) => {
     const sims = [...text.map((w) => Prisma.sql`word_similarity(${w}, c."text")`), ...shadow.map((w) => Prisma.sql`word_similarity(${w}, coalesce(c."shadowText", ''))`)];
     const ops = [...text.map((w) => Prisma.sql`${w} <% c."text"`), ...shadow.map((w) => Prisma.sql`${w} <% c."shadowText"`)];
     if (!ops.length) return;
-    parts.push(Prisma.sql`(SELECT t."chunkId", row_number() OVER (ORDER BY t.sim DESC, t."chunkId") AS r, ${weight}::float8 AS w FROM (
-      SELECT c."id" AS "chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim FROM ${T} c WHERE ${indicOnly ? Prisma.sql`c."shadowText" <> '' AND ` : Prisma.empty}(${Prisma.join(ops, " OR ")}) AND ${where}
-      ORDER BY sim DESC, c."id" LIMIT ${limit}) t)`);
+    parts.push(Prisma.sql`(SELECT t."chunkId", row_number() OVER (ORDER BY t.sim DESC, t.h, t."chunkId") AS r, ${weight}::float8 AS w FROM (
+      SELECT c."id" AS "chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim, md5(c."text") AS h FROM ${T} c WHERE ${indicOnly ? Prisma.sql`c."shadowText" <> '' AND ` : Prisma.empty}(${Prisma.join(ops, " OR ")}) AND ${where}
+      ORDER BY sim DESC, h, c."id" LIMIT ${limit}) t)`);
   };
   // The question's own words (and their abbreviations and medicine names), weight 1. The exact matcher is a CTE: the
   // typing-error matcher scores only its candidates (a misspelt word re-ranks what the other words found; searching
   // the whole table for it cost ~130 ms at 20,000 chunks and rarely found anything new).
   const exactTsq = orTsQuery(k.exact);
   const exactCte = exactTsq
-    ? Prisma.sql`SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(c."tsv", q) DESC, c."id") AS r, 1::float8 AS w FROM ${T} c, to_tsquery('simple', ${exactTsq}) q WHERE c."tsv" @@ q AND ${where} ORDER BY ts_rank(c."tsv", q) DESC, c."id" LIMIT ${limit}`
+    ? Prisma.sql`SELECT c."id" AS "chunkId", row_number() OVER (ORDER BY ts_rank(c."tsv", q) DESC, md5(c."text"), c."id") AS r, 1::float8 AS w FROM ${T} c, to_tsquery('simple', ${exactTsq}) q WHERE c."tsv" @@ q AND ${where} ORDER BY ts_rank(c."tsv", q) DESC, md5(c."text"), c."id" LIMIT ${limit}`
     : Prisma.sql`SELECT NULL::text AS "chunkId", NULL::bigint AS r, 1::float8 AS w WHERE false`;
   parts.push(Prisma.sql`(SELECT * FROM ex)`);
   if (k.trigramLatin.length) {
     const sims = k.trigramLatin.map((w) => Prisma.sql`strict_word_similarity(${w}, c."text")`);
-    parts.push(Prisma.sql`(SELECT t."chunkId", row_number() OVER (ORDER BY t.sim DESC, t."chunkId") AS r, 1::float8 AS w FROM (
-      SELECT ex."chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim FROM ex JOIN ${T} c ON c."id" = ex."chunkId") t WHERE t.sim >= ${TYPO_THRESHOLD})`);
+    parts.push(Prisma.sql`(SELECT t."chunkId", row_number() OVER (ORDER BY t.sim DESC, t.h, t."chunkId") AS r, 1::float8 AS w FROM (
+      SELECT ex."chunkId", greatest(${Prisma.join(sims, ", ")}) AS sim, md5(c."text") AS h FROM ex JOIN ${T} c ON c."id" = ex."chunkId") t WHERE t.sim >= ${TYPO_THRESHOLD})`);
   }
   tsMatcher("tsvEnglish", "english", englishTsQuery(k.english), 1);
   tsMatcher("tsvShadow", "simple", plainTsQuery(k.shadow), 1);
@@ -164,9 +164,11 @@ export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, tabl
   // concept's names in related languages romanise alike (madhumeh, madhumeha), so those would match other languages'
   // lines as strongly as the question's own words match its own (found on the held-out split; see the plan's §5.4).
   tsMatcher("tsv", "simple", orTsQuery(k.expansion.exact), expansionWeight);
-  return Prisma.sql`WITH ex AS (${exactCte}) SELECT "chunkId", row_number() OVER (ORDER BY s DESC, "chunkId") AS rank, s AS score FROM (
+  // RAG Phase 6a: exact ties are broken by the passage's text (its md5) before its id, here and in every matcher above, so
+  // the ranks don't depend on randomly generated ids (the evaluation must rank a fresh fixture the same way every run).
+  return Prisma.sql`WITH ex AS (${exactCte}) SELECT x."chunkId", row_number() OVER (ORDER BY x.s DESC, md5(c."text"), x."chunkId") AS rank, x.s AS score FROM (
     SELECT u."chunkId", sum(u.w / (60 + u.r)) AS s FROM (${Prisma.join(parts, " UNION ALL ")}) u GROUP BY u."chunkId"
-  ) x ORDER BY s DESC, "chunkId" LIMIT ${limit}`;
+  ) x JOIN ${T} c ON c."id" = x."chunkId" ORDER BY x.s DESC, md5(c."text"), x."chunkId" LIMIT ${limit}`;
 }
 
 /** The candidate query itself (exported for EXPLAIN in the latency gate). */
@@ -194,11 +196,12 @@ export function candidateSql(input: CandidateQuery): Prisma.Sql {
              (SELECT count(*)::int FROM unnest(string_to_array(${tsq}, ' | ')) w WHERE w <> '' AND c."tsv" @@ to_tsquery('simple', w)) AS matched
       FROM kw0 JOIN "RagChunk" c ON c."id" = kw0."chunkId"
     )
-    SELECT coalesce(vec."chunkId", kw."chunkId") AS "chunkId", vec.rank AS "vectorRank", vec.similarity, kw.rank AS "keywordRank", kw.score AS "keywordScore", kw.matched AS "matchedTerms"
+    SELECT coalesce(vec."chunkId", kw."chunkId") AS "chunkId", vec.rank AS "vectorRank", vec.similarity, kw.rank AS "keywordRank", kw.score AS "keywordScore", kw.matched AS "matchedTerms",
+           (SELECT md5(t."text") FROM "RagChunk" t WHERE t."id" = coalesce(vec."chunkId", kw."chunkId")) AS "tieKey"
     FROM vec FULL OUTER JOIN kw ON kw."chunkId" = vec."chunkId"`;
 }
 
-type CandidateRow = { chunkId: string; vectorRank: bigint | null; similarity: number | null; keywordRank: bigint | null; keywordScore: number | null; matchedTerms: number | null };
+type CandidateRow = { chunkId: string; vectorRank: bigint | null; similarity: number | null; keywordRank: bigint | null; keywordScore: number | null; matchedTerms: number | null; tieKey: string | null };
 
 /**
  * Exact-cosine and keyword candidates in the scope, fused later (retrieve.ts).
@@ -215,5 +218,5 @@ export async function candidateSearch(input: CandidateQuery): Promise<Candidate[
     prisma.$queryRaw(trigramThresholdSql()),
     prisma.$queryRaw<CandidateRow[]>(candidateSql(input)),
   ]);
-  return rows.map((r) => ({ chunkId: r.chunkId, vectorRank: r.vectorRank === null ? null : Number(r.vectorRank), similarity: r.similarity, keywordRank: r.keywordRank === null ? null : Number(r.keywordRank), keywordScore: r.keywordScore, matchedTerms: r.matchedTerms ?? 0 }));
+  return rows.map((r) => ({ chunkId: r.chunkId, vectorRank: r.vectorRank === null ? null : Number(r.vectorRank), similarity: r.similarity, keywordRank: r.keywordRank === null ? null : Number(r.keywordRank), keywordScore: r.keywordScore, matchedTerms: r.matchedTerms ?? 0, tieKey: r.tieKey ?? "" }));
 }

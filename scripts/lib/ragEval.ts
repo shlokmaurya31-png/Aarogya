@@ -46,7 +46,8 @@ export async function runRagEval(fx: EvalFixture, opts: { split?: "dev" | "test"
   const ranked: RankedRetrieval[] = [];
   // A knowledge document is known by its title (the fixture's titles end with a run tag), so a copy an earlier run left in
   // the same local database is the same document; on a fresh database (CI) there is one of each.
-  const titled = await prisma.knowledgeDocument.findMany({ where: { OR: KNOWLEDGE_DOCS.map((d) => ({ title: { startsWith: `${d.title} ` } })) }, select: { id: true, title: true } });
+  // RAG Phase 6a: only this fixture's organisation (its own, provisioned for the build).
+  const titled = await prisma.knowledgeDocument.findMany({ where: { organizationId: fx.organizationId, OR: KNOWLEDGE_DOCS.map((d) => ({ title: { startsWith: `${d.title} ` } })) }, select: { id: true, title: true } });
   const docKey = (title: string) => KNOWLEDGE_DOCS.filter((d) => title.startsWith(`${d.title} `)).sort((a, b) => b.title.length - a.title.length)[0]?.key;
   const keyOf = new Map(titled.flatMap((d) => { const k = docKey(d.title); return k ? [[d.id, k] as const] : []; }));
   const idsOf: Record<string, string[]> = {};

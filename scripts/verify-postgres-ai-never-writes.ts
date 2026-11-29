@@ -28,7 +28,7 @@ import { prisma } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
 import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { AI_RESPONSE_ROUTES, ALLOWED_AI_WRITES } from "../src/lib/rag/aiRoutes";
-import { buildEvalFixture, EVAL_FACILITY } from "./lib/ragEvalFixture";
+import { buildEvalFixture } from "./lib/ragEvalFixture";
 import { GATE_PASSWORD } from "./lib/knowledgeGate";
 import { ensurePrimaryMembership } from "../prisma/seedData/staffMembership";
 import { startServer, loginAs } from "./lib/appServer";
@@ -64,7 +64,7 @@ async function main() {
   for (const a of Object.values(who)) await prisma.user.update({ where: { id: a.userId }, data: { passwordHash: hash } });
   // The evaluation fixture's doctor and nurse have staff profiles but no facility membership (askAi is called directly
   // there); over HTTP the session needs one, as every staff login has.
-  for (const a of [who.doctor, who.nurse]) await ensurePrimaryMembership(prisma, a.userId, EVAL_FACILITY, { isAdmin: false });
+  for (const a of [who.doctor, who.nurse]) await ensurePrimaryMembership(prisma, a.userId, fx.facilityId, { isAdmin: false });
   const emails = Object.fromEntries(await Promise.all(Object.entries(who).map(async ([k, a]) => [k, (await prisma.user.findUniqueOrThrow({ where: { id: a.userId }, select: { email: true } })).email]))) as Record<keyof typeof who, string>;
   const hb = fx.documents["lab:Hemoglobin:latest"];
 
@@ -142,7 +142,7 @@ async function main() {
     await call("/api/ai/me", "doctor", "GET", undefined, `/api/ai/me?patientId=${P}`);
     await call("/api/ai/me", "patient", "GET");
     await call("/api/ai/me", "pharmacist", "GET");
-    await call("/api/ai/usage", "admin", "GET", undefined, `/api/ai/usage?facilityId=${EVAL_FACILITY}`);
+    await call("/api/ai/usage", "admin", "GET", undefined, `/api/ai/usage?facilityId=${fx.facilityId}`);
     await call("/api/ai/interactions", "admin", "GET");
     await call("/api/ai/interactions", "patient", "GET");
     await call("/api/ai/interactions/report", "admin", "GET");
