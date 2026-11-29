@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { sourceRefsFor } from "./interactions";
 import { prisma } from "@/lib/db";
-import { roleHasPermission, type Permission } from "@/lib/auth/permissions";
+import { roleHasPermission } from "@/lib/auth/permissions";
 import { checkLimits, AskError, type AskResult, type Citation, type OutSentence } from "./ask";
 import { contentWords } from "@/lib/ai/record/mock";
 import { checkSentence, type SourceText } from "./validate";
@@ -28,14 +29,8 @@ import type { AiActor } from "./access";
  * The interaction is logged like every AI request (mode OPS_QA, tier 0, no
  * text kept, no patient).
  */
-export type OpsReader = "BEDS" | "QUEUE" | "STOCK" | "CRITICAL";
-
-export const OPS_READERS: Record<OpsReader, { permission: Permission; names?: Permission; words: string[]; link: string }> = {
-  BEDS: { permission: "hospital:command-center:view", words: ["bed", "beds", "occupancy", "occupied", "vacant", "icu", "ward capacity", "free beds", "available beds"], link: "/hospital-os/command-center" },
-  QUEUE: { permission: "hospital:command-center:view", names: "queue:manage", words: ["queue", "queues", "waiting", "wait", "waits", "token", "tokens", "line"], link: "/hospital-os/queue" },
-  STOCK: { permission: "inventory:stock:view", words: ["stock", "stocks", "inventory", "on hand", "in stock", "cylinders", "supply", "supplies"], link: "/hospital-os/inventory" },
-  CRITICAL: { permission: "hospital:command-center:view", names: "clinical:chart:read", words: ["critical result", "critical results", "critical value", "critical values", "unacknowledged", "not acknowledged", "critical alerts", "critical alert"], link: "/hospital-os/command-center" },
-};
+export { OPS_READERS, type OpsReader } from "./opsReaders";
+import { OPS_READERS, type OpsReader } from "./opsReaders";
 
 const WHO = /\b(who|whose|which patients?|names?|list the patients)\b/i;
 const norm = (s: string) => ` ${s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim()} `;
@@ -131,17 +126,38 @@ export async function askOps(actor: Extract<AiActor, { kind: "STAFF" }>, req: { 
   const sentences: OutSentence[] = facts.map((f, i) => ({ text: f.text, citations: [i + 1], kind: "FACT", labels: ["verified"] }));
   const outcome = sentences.length && sentences.every((s) => checkSentence(s, sources).ok) ? "ANSWERED" : "NO_RECORD";
   const citations: Citation[] = outcome === "ANSWERED" ? facts.map((f, i) => ({ n: i + 1, chunkId: `live:ops:${f.reader}:${i + 1}`, sourceType: "OPERATIONAL", sourceId: f.reader, origin: "VERIFIED", translated: false, handwritten: false, recordedAt: now.toISOString(), title: `Live ${f.reader.toLowerCase()}, read ${at}`, link: OPS_READERS[f.reader].link })) : [];
+  const searchedReaders = readers.length ? readers : [];
   await prisma.aiInteraction.create({
     data: {
       id, userId: actor.userId, role: actor.role, organizationId: fac?.organizationId ?? null, facilityId: actor.facilityId, mode: "OPS_QA", language: "en",
       model: "none", embeddingModel: "none", embeddingVersion: 0, outcome, module: hooks.module ?? "ASK", intent: `OPS_QA:${readers.join("+") || "NONE"}`, tier: 0, provider: null,
       retrievedChunkIds: [], citedChunkIds: [], inputTokens: 0, outputTokens: 0, latencyMs: Date.now() - started,
       metadataExpiresAt: new Date(now.getTime() + 365 * 86_400_000), createdAt: now,
+      // RAG Phase 6a: what the answer rested on, one row per live fact (the reader; no text), so a citation can be
+      // re-read through GET /api/ai/sources/:id with the reader's permission checked again.
+      sources: { create: (outcome === "ANSWERED" ? facts : []).map((f, i) => ({ rank: i + 1, cited: true, sourceKind: "LIVE", sourceType: "OPERATIONAL", sourceId: f.reader, origin: "VERIFIED" as const, recordedAt: now })) },
     },
   });
+  const refs = await sourceRefsFor(id);
   return {
     meta: { interactionId: id, mode: "OPS_QA" as never, label: "Live hospital state, read just now. Counts only unless you may see the names.", language: "en" },
     sentences: outcome === "ANSWERED" ? sentences : [{ text: "I couldn't find this in the hospital's live state.", citations: [], labels: [], kind: "GUIDANCE" }],
-    citations, outcome, trace: { intent: "OPERATIONAL", readers, confidence: "RULE", answeredByReader: outcome === "ANSWERED", tier: 0, iterations: 0, inputTokens: 0 },
+    citations: citations.map((c) => (refs.get(c.n) ? { ...c, sourceRef: refs.get(c.n) } : c)), outcome, trace: { intent: "OPERATIONAL", readers, confidence: "RULE", answeredByReader: outcome === "ANSWERED", tier: 0, iterations: 0, inputTokens: 0 },
+    searched: searchedReaders.length ? searchedReaders.map((r) => `live ${r.toLowerCase()} at this facility`) : ["the live state readers (beds, queues, stock, unacknowledged critical results): none matched the question"],
   };
+}
+
+/**
+ * RAG Phase 6a — a cited live fact, read again now for GET /api/ai/sources/:id: the caller's own facility (the
+ * answer's), the reader's screen permission checked again, counts only (no names on a re-read). Null: not theirs.
+ */
+export async function rereadOps(actor: Extract<AiActor, { kind: "STAFF" }>, reader: string, answeredFacilityId: string | null): Promise<{ text: string; link: string; at: Date } | null> {
+  if (!(reader in OPS_READERS) || answeredFacilityId !== actor.facilityId) return null;
+  const r = reader as OpsReader;
+  if (!roleHasPermission(actor.role as never, OPS_READERS[r].permission)) return null;
+  const now = new Date();
+  const at = readAt(now);
+  const facts = r === "BEDS" ? await readBeds(actor.facilityId, at) : r === "QUEUE" ? await readQueue(actor.facilityId, at, false) : r === "CRITICAL" ? await readCritical(actor.facilityId, at, false) : [];
+  if (!facts.length) return null;
+  return { text: facts.map((f) => f.text).join("\n"), link: OPS_READERS[r].link, at: now };
 }

@@ -13,7 +13,7 @@ import { patientSafety } from "./safety";
 import { checkSentence, type SourceText } from "./validate";
 import { scopeSql } from "./search";
 import { Prisma } from "@prisma/client";
-import { logInteraction, logRateLimited } from "./interactions";
+import { logInteraction, logRateLimited, sourceRefsFor } from "./interactions";
 import { randomUUID } from "node:crypto";
 import { BudgetError, planBudget } from "./budget";
 import { tokenEconomy } from "./economy";
@@ -68,12 +68,25 @@ export type Label = "verified" | "patient-provided" | "imported" | "confirmed by
 export interface Citation {
   n: number; chunkId: string; sourceType: string; sourceId: string; origin: "VERIFIED" | "PATIENT_PROVIDED" | "IMPORTED"; translated: boolean; handwritten: boolean;
   recordedAt: string; title: string; link: string;
+  /** RAG Phase 6a: the AiInteractionSource id; GET /api/ai/sources/:id opens it only for a caller who may read it now. */
+  sourceRef?: string;
 }
 export interface OutSentence { text: string; citations: number[]; labels: Label[]; kind: "FACT" | "GUIDANCE" }
 export interface AskMeta { interactionId: string; mode: AiMode; label: string; language: string }
 /** RAG Phase 3: how the question was routed (for the interaction's accounting and the evaluation; no text). */
 export interface AskTrace { intent: string; readers: string[]; confidence: string; answeredByReader: boolean; tier?: number; iterations?: number; inputTokens?: number; budget?: number; dropped?: number }
-export interface AskResult { meta: AskMeta; sentences: OutSentence[]; citations: Citation[]; outcome: Outcome; trace?: AskTrace }
+/** RAG Phase 6a: `searched` names what was looked at (categories of record, document classes, live readers; never a value), for the "no record" state. */
+export interface AskResult { meta: AskMeta; sentences: OutSentence[]; citations: Citation[]; outcome: Outcome; trace?: AskTrace; searched?: string[] }
+
+/** RAG Phase 6a: what a record answer searched, by category (the scope the caller has now; no value, no name). */
+const CATEGORY_WORDS: Record<string, string> = {
+  LABS: "lab results", VITALS: "vital signs", PRESCRIPTIONS: "medicines", ALLERGIES: "allergies", DIAGNOSES: "diagnoses and problems", IMAGING: "imaging reports",
+  CLINICAL_NOTES: "clinical notes", REFERRALS: "referrals", DISCHARGE_SUMMARIES: "discharge summaries", UPLOADS: "documents the patient shared",
+};
+export function searchedCategories(segments: readonly { categories: readonly string[] }[]): string[] {
+  const have = new Set(segments.flatMap((g) => g.categories));
+  return Object.keys(CATEGORY_WORDS).filter((c) => have.has(c)).map((c) => CATEGORY_WORDS[c]);
+}
 
 export class AskError extends Error {
   /** RAG Phase 5: `detail` is a sentence the screen may show as it is (the token budget's refusal). Never provider text. */
@@ -287,12 +300,14 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
     });
     // RAG Phase 5, step 3f: the 80% and 100% alerts, once per facility per 24 hours (after the tokens are logged).
     if (extra.inputTokens || extra.outputTokens) await checkTokenBudgetAlerts(access.callerFacilityId);
+    const refs = await sourceRefsFor(interactionId);
     // Staff answers already streamed what passed; everything else is released now, whole.
     if (spec.audience === "PATIENT" || (outcome !== "ANSWERED" && outcome !== "CITATION_INVALID")) for (const s of sentences) await hooks.onSentence?.(s);
     return {
       meta: m, sentences, outcome,
       ...(retrieval?.plan || prepared ? { trace: { intent: retrieval?.plan?.intent ?? req.mode, readers: retrieval?.plan?.readers ?? [], confidence: retrieval?.plan?.confidence ?? "NONE", answeredByReader: !!retrieval?.answeredByReader, tier, iterations: usage.iterations, inputTokens: extra.inputTokens ?? 0, ...(prepared ? { budget: prepared.budget.maxInput, dropped: prepared.dropped } : {}) } } : {}),
-      citations: cited.map((s) => ({ n: s.n, chunkId: s.chunkId, sourceType: s.sourceType, sourceId: s.sourceId, origin: s.origin, translated: !!s.translation || language !== "en", handwritten: s.handwritten, recordedAt: s.recordedAt.toISOString(), title: s.context.replace(/^\[|\]$/g, ""), link: link(spec.audience, access.subject.patientId, s) })),
+      citations: cited.map((s) => ({ n: s.n, chunkId: s.chunkId, sourceType: s.sourceType, sourceId: s.sourceId, origin: s.origin, translated: !!s.translation || language !== "en", handwritten: s.handwritten, recordedAt: s.recordedAt.toISOString(), title: s.context.replace(/^\[|\]$/g, ""), link: link(spec.audience, access.subject.patientId, s), ...(refs.get(s.n) ? { sourceRef: refs.get(s.n) } : {}) })),
+      searched: searchedCategories(access.scope.segments),
     };
   };
   const guidance = (key: Parameters<typeof phrase>[1]): OutSentence => ({ text: phrase(language, key), citations: [], labels: [], kind: "GUIDANCE" });

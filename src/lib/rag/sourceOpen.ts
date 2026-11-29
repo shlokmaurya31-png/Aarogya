@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { rereadOps } from "./opsAsk";
 import { prisma } from "@/lib/db";
 import { AiAccessError, resolveAiAccess, type AiActor } from "./access";
 import { AskError } from "./ask";
@@ -31,7 +32,7 @@ export interface OpenedSource { sourceType: string; sourceId: string; title: str
 const NOT_FOUND = () => new AskError(404, "NOT_FOUND");
 
 export async function openSource(actor: AiActor, id: string): Promise<OpenedSource> {
-  const row = await prisma.aiInteractionSource.findUnique({ where: { id }, include: { interaction: { select: { patientId: true, shareId: true, organizationId: true } } } });
+  const row = await prisma.aiInteractionSource.findUnique({ where: { id }, include: { interaction: { select: { patientId: true, shareId: true, organizationId: true, facilityId: true } } } });
   if (!row) throw NOT_FOUND();
 
   // An upload read directly before its review has no durable chunk to re-open.
@@ -43,6 +44,14 @@ export async function openSource(actor: AiActor, id: string): Promise<OpenedSour
     const [hit] = await hitsFor({ organizationId: fac.organizationId, facilityId: actor.facilityId, accessClasses: knowledgeClassesFor(actor.role) }, [{ chunkId: row.chunkId, score: 0 }]);
     if (!hit) throw NOT_FOUND();
     return { sourceType: row.sourceType, sourceId: row.sourceId, title: `${hit.title}${hit.sectionPath ? ` · ${hit.sectionPath}` : ""} · version ${hit.version}`, text: hit.text, origin: "VERIFIED", recordedAt: (hit.publishedAt ?? row.recordedAt).toISOString(), link: `/hospital-os/knowledge?document=${hit.knowledgeDocumentId}` };
+  }
+
+  // RAG Phase 6a: a live operational fact (OPS_QA): read again now, for the answer's facility, with the reader's permission; counts only.
+  if (row.sourceType === "OPERATIONAL") {
+    if (actor.kind !== "STAFF") throw NOT_FOUND();
+    const again = await rereadOps(actor, row.sourceId, row.interaction.facilityId);
+    if (!again) throw NOT_FOUND();
+    return { sourceType: row.sourceType, sourceId: row.sourceId, title: `Live ${row.sourceId.toLowerCase()}, read again now`, text: again.text, origin: "VERIFIED", recordedAt: again.at.toISOString(), link: again.link };
   }
 
   const patientId = row.interaction.patientId;
@@ -71,7 +80,10 @@ export async function openSource(actor: AiActor, id: string): Promise<OpenedSour
       const d = await prisma.medicationAdministration.findFirst({ where: { id: row.sourceId, medicationOrder: { patientId: { in: patientIds }, encounter: { facilityId: { in: facilityIds } } } }, select: { status: true, scheduledAt: true, medicationOrder: { select: { drugName: true, dose: true } } } });
       if (d) return { sourceType: row.sourceType, sourceId: row.sourceId, title: `Medicine dose · ${d.medicationOrder.drugName} · ${isoDay(d.scheduledAt)}`, text: `${d.medicationOrder.drugName} ${d.medicationOrder.dose}, ${d.status.toLowerCase()} at ${d.scheduledAt.toISOString().slice(11, 16)} UTC on ${isoDay(d.scheduledAt)}.`, origin: "VERIFIED", recordedAt: d.scheduledAt.toISOString(), link };
     }
-    throw NOT_FOUND();
+    // RAG Phase 6a: a structured reader's fact (a lab result, a vital, an imported value: Tier 0 answers cite these)
+    // opens as its source's indexed chunk, through the scope SQL below, now; a fact with no indexed source (a pending
+    // order, the current encounter) does not open (404).
+    if (row.sourceType === "MEDICATION_ORDER" || row.sourceType === "ALLERGY" || row.sourceType === "MEDICATION_DOSE") throw NOT_FOUND();
   }
 
   // An indexed chunk: through the scope SQL, now. If the chunk was replaced (the source re-indexed), its source's

@@ -95,6 +95,15 @@ export async function logInteraction(input: LogInput): Promise<string> {
   return input.id;
 }
 
+/**
+ * RAG Phase 6a: rank → AiInteractionSource id for one interaction, so a citation on screen can be opened through
+ * GET /api/ai/sources/:id (which checks access again, now). An id, never text.
+ */
+export async function sourceRefsFor(interactionId: string): Promise<Map<number, string>> {
+  const rows = await prisma.aiInteractionSource.findMany({ where: { interactionId }, select: { id: true, rank: true } });
+  return new Map(rows.map((r) => [r.rank, r.id]));
+}
+
 /** A refused request still leaves metadata (no text). */
 export async function logRateLimited(actor: AiActor, mode: string): Promise<void> {
   await prisma.aiInteraction.create({ data: { userId: actor.userId, role: actor.kind === "STAFF" ? actor.role : "PATIENT", facilityId: actor.kind === "STAFF" ? actor.facilityId : null, mode, language: "en", model: "none", embeddingModel: "none", embeddingVersion: 0, outcome: "RATE_LIMITED", latencyMs: 0, metadataExpiresAt: new Date(Date.now() + METADATA_DAYS * DAY) } });
