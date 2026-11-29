@@ -41,6 +41,8 @@ import { PUNE, drain, lab, reporter, sharer, staff, tag } from "./lib/shareFixtu
 import { child, manager } from "./lib/householdFixture";
 
 const { report, done } = reporter();
+// The household's parental-consent code is read from the SMS outbox (as the proxy-leaks and guardian-consent gates do).
+process.env.SMS_PROVIDER = "outbox";
 process.env.AI_TEXT_KEY_VERSION ??= "1";
 process.env.AI_TEXT_KEY_1 ??= randomBytes(32).toString("base64");
 
