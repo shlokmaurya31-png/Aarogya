@@ -102,9 +102,13 @@ const plainTsQuery = (words: readonly string[]) => [...new Set(words.map(sanitiz
 export async function withoutExactLatin(db: Pick<typeof prisma, "$queryRaw">, where: Prisma.Sql, k: QueryTerms, table = "RagChunk"): Promise<QueryTerms> {
   const latin = [...new Set([...k.trigramLatin, ...k.english, ...k.original].map(sanitize).filter((w) => /^[a-z0-9]{2,}$/.test(w)))];
   const T = Prisma.raw(`"${table}"`);
+  // One EXISTS per word, its value known when planned: through one unnest every word shared a generic estimate, and on a
+  // database holding many other records the plan could read all of a large record's chunks to prove each absent word
+  // absent ("trend", "hb"; the CI latency gate's whole retrieval went over 150 ms, RAG Phase 6a). A word now gets its own
+  // plan: a rare word through the word index, a common one through the record.
+  const checks = latin.map((w) => Prisma.sql`SELECT ${w}::text AS w, false AS shadow WHERE EXISTS (SELECT 1 FROM ${T} c WHERE c."tsv" @@ to_tsquery('simple', ${w}) AND ${where} LIMIT 1)`);
   const rows = await db.$queryRaw<{ w: string | null; shadow: boolean }[]>(Prisma.sql`
-    SELECT w, false AS shadow FROM unnest(${latin}::text[]) w WHERE EXISTS (SELECT 1 FROM ${T} c WHERE c."tsv" @@ to_tsquery('simple', w) AND ${where} LIMIT 1)
-    UNION ALL SELECT NULL, true WHERE ${k.shadow.length > 0 || k.trigramTranslit.length > 0} AND EXISTS (SELECT 1 FROM ${T} c WHERE c."shadowText" <> '' AND ${where} LIMIT 1)`);
+    ${checks.length ? Prisma.sql`${Prisma.join(checks, " UNION ALL ")} UNION ALL ` : Prisma.empty}SELECT NULL::text AS w, true AS shadow WHERE ${k.shadow.length > 0 || k.trigramTranslit.length > 0} AND EXISTS (SELECT 1 FROM ${T} c WHERE c."shadowText" <> '' AND ${where} LIMIT 1)`);
   const have = new Set(rows.filter((r) => r.w).map((r) => r.w!));
   const hasShadow = rows.some((r) => r.shadow);
   const missing = (xs: readonly string[]) => xs.map(sanitize).filter((w) => latin.includes(w) && !have.has(w));
