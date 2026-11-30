@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffAi } from "@/components/ai/StaffAi";
 import { useCallback, useEffect, useState } from "react";
 import { Pill, Boxes, CalendarClock, Inbox, Undo2, ShieldAlert, ClipboardCheck } from "lucide-react";
 import { Card, CardLabel } from "@/components/ui/Card";
@@ -64,6 +65,8 @@ export function PharmacyCommandCenter() {
         <Pill size={18} className="text-cyan" />
         <h1 className="text-[20px] font-semibold tracking-tight">Pharmacy</h1>
       </div>
+      {/* RAG Phase 6a (plan §8): this surface's AI; tools by the role's permissions, every request decided by the server. */}
+      <StaffAi surface="pharmacy" title="AI for pharmacy: formulary and SOPs (cited, advisory)" />
 
       {cc && (
         <Card className="rounded-[20px]">

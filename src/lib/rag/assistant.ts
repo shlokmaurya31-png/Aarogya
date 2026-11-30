@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { assertPersonTokenBudget, PersonTokenBudgetExceededError } from "./personTokenBudget";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { resolveEffectiveInternal } from "@/lib/config/resolver";
@@ -141,6 +142,16 @@ export async function chatGeneral(actor: ChatActor, input: { message: string; pa
     }
     // Minimum necessary: the caller's own identifiers, and anything ABHA- or mobile-shaped, never reach a provider.
     const message = mask(input.message, g.personId ? await personIdentifiers(g.personId) : []);
+    // RAG Phase 6a, 3b: a patient's daily token budget (their own Person) before the model; the safety lines above use none.
+    if (actor.kind === "PATIENT") {
+      try {
+        await assertPersonTokenBudget(g.personId, g.language, actor.userId);
+      } catch (err) {
+        if (!(err instanceof PersonTokenBudgetExceededError)) throw err;
+        await log("ERROR", "none", 0, 0);
+        throw new AskError(429, "PERSON_TOKEN_BUDGET", err.message);
+      }
+    }
     const provider = getAIProvider();
     let text: string;
     try {

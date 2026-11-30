@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import type { AiAccess } from "./access";
 import type { LiveFact } from "./retrieve";
 import { isoDay, renderSource } from "./render";
-import { ANALYTE_TEST_NAMES, type ReaderId, type RetrievalPlan, type VitalKind } from "./router";
+import { ANALYTE_TEST_EXCLUDE, ANALYTE_TEST_NAMES, type ReaderId, type RetrievalPlan, type VitalKind } from "./router";
 import { ALL_SENSITIVE, type ScopeSegment } from "./scope";
 import { SENSITIVE_CODE_PATTERNS, SENSITIVE_WORD_PATTERNS } from "./sensitivity";
 
@@ -69,12 +69,22 @@ export function analytePattern(analyte: string): { match: string; exclude: strin
   const names = ANALYTE_TEST_NAMES[analyte];
   if (!names) return null;
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return { match: `\\y(${names.map(esc).join("|")})\\y`, exclude: analyte === "Hemoglobin" ? "glycated|glycosylated|a1c" : null };
+  return { match: `\\y(${names.map(esc).join("|")})\\y`, exclude: ANALYTE_TEST_EXCLUDE[analyte] ?? null };
+}
+
+/** RAG Phase 6a: the analytes a plan reads, one named analyte or a panel's ("KFT"). */
+const planAnalytes = (plan: RetrievalPlan): string[] => (plan.entities.analyte ? [plan.entities.analyte] : plan.entities.panel ?? []);
+
+/** RAG Phase 6a: the panel's analytes, each read as if the question had named it (latest or trend), in the panel's order. */
+async function labs(access: AiAccess, plan: RetrievalPlan, reader: "LAB_LATEST" | "LAB_TREND"): Promise<ReaderFact[]> {
+  const out: ReaderFact[] = [];
+  for (const a of planAnalytes(plan)) out.push(...(await labsFor(access, { ...plan, entities: { ...plan.entities, analyte: a } }, reader)));
+  return out;
 }
 
 // ── labs (verified, and imported for the treating team) ─────────────────────
 
-async function labs(access: AiAccess, plan: RetrievalPlan, reader: "LAB_LATEST" | "LAB_TREND"): Promise<ReaderFact[]> {
+async function labsFor(access: AiAccess, plan: RetrievalPlan, reader: "LAB_LATEST" | "LAB_TREND"): Promise<ReaderFact[]> {
   const p = plan.entities.analyte ? analytePattern(plan.entities.analyte) : null;
   if (!p) return [];
   const take = reader === "LAB_LATEST" ? 1 : TREND_TAKE;
@@ -161,7 +171,9 @@ async function vitals(access: AiAccess, plan: RetrievalPlan): Promise<ReaderFact
 
 async function pendingOrders(access: AiAccess, plan: RetrievalPlan): Promise<ReaderFact[]> {
   const out: ReaderFact[] = [];
-  const p = plan.entities.analyte ? analytePattern(plan.entities.analyte) : null;
+  // RAG Phase 6a: a panel's analytes together ("is the KFT pending?").
+  const ps = planAnalytes(plan).map(analytePattern).filter((x): x is NonNullable<typeof x> => !!x);
+  const p = ps.length ? { match: ps.map((x) => x.match).join("|") } : null;
   for (const s of readerSegments(access, "LABS")) {
     const rows = await prisma.$queryRaw<{ id: string; testName: string; priority: string; status: string; orderedAt: Date }[]>(Prisma.sql`
       SELECT o."id", coalesce(ct."name", o."testName") AS "testName", o."priority"::text, o."status"::text, o."orderedAt" FROM "LabOrder" o
@@ -264,4 +276,49 @@ export async function runReaders(access: AiAccess, plan: RetrievalPlan): Promise
     for (const f of facts) if (!seen.has(f.chunkId)) { seen.add(f.chunkId); out.push(f); }
   }
   return out;
+}
+
+/**
+ * RAG Phase 6a (Part 1c) — a live fact cited by an answer, read again NOW for GET /api/ai/sources/:id: a lab or
+ * imaging order (its status now, whatever it was when the answer was given) or an encounter, through the same scope
+ * segments and sensitivity rule the readers use. Never a stored copy. Null: not the caller's to see now.
+ */
+export async function rereadLive(access: AiAccess, sourceType: string, sourceId: string): Promise<{ text: string; at: Date } | null> {
+  const now = new Date();
+  if (sourceType === "LAB_ORDER") {
+    for (const s of readerSegments(access, "LABS")) {
+      const [o] = await prisma.$queryRaw<{ testName: string; status: string; resulted: boolean }[]>(Prisma.sql`
+        SELECT coalesce(ct."name", o."testName") AS "testName", o."status"::text,
+               EXISTS (SELECT 1 FROM "LabResult" r WHERE r."labOrderId" = o."id" AND r."isCurrent" AND r."status" IN ('VERIFIED', 'AMENDED')) AS resulted
+        FROM "LabOrder" o JOIN "Encounter" e ON e."id" = o."encounterId" LEFT JOIN "LabTestCatalog" ct ON ct."id" = o."catalogTestId"
+        WHERE o."id" = ${sourceId} AND o."patientId" = ANY(${s.facility!.patientIds}::text[]) AND e."facilityId" = ANY(${s.facility!.facilityIds}::text[])
+          AND ${notSensitiveSql(s.sensitive, [Prisma.sql`coalesce(ct."name", o."testName")`])}`);
+      if (o) return { text: `Lab order: ${o.testName}, ${o.status.toLowerCase().replace(/_/g, " ")} now; ${o.resulted ? "a result has been released" : "no released result yet"}.`, at: now };
+    }
+    return null;
+  }
+  if (sourceType === "IMAGING_ORDER") {
+    for (const s of readerSegments(access, "IMAGING")) {
+      const [o] = await prisma.$queryRaw<{ studyDescription: string; modality: string; status: string; reported: boolean }[]>(Prisma.sql`
+        SELECT o."studyDescription", o."modality"::text, o."status"::text,
+               EXISTS (SELECT 1 FROM "ImagingReport" r WHERE r."imagingOrderId" = o."id" AND r."isCurrent" AND r."status" IN ('VERIFIED', 'AMENDED')) AS reported
+        FROM "ImagingOrder" o JOIN "Encounter" e ON e."id" = o."encounterId"
+        WHERE o."id" = ${sourceId} AND o."patientId" = ANY(${s.facility!.patientIds}::text[]) AND e."facilityId" = ANY(${s.facility!.facilityIds}::text[])
+          AND ${notSensitiveSql(s.sensitive, [Prisma.sql`o."studyDescription"`])}`);
+      if (o) return { text: `Imaging order: ${o.studyDescription} (${o.modality}), ${o.status.toLowerCase().replace(/_/g, " ")} now; ${o.reported ? "a report has been released" : "no released report yet"}.`, at: now };
+    }
+    return null;
+  }
+  if (sourceType === "ENCOUNTER") {
+    for (const s of readerSegments(access, null)) {
+      const [e] = await prisma.$queryRaw<{ type: string; status: string; bed: string | null; ward: string | null }[]>(Prisma.sql`
+        SELECT e."type"::text, e."status"::text, b."label" AS "bed", w."name" AS "ward"
+        FROM "Encounter" e LEFT JOIN "Admission" a ON a."encounterId" = e."id" LEFT JOIN "Bed" b ON b."id" = a."bedId" LEFT JOIN "Ward" w ON w."id" = b."wardId"
+        WHERE e."id" = ${sourceId} AND e."patientId" = ANY(${s.facility!.patientIds}::text[]) AND e."facilityId" = ANY(${s.facility!.facilityIds}::text[])
+          AND ${notSensitiveSql(s.sensitive, [Prisma.sql`e."chiefComplaint"`, Prisma.sql`a."reason"`])}`);
+      if (e) return { text: `Encounter: ${e.type}, ${e.status.toLowerCase().replace(/_/g, " ")} now${e.bed ? `; bed ${e.bed}${e.ward ? `, ${e.ward}` : ""}` : ""}.`, at: now };
+    }
+    return null;
+  }
+  return null;
 }

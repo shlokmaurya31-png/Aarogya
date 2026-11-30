@@ -61,12 +61,12 @@ export function PatientDocumentsPanel({ patientId, encounterId }: { patientId: s
     <Card className="rounded-[20px]">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2"><FileText size={14} className="text-cyan" /><CardLabel>Documents</CardLabel></div>
-        <button onClick={() => setAdding((v) => !v)} className="text-text-tertiary hover:text-cyan"><Plus size={13} /></button>
+        <button onClick={() => setAdding((v) => !v)} aria-label="Add a document" aria-expanded={adding} className="text-text-tertiary hover:text-cyan"><Plus size={13} aria-hidden /></button>
       </div>
 
       {adding && (
         <div className="mt-2 flex gap-1.5">
-          <select value={type} onChange={(e) => setType(e.target.value)} className="rounded-md border border-hairline bg-white px-1.5 py-1 text-[11px] outline-none">
+          <select aria-label="Document type" value={type} onChange={(e) => setType(e.target.value)} className="rounded-md border border-hairline bg-white px-1.5 py-1 text-[11px] outline-none">
             {DOC_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="flex-1 rounded-md border border-hairline bg-white px-2 py-1 text-[11px] outline-none" />

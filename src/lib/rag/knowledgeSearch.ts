@@ -86,7 +86,10 @@ export async function searchKnowledge(scope: KnowledgeScope, question: string, o
   const [vecRows, kwRows] = await Promise.all([vecBranch(), kwBranch()]);
   const fusedScore = new Map<string, number>();
   for (const r of [...vecRows, ...kwRows]) fusedScore.set(r.chunkId, (fusedScore.get(r.chunkId) ?? 0) + 1 / (60 + Number(r.rank)));
-  const rows = [...fusedScore].map(([chunkId, score]) => ({ chunkId, score })).sort((a, b) => b.score - a.score || a.chunkId.localeCompare(b.chunkId)).slice(0, limit);
+  // RAG Phase 6a: an exact tie by the passage's source id and chunk number, then its id (chunk ids are the indexer's, made in no fixed order).
+  const ids = [...fusedScore.keys()];
+  const tie = new Map(ids.length ? (await prisma.$queryRaw<{ id: string; h: string }[]>(Prisma.sql`SELECT c."id", c."sourceId" || ':' || lpad(c."chunkNo"::text, 6, '0') AS h FROM "RagChunk" c WHERE c."id" = ANY(${ids}::text[])`)).map((r) => [r.id, r.h]) : []);
+  const rows = [...fusedScore].map(([chunkId, score]) => ({ chunkId, score })).sort((a, b) => b.score - a.score || (tie.get(a.chunkId) ?? "").localeCompare(tie.get(b.chunkId) ?? "") || a.chunkId.localeCompare(b.chunkId)).slice(0, limit);
   // Both branches already applied the scope and the in-force check.
   return hitsFor(scope, rows, now, true);
 }

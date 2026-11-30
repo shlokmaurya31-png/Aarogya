@@ -127,6 +127,9 @@ async function main() {
       { name: "Directory search", as: "patient", path: `/api/doctors/search?specialty=CARDIOLOGY&lat=18.52&lng=73.85` },
       { name: "Check-in desk", as: "frontdesk", path: `/api/hospital/checkins` },
       { name: "AI ask (retrieval)", as: doctors, method: "POST", path: `/api/ai/ask`, body: { mode: "CHART_QA", patientId: P, question: "What was the last hemoglobin?" } },
+      // RAG Phase 6a: what every staff surface's AI panel reads on load, and knowledge Q&A (the panels' document answers).
+      { name: "AI panel (the role's tools)", as: "nurse", path: `/api/ai/me?patientId=${P}` },
+      { name: "Knowledge Q&A (AI)", as: doctors, method: "POST", path: `/api/ai/knowledge/ask`, body: { question: "How long to rub hands with alcohol rub?" } },
       { name: "Document review (facts to confirm)", as: "patient", path: `/api/patient/person/facts`, maxBytes: FACTS_FIRST_PAGE_BYTES },
       { name: "Document review (next page)", as: "patient", path: `/api/patient/person/facts?cursor=${encodeURIComponent(factsCursor)}`, maxBytes: PAGE_BYTES_BUDGET },
       { name: "Household switcher", as: "patient", path: `/api/patient/household` },

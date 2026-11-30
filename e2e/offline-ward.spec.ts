@@ -26,9 +26,13 @@ test("offline ward round: doses and vitals with the network cut, synced on recon
   await expect(patient).toBeVisible();
   await expect(page.getByTestId(`dose-${w.dc}`)).toContainText("Online only");
 
+  // RAG Phase 6a: the AI is there online only (one click away per patient), and gone the moment the network goes.
+  await expect(patient.getByRole("button", { name: "AI assistant (online)" })).toBeVisible();
+
   // The network goes.
   await context.setOffline(true);
   await expect(page.getByRole("status")).toContainText("Offline since");
+  await expect(patient.getByRole("button", { name: "AI assistant (online)" })).toHaveCount(0);
   const givenAt = Date.now();
   await page.getByTestId(`dose-${w.d1}`).getByRole("button", { name: "Given" }).click();
   await expect(page.getByTestId(`dose-${w.d1}`)).toContainText("waiting to sync");

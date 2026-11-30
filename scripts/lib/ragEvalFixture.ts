@@ -22,16 +22,50 @@ import { approveKnowledgeVersion, uploadKnowledge } from "../../src/lib/knowledg
 import { ingestKnowledgeVersion } from "../../src/lib/knowledge/ingest";
 import { staffUser } from "./knowledgeGate";
 import { KNOWLEDGE_DOCS } from "../../eval/rag/knowledgeDocs";
+import { provisionOrganization } from "../../src/lib/enterprise/provisioning";
+import { loadActorMemberships } from "../../src/lib/auth/tenantContext";
+import { publishOverride, setOverride } from "../../src/lib/config/overrides";
 
-export const EVAL_FACILITY = "fac-amc-pune";
+/**
+ * RAG Phase 6a (Part 1a): the evaluation runs in its own organisation and facility, provisioned fresh for each fixture
+ * build through the real provisioning service, so rows other gates leave (their knowledge documents, patients,
+ * caches) and this evaluation's own earlier copies can never change its results: verify:all and verify:isolated see
+ * the same scope. Before, it shared the seeded Pune facility.
+ */
+async function provisionEvalScope(tag: string): Promise<{ facilityId: string; organizationId: string }> {
+  const platform = await prisma.user.create({ data: { email: `rag-eval-platform-${tag}@verify.aarogya`, passwordHash: "x", role: "AAROGYA_ADMIN", displayName: "RAG eval provisioning" } });
+  const { organization, facility } = await provisionOrganization(await loadActorMemberships(platform.id, "AAROGYA_ADMIN"), {
+    organization: { name: `RAG evaluation ${tag}`, slug: `rag-eval-${tag}` },
+    facility: { name: `RAG evaluation hospital ${tag}`, slug: `rag-eval-hospital-${tag}`, city: "Pune" },
+    adminUserId: platform.id,
+    departments: ["General Medicine", "Cardiology"],
+  });
+  // As the seed does for its demo facilities: synthetic data only, and the AI turned on for the facility (published
+  // through the configuration API, in its change ledger).
+  await prisma.facility.update({ where: { id: facility.id }, data: { dataClassification: "SYNTHETIC" } });
+  const m = await loadActorMemberships(platform.id, "AAROGYA_ADMIN");
+  const at = { scope: "FACILITY" as const, organizationId: organization.id, facilityId: facility.id, key: "ai.enabled" };
+  await setOverride(m, { ...at, value: "true", reason: "RAG evaluation scope: AI on at a synthetic facility" });
+  await publishOverride(m, { ...at, reason: "RAG evaluation scope: AI on at a synthetic facility" });
+  const ward = await prisma.ward.create({ data: { name: `Eval ward ${tag}`, wardType: "GENERAL", facilityId: facility.id } });
+  await prisma.bed.create({ data: { label: `EV-${tag}-1`, wardId: ward.id, facilityId: facility.id } });
+  return { facilityId: facility.id, organizationId: organization.id };
+}
+
+/** RAG Phase 6a: the staff surfaces' roles (pharmacy, lab, radiology, billing, administration), for their knowledge access classes. */
+export type StaffSurfaceActor = "pharmacist" | "labTech" | "radiologyTech" | "billing" | "admin";
+const SURFACE_ROLES = { pharmacist: "PHARMACIST", labTech: "LAB_TECHNICIAN", radiologyTech: "RADIOLOGY_TECH", billing: "BILLING_STAFF", admin: "HOSPITAL_ADMIN" } as const;
 
 export interface EvalFixture {
+  /** RAG Phase 6a: the fixture's own organisation and facility (provisionEvalScope). */
+  facilityId: string;
+  organizationId: string;
   patientId: string;
   /** RAG Phase 3 (rag-eval-v2): the other patients ("nka": no known allergies recorded; "none": nothing about allergies). */
   patients: Record<string, string>;
   /** Knowledge documents by the questions' keys (eval/rag/knowledgeDocs.ts). */
   knowledge: Record<string, string>;
-  actors: { doctor: AiActor; nurse: AiActor; patient: AiActor; doctorShare: AiActor };
+  actors: { doctor: AiActor; nurse: AiActor; patient: AiActor; doctorShare: AiActor } & Partial<Record<StaffSurfaceActor, AiActor>>;
   shareId: string;
   documents: Record<string, string>;
   appointments: Record<string, string>;
@@ -48,7 +82,8 @@ export async function drainEvents() {
 }
 
 export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
-  const F = EVAL_FACILITY;
+  const scope = await provisionEvalScope(tag);
+  const F = scope.facilityId;
   const dept = await prisma.department.findFirstOrThrow({ where: { facilityId: F }, select: { id: true } });
   let n = 0;
   const mkStaff = async (role: "DOCTOR" | "NURSE") => {
@@ -177,15 +212,21 @@ export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
   }
   // The events of everything above (imported results, critical results, the allergy status) reach the indexer.
   await drainEvents();
+  const surface: Partial<Record<StaffSurfaceActor, AiActor>> = {};
+  for (const [key, role] of Object.entries(SURFACE_ROLES) as [StaffSurfaceActor, (typeof SURFACE_ROLES)[StaffSurfaceActor]][]) {
+    const u = await staffUser(`rag-eval-${key.toLowerCase()}-${tag}@verify.aarogya`, role, F);
+    surface[key] = { kind: "STAFF", userId: u.userId, role, facilityId: F };
+  }
 
   return {
-    patients: { main: patientId, nka, none }, knowledge,
+    ...scope, patients: { main: patientId, nka, none }, knowledge,
     patientId, shareId: share.id, appointments,
     actors: {
       doctor: { kind: "STAFF", userId: doctor.userId, role: "DOCTOR", facilityId: F },
       nurse: { kind: "STAFF", userId: nurse.userId, role: "NURSE", facilityId: F },
       patient: { kind: "PATIENT", userId: reg.userId },
       doctorShare: { kind: "STAFF", userId: shareDoc.userId, role: "DOCTOR", facilityId: F },
+      ...surface,
     },
     documents: { "lab:TSH": tsh.r.id, "lab:HbA1c": a1c.r.id, "lab:Hemoglobin:latest": hbLatest.r.id, "upload:kft": up.id },
   };

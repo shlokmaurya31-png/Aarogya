@@ -65,6 +65,10 @@ export interface E2eFixture {
   sampleTitle: string;
   /** Flagship 4a: one re-import renamed a patient, another changed a phone; both wait in the import review queue. */
   importReview: { renamedFrom: string; renamedTo: string; phoneChanged: string };
+  /** RAG Phase 6a: the staff surfaces' other logins, and approved knowledge documents (one per access class) the AI cites. */
+  billing: { email: string };
+  radiologyTech: { email: string };
+  knowledge: { clinical: string; formulary: string; billing: string; allStaff: string; critical: string };
 }
 
 async function drain() {
@@ -156,6 +160,37 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   // The demo licensure (synthetic): the doctor may prescribe, the pharmacist dispense, the lab verify.
   await seedDemoLicensure(prisma as never);
 
+  // RAG Phase 6a: the staff surfaces' journeys. The nurse is assigned to the patient (the handoff and chart Q&A need it);
+  // billing and radiology logins; approved knowledge documents, one per access class, uploaded by the administrator and
+  // approved by the superintendent (two people), so every surface's knowledge answer has something to cite.
+  await prisma.nursingAssignment.create({ data: { facilityId: PUNE, nurseStaffId: (await prisma.hospitalStaffProfile.findUniqueOrThrow({ where: { userId: nurseUser.id } })).id, patientId, assignedByStaffId: staff.id, startAt: new Date(Date.now() - 3_600_000) } });
+  const login6a = async (role: "BILLING_STAFF" | "RADIOLOGY_TECH", label: string) => {
+    const u = await prisma.user.create({ data: { email: `e2e-${role.toLowerCase()}-${tag}@verify.aarogya`, passwordHash: hash, role, displayName: `Smoke ${label} ${tag}` } });
+    await prisma.hospitalStaffProfile.create({ data: { userId: u.id, departmentId: dept.id, displayRole: label } });
+    await ensurePrimaryMembership(prisma, u.id, PUNE, { isAdmin: false });
+    return u;
+  };
+  const billingUser = await login6a("BILLING_STAFF", "Billing");
+  const radiologyUser = await login6a("RADIOLOGY_TECH", "Radiology technician");
+  const { uploadKnowledge, approveKnowledgeVersion } = await import("../../src/lib/knowledge/service");
+  const { ingestKnowledgeVersion } = await import("../../src/lib/knowledge/ingest");
+  const org = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
+  const kAdmin = { userId: adminUser.id, role: "HOSPITAL_ADMIN" as const, facilityId: PUNE, organizationId: org, orgAdmin: false };
+  const kSuper = { userId: superintendentUser.id, role: "MEDICAL_SUPERINTENDENT" as const, facilityId: PUNE, organizationId: org, orgAdmin: false };
+  const knowledge = { clinical: `Sepsis bundle ${tag}`, formulary: `Insulin storage ${tag}`, billing: `Cashless claims ${tag}`, allStaff: `Hand hygiene ${tag}`, critical: `Laboratory critical values ${tag}` };
+  for (const [title, type, accessClass, body] of [
+    [knowledge.clinical, "SOP", "CLINICAL", "# Sepsis bundle\n\nTake blood cultures before the first antibiotic dose.\n\nGive the first antibiotic dose within 1 hour of recognising sepsis.\n"],
+    [knowledge.formulary, "FORMULARY", "PHARMACY", "# Insulin storage\n\nStore unopened insulin in a refrigerator at 2 to 8 °C.\n\nAn opened insulin pen may be kept at room temperature for up to 28 days.\n"],
+    [knowledge.billing, "ADMIN", "BILLING", "# Cashless claims\n\nSend the cashless pre-authorisation request within 24 hours of admission.\n"],
+    [knowledge.allStaff, "POLICY", "ALL_STAFF", "# Hand hygiene\n\nRub hands with alcohol hand rub for 20 to 30 seconds.\n"],
+    [knowledge.critical, "SOP", "CLINICAL", "# Laboratory critical values\n\nA potassium above 6.0 mEq/L is a critical value; phone the treating doctor at once.\n\nA sodium below 120 mEq/L is a critical value.\n"],
+  ] as const) {
+    const u = await uploadKnowledge(kAdmin, { title, documentType: type, accessClass, scope: "FACILITY", language: "en", fileName: `${title.toLowerCase().replace(/\s+/g, "-")}.md`, declaredType: "text/markdown", bytes: Buffer.from(body, "utf8") });
+    await ingestKnowledgeVersion(u.versionId);
+    await approveKnowledgeVersion(kSuper, u.versionId);
+  }
+  await drain();
+
   // Week 5c: the facility's own payment gateway, in test mode (the run's secrets are in the environment).
   const { setFacilityGateway } = await import("../../src/lib/insurance/hospitalPayments");
   await setFacilityGateway({ userId: adminUser.id, facilityId: PUNE }, { keyId: `rzp_test_e2e${tag}`.slice(0, 40), secretRef: E2E_GATEWAY_REF, mode: "TEST", enabled: true });
@@ -183,6 +218,7 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
     labTech: { email: labUser.email }, nurse: { email: nurseUser.email, name: nurseUser.displayName }, pharmacist: { email: pharmacistUser.email }, frontDesk: { email: frontDeskUser.email }, superintendent: { email: superintendentUser.email },
     shareId: redeemed.id, samplePdf, sampleTitle: `Blood count ${tag}`,
     importReview: { renamedFrom: `Imported Person ${tag}`, renamedTo: reviewNames[0], phoneChanged: reviewNames[1] },
+    billing: { email: billingUser.email }, radiologyTech: { email: radiologyUser.email }, knowledge,
   };
   writeFileSync(path.join(outDir, "fixture.json"), JSON.stringify(fixture, null, 2));
   return fixture;

@@ -5,6 +5,7 @@ import { MEDICINE_VARIANTS, canonicalMedicine } from "./medicineNames";
 import { stem } from "./stem";
 import { classesIn } from "./medicineClasses";
 import { synonymForms } from "./synonyms";
+import { abbreviationsIn } from "./clinicalAbbreviations";
 
 /**
  * RAG Phase 5, step 3b — "no record" before a wrong answer
@@ -42,6 +43,10 @@ const GENERIC = new Set([
   "outstanding", "yet", "all", "some", "other", "others", "same", "type", "kind", "range", "normal", "abnormal", "high", "low", "raised",
   "elevated", "positive", "negative", "trend", "changed", "change", "since", "ago", "days", "day", "week", "weeks", "month", "months", "year",
   "years", "hours", "hour", "minutes", "morning", "evening", "night", "shift", "ward", "bed", "hospital", "doctor", "nurse", "team", "care",
+  // RAG Phase 6a (a tightening): a specimen word names no test. "Serum calcium" with no calcium in the record was answered
+  // with the serum sodium, because "serum" was in the evidence; found by the phase 6 sealed split (S6-X14) and confirmed
+  // on main before Phase 6a with other absent tests ("serum magnesium", "serum ferritin"). The test's own name must be there.
+  "serum", "plasma", "blood", "urine", "urinary", "sample", "specimen",
 ]);
 const LATIN_WORD = /^[a-z][a-z0-9'-]*$/;
 /** Letters of the Indic scripts the app supports (Devanagari to Malayalam) and Urdu's Arabic script. */
@@ -73,6 +78,10 @@ registerSubjectExpander((word, question) => classesIn(question).filter((c) => Ob
 
 // RAG Phase 5, step 3d: a synonym's record word ("panic" is covered by "critical").
 registerSubjectExpander(synonymForms);
+
+// RAG Phase 6a, 3a: an analyte's or a study's abbreviation is covered by its long form ("trop" by "troponin", "cxr" by
+// "chest x-ray"). Never a panel's analytes: a CBC's haemoglobin is not evidence about a platelet count.
+registerSubjectExpander((word, question) => abbreviationsIn(question).filter((a) => a.target.kind !== "PANEL" && a.forms.some((f) => f.split(/[\s/+-]+/).includes(word))).flatMap((a) => (a.target.kind === "STUDY" ? [a.longForm.toLowerCase(), ...a.target.words] : [a.longForm.toLowerCase()])));
 
 const fold = (w: string) => stem(w.replace(/ae/g, "e").replace(/oe/g, "e"));
 

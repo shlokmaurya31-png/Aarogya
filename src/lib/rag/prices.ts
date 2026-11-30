@@ -5,7 +5,7 @@ import { resolveEffectiveInternal } from "@/lib/config/resolver";
  * estimate (docs/RAG_ARCHITECTURE.md §11.5). List prices in US dollars.
  * RAG Phase 5, step 3e: every price CHECKED on 2026-11-24 against the
  * provider's own pricing page (sources below and in ADR 0005), PENDING OWNER
- * CONFIRMATION (`confirmed` stays false until the product owner confirms the
+ * CONFIRMATION by the product owner, Shlok (RAG Phase 6a, 3c; `confirmed` stays false until the owner confirms the
  * account's actual rates and any discount). The organisation's
  * `ai.price_table` replaces the whole table. Cost is an estimate; it is never
  * reported as zero for work that was done: a Tier 0 answer costs its query

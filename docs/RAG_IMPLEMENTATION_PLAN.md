@@ -456,6 +456,54 @@ Before any screen is written, the relevant guide under `node_modules/next/dist/d
 | Fixed phrases present in all eleven languages | 100% |
 | A panel shown to a role that lacks its permission | 0 |
 
+### 8.4 As built: Phase 6a, the staff surfaces (2026-11-29)
+
+Phase 6 is split: **6a** the staff surfaces (this), **6b** the patient surfaces (6.3, and the patient side of 6.8). Before any Phase 6 change a new sealed split was written and sealed (`eval/rag/sealed/phase6.json`, 116 questions; `docs/RAG_INDIC_BENCHMARK.md`).
+
+**Decisions taken first (the task's step 3), one commit each:**
+
+| # | Decision | Built |
+|---|---|---|
+| 3a | Fewer refusals by vocabulary only | `src/lib/rag/clinicalAbbreviations.ts`: a standard list of lab, panel and study abbreviations (K+, Na+, Cl-, HCO3, creat, Hb, TLC, plt, ESR, CRP, PT/INR, APTT, D-dimer, HbA1c, FBS/RBS, TSH, FT4, LFT, KFT/RFT, electrolytes, CBC, TFT, trop, CK, BNP, LDH, ABG, CXR, ECG/EKG, USG, CT, MRI, echo), each mapped to an analyte the readers know, a panel of them or a study's record words, every entry "pending clinical review". A panel reads its analytes only when the question names no single analyte, and never stands in for the subject in the evidence check ("platelet count on the CBC" is about platelets). "Alarm values" = critical values, the one synonym, because the task named it (it is also a phase 5 sealed phrase, so that question's phase 6 run is not clean). Thresholds and the subject rule unchanged. Collisions left out: K, Na, Ca, Mg, PT, Cr, PR, MR, initials; drug-class and care-process shorthand (OHA, MDI, ABx, NKDA, PEP, D/C) is not a test, panel or study and is not in the list. |
+| 3b | A per-person daily token budget for patient-facing AI | `ai.person_daily_token_budget` (default 200,000 model tokens over a rolling 24 hours; platform administrators only, per organisation, through the audited configuration API; a person in several organisations gets the lowest). Counted by the Person a request is about, so a household proxy counts against the member; staff requests never count. At 100% a model call is refused (429 `PERSON_TOKEN_BUDGET`) with a message in the reader's language (eleven languages, pending native-speaker review), logged `RATE_LIMITED`, one `AiPersonTokenBudgetReached` event per person per 24 hours (counts only). Nothing that needs no model is blocked. Gate `verify-postgres-ai-person-token-budget` (8). |
+| 3c | The price table | Unchanged: "checked, pending owner confirmation" (owner: Shlok), `confirmed` false. |
+
+**The surfaces (§8.1), as built:**
+
+| Surface | What it gets | Where |
+|---|---|---|
+| Doctor workspace and chart (6.1) | Chart Q&A, the visit brief; knowledge Q&A from the workspace and, from chart Q&A, "also search approved documents": a second request to the knowledge gateway, its answer and sources a separate labelled group (§13.5 A: no passage of either kind reaches the other's answer) | `PatientChart`, `DoctorWorkspace` |
+| Nursing OS (6.2) | The handoff, chart Q&A, knowledge Q&A; the ward tablet in **online mode only** (offline the panel is not shown; the service worker never caches `/api/`, the offline store holds no AI response; NEWS2 stays display-only) | `NursingWorkspace`, `WardApp` |
+| Lab and radiology (6.4) | Result and report explanations and critical-value lookups from approved documents; unacknowledged critical results from the live state for a role with its screen's permission | `LabWorkspace`, `RadiologyWorkspace` |
+| Pharmacy (6.4) | Formulary and SOP knowledge | `PharmacyCommandCenter` |
+| Command centre (6.5) | `OPS_QA` | `CommandCenterWorkspace` |
+| Billing and administration (6.6) | Knowledge Q&A on billing and admin documents; the usage report (link and page) | `BillingCenter`, `AiUsageReport` |
+
+Every answer on these screens (`src/components/ai/StaffAiPanel.tsx`, built per role by `StaffAi.tsx` from `GET /api/ai/me`): its citations in labelled groups (this patient's record; approved documents; live state), each opened only through `GET /api/ai/sources/:id` (checked again, now; "you can't open this source now" otherwise); "AI-generated, verify before acting" on every answer; "pending clinical sign-off" on clinical answers; the line labels the server attaches (patient-provided, imported, approved document, translated, …); a "no record" state that names what was searched (the categories of record the caller may see now, the document classes the role reads, the live readers); the facility budget message at 100%.
+
+**Decisions taken while building** (each the more conservative option):
+- **Person-level access** was first left unchanged (both questions were raised in PR #24); the product owner then decided them (§13.6): pharmacists get a narrow medication-history path, and lab and radiology technicians keep approved-document answers only.
+- A reader fact cited by a Tier 0 answer opens as its source's indexed chunk through the scope SQL; a fact with no indexed source (a pending order, the current encounter) does not open. A live operational fact is read again for the answer's facility with its reader's permission, counts only (a stock line does not reopen: its items are not kept).
+- OPS_QA is not in `perf:gate` (one administrator login holds the screen's permission there, and 40 samples exceed the 20-a-minute AI limit); `verify-postgres-ai-ops` gates it.
+- The sealed split has no OPS_QA question: its answers are live state the fixture doesn't fix.
+
+**Measured** (mock providers, the local verify database):
+
+- **3a, development split, before → after the abbreviation list:** abstentions where the record had the answer 10 → 10 (all ten are cross-script knowledge questions, which vocabulary can't reach); confidently wrong 0 → 0; the whole set 205/230 → 205/230, no question's outcome changed. The development set had no abbreviation gap, so the list's effect shows on the new sealed split (`RAG_INDIC_BENCHMARK.md`, phase 6 runs).
+- **Sealed splits, once each at the end (06343bd):** `phase4` Recall@8 0.917, MRR 0.859, 58/71 correct with citations, 13 abstained where the record had the answer, 0 confidently wrong; `phase5` 0.858, 0.819, 70/94, 21, 0; `phase6` 0.821, 0.792, 90/116, 22, **1** (S6-X14, "Serum calcium": an older gap in the subject rule, not from this phase; fixed after the run, cf692c5, by making specimen words generic; measured on the development and test splits only).
+- **Tokens and estimated cost** (`bench:rag:tokens`, unconfirmed prices): median input tokens per answered request unchanged from Phase 5 within ±10 (CHART_QA 0 at Tier 0 for 88 of 105; KNOWLEDGE_QA 661; VISIT_BRIEF 1,155; NURSE_HANDOFF 1,216); estimated cost per 1,000 queries CHART_QA $0.60, KNOWLEDGE_QA $1.79, VISIT_BRIEF $9.59, NURSE_HANDOFF $11.12, EXPLAIN_REPORT $1.13, HEALTH_TIMELINE $7.94, PREVISIT_QUESTIONS $3.64. Real-provider figures: **pending** (no credit, no Voyage key).
+- **Candidate counts (f95a05f):** after the tightening below, the step 3.1 check measured the specification's 30/30/20 above 40/40/30 on the development split at the Phase 6a head on a fresh database (Recall@8 0.886 / MRR 0.835 against 0.884 / 0.832); its rule keeps the better one as the default, so the default is now 30/30/20 (40/40/30 remains a per-organisation setting and the check's comparison). The margin is small. The sealed figures above were measured at 40/40/30, before both changes.
+- **A subject-rule tightening (cf692c5):** specimen words (serum, plasma, blood, urine, sample, specimen) are not a question's subject; development and test splits on one database, without → with: 200/230 → 202/230, confidently wrong 0 → 0.
+
+**Finishing Phase 6a (the product owner's decisions on PR #24, §13.6):**
+- **The evaluation's own scope** (3d0866e, 7ba2a97): `buildEvalFixture` provisions a fresh organisation and facility for each build (`provisionOrganization`, synthetic, the AI enabled through the configuration API); knowledge documents are looked up in it only; exact score ties are broken by the passage's source id and chunk number, then the chunk id (chunk ids are the indexer's, made in no fixed order). Two consecutive `rag-eval` runs on a database full of other gates' rows print identical results, and `verify:all` and `verify:isolated` give the same evaluation numbers (PR #24 reports both side by side).
+- **Candidate counts** (76abd95): back to 40/40/30; step 3.1's comparison only has a written tie tolerance of 0.005 (below one development question). The 30/30/20 interlude (f95a05f) is superseded.
+- **Live-state citations** (679f682): a cited stock line, pending order or current encounter opens as "live value at hh:mm", read again; its screen linked only with that screen's permission. Gate `verify-postgres-ai-live-citations` (6).
+- **The pharmacist path** (2ad2964): PHARMACY in the access resolver, medicines only, the dispensing window (7 days after the last dispense), sensitive only if shared, every access logged. Gate `verify-postgres-ai-pharmacy-access` (8). The pharmacy worklist has a per-order medication-history panel.
+- **Lab and radiology technicians:** approved documents only (§13.6 D).
+
+**The AI never writes** (§13.3 of the architecture): every AI response path enumerated (`src/lib/rag/aiRoutes.ts`), a static check (`aiNeverWrites.test.ts`) and `verify-postgres-ai-never-writes` (every route over HTTP, instruction-shaped questions included, every table fingerprinted before and after).
+
 ## 9. Phase 7: security hardening
 
 **Goal:** every threat in [`RAG_THREAT_MODEL.md`](RAG_THREAT_MODEL.md) has a gate that fails when the mitigation is removed.
@@ -641,3 +689,11 @@ The twelve questions Phase 0 raised, each as decided by the product owner on 202
 | D | The embedding service | **Still undecided.** Measure latency on Mumbai hardware once staging exists. The Phase 0 audit and ADR 0005 found **no external embedding provider processing in India**, so for patient data the likely route is a **self-hosted model in Mumbai** (`ap-south-1`, BGE-M3 the leading candidate). No model service is added until then; the mock stays active. |
 | E | Evaluation hygiene: a sealed split | **A sealed held-out split** (`eval/rag/sealed/phase4.json`, 71 new questions over the same synthetic fixture), written before any Phase 4 tuning, its sha-256 recorded in `docs/RAG_INDIC_BENCHMARK.md`. **It is run once per phase, at the end, and never used for tuning**: `npm run eval:rag:sealed -- --phase <n>` refuses a file that doesn't match the recorded hash and a phase already in the ledger (`eval/rag/sealed/runs.json`, committed); no gate or tuning script reads it (`scripts/lib/sealedSplit.test.ts`). Its results are reported beside the development and test splits. A new phase that needs fresh held-out questions seals a new file the same way before it starts tuning. |
 
+### 13.6 Decisions in Phase 6a (decided 2026-11-30, by the product owner, on PR #24)
+
+| # | Question | Decision |
+|---|---|---|
+| A | The step 3.1 candidate-count check disagreed between `verify:all` and `verify:isolated` | **Root cause first:** the evaluation gets its own organisation and facility for each build, and exact score ties are broken by the passage's text, not its random id; `verify:all` and `verify:isolated` must then give identical evaluation numbers. **The default returns to 40/40/30.** **A written tie tolerance of 0.005 on step 3.1's comparison only** (Recall@8 + MRR): one development question moves Recall@8 by about 0.0085, so a smaller difference is below one question. Never for confidently wrong, citations, leaks, access or budgets. The specimen-word tightening (cf692c5) stays. |
+| B | Live-state citations (stock, pending orders, the current encounter) | Open as **"live value at hh:mm"**, read again at that moment, never a stored copy, with a link to the screen that shows it **only if the viewer has that screen's permission** (gate `verify-postgres-ai-live-citations`). |
+| C | Pharmacist medication history | **A new, narrow path in the access resolver (PHARMACY):** a pharmacist may read a patient's medication history (chart Q&A over the medicines only) only when there is a prescription or medication order for the patient at the pharmacist's own facility, from the order until **7 days after its last dispense** (an order not yet dispensed: while it is open). Every access, and every citation opened, is in the person's access log ("the pharmacy dispensing your prescription"). Sensitive medicines are excluded unless the person shared them with that pharmacist (a visit code with that category). Gate `verify-postgres-ai-pharmacy-access`. |
+| D | Lab and radiology technicians | **Approved-document answers only, no record-based explanations.** Their report explanations and critical-value lookups come from approved documents, and unacknowledged critical results from the live state for a role with that screen's permission; `ai:record:ask` stays with doctors, nurses and (for medicines only) pharmacists. |

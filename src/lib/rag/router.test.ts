@@ -186,7 +186,8 @@ const CASES: [string, Want, RouteMode?][] = [
   ["کیا کوئی الرجی ہے؟", { intent: "STRUCTURED_LOOKUP", readers: ["ALLERGIES"] }],
   // ── more phrasings, each family ──
   ["show me the latest potassium please", { intent: "STRUCTURED_LOOKUP", readers: ["LAB_LATEST"], analyte: "Potassium" }],
-  ["K+ latest", { intent: "NARRATIVE", confidence: "DEFAULT" }],
+  // RAG Phase 6a, 3a: the clinical abbreviation list reads "K+" as potassium (until then it fell to the full hybrid plan).
+  ["K+ latest", { intent: "STRUCTURED_LOOKUP", readers: ["LAB_LATEST"], analyte: "Potassium" }],
   ["last glucose reading", { intent: "STRUCTURED_LOOKUP", readers: ["LAB_LATEST"], analyte: "Glucose" }],
   ["RBS today", { intent: "STRUCTURED_LOOKUP", readers: ["LAB_LATEST"], analyte: "Glucose" }],
   ["latest temp", { intent: "STRUCTURED_LOOKUP", readers: ["VITALS"] }],

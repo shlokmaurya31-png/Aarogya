@@ -62,7 +62,8 @@ export async function POST(req: NextRequest) {
     onSentence: (s) => send("sentence", s),
   }).then((result) => {
     send("citations", result.citations);
-    send("done", { outcome: result.outcome });
+    // RAG Phase 6a: the tier (0: no model) and what was searched, for the answer panel's labels and its "no record" state.
+    send("done", { outcome: result.outcome, tier: result.trace?.tier ?? null, searched: result.searched ?? [] });
     controller.close();
   }, (err) => {
     opened(errorResponse(err));

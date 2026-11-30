@@ -23,7 +23,7 @@ import { hitsFor, knowledgeNeighbours, searchKnowledge, type KnowledgeHit, type 
 import { dedupePassages } from "./context";
 import { checkSentence, type SourceText } from "./validate";
 import { stem } from "./stem";
-import { logInteraction, logRateLimited } from "./interactions";
+import { logInteraction, logRateLimited, sourceRefsFor } from "./interactions";
 import { BudgetError } from "./budget";
 import { tokenEconomy } from "./economy";
 import { prepareSources, usageOf, type Prepared } from "./prepare";
@@ -114,13 +114,17 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
     });
     // RAG Phase 5, step 3f: the 80% and 100% alerts, once per facility per 24 hours.
     if (extra.inputTokens || extra.outputTokens) await checkTokenBudgetAlerts(actor.facilityId);
+    const refs = await sourceRefsFor(interactionId);
     for (const s of sentences) await hooks.onSentence?.(s);
     return {
       meta, sentences, outcome, trace: { intent, readers: [], confidence: "RULE", answeredByReader: false, tier, iterations: 1, inputTokens: extra.inputTokens ?? 0, ...(prepared ? { budget: prepared.budget.maxInput, dropped: prepared.dropped } : {}) },
       citations: cited.map((s): Citation => ({
         n: s.n, chunkId: s.hit.chunkId, sourceType: "KNOWLEDGE_DOCUMENT", sourceId: s.hit.knowledgeDocumentId, origin: "VERIFIED", translated: language !== "en", handwritten: false,
         recordedAt: (s.hit.publishedAt ?? new Date(0)).toISOString(), title: s.context.replace(/^\[|\]$/g, ""), link: `/hospital-os/knowledge?document=${s.hit.knowledgeDocumentId}`,
+        ...(refs.get(s.n) ? { sourceRef: refs.get(s.n) } : {}),
       })),
+      // RAG Phase 6a: what was searched (the classes the role reads, never a document's text).
+      searched: [`approved documents in force for your role (${knowledgeClassesFor(actor.role).map((c) => c.toLowerCase().replace(/_/g, " ")).join(", ")})`],
     };
   };
   const guidance = (key: Parameters<typeof phrase>[1]): OutSentence => ({ text: phrase(language, key), citations: [], labels: [], kind: "GUIDANCE" });

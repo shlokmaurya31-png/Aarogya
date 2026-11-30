@@ -1,4 +1,5 @@
-import type { RagCategory, Role } from "@prisma/client";
+import type { RagCategory, RagSensitiveCategory, Role } from "@prisma/client";
+import { logRecordAccess } from "@/lib/sharing/accessLog";
 import { prisma } from "@/lib/db";
 import { resolveEffectiveInternal } from "@/lib/config/resolver";
 import { resolvePatientIdsForRead } from "@/lib/patient/merge";
@@ -52,7 +53,7 @@ export type AiActor =
   | { kind: "STAFF"; userId: string; role: Role; facilityId: string }
   | { kind: "PATIENT"; userId: string };
 
-export type AccessPath = "TREATING" | "NURSE_ASSIGNED" | "SHARE" | "ORG_CONSENT" | "OWN" | "PROXY";
+export type AccessPath = "TREATING" | "NURSE_ASSIGNED" | "SHARE" | "ORG_CONSENT" | "OWN" | "PROXY" | "PHARMACY";
 
 export interface AiAccess {
   mode: AiMode;
@@ -84,7 +85,31 @@ export class AiAccessError extends Error {
 const STAFF_MODES: Record<string, readonly AiMode[]> = {
   DOCTOR: ["VISIT_BRIEF", "CHART_QA", "HEALTH_TIMELINE"],
   NURSE: ["CHART_QA", "NURSE_HANDOFF"],
+  // RAG Phase 6a (Part 1d): medication history only (path PHARMACY below).
+  PHARMACIST: ["CHART_QA"],
 };
+
+/** RAG Phase 6a (Part 1d): how long after the last dispense a pharmacist may still read the medication history. */
+export const PHARMACY_WINDOW_DAYS = 7;
+/** Orders that are still to be dispensed or are being taken: the window is open from the order while it is in one. */
+const OPEN_ORDER = ["ORDERED", "PHARMACY_REVIEW", "VERIFIED", "DISPENSED", "ACTIVE"] as const;
+
+/**
+ * RAG Phase 6a (Part 1d) — the pharmacist's window for one patient at their own facility: open when there is a
+ * prescription or medication order for the patient at that facility, from the order until PHARMACY_WINDOW_DAYS after
+ * its last dispense (an order not yet dispensed: while it is open). Exported for the gate.
+ */
+export async function pharmacyWindowOpen(patientIds: readonly string[], facilityId: string, now = new Date()): Promise<boolean> {
+  const orders = await prisma.medicationOrder.findMany({
+    where: { patientId: { in: [...patientIds] }, encounter: { facilityId }, orderedAt: { lte: now } },
+    select: { status: true, dispensingRecords: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } },
+  });
+  return orders.some((o) => {
+    const last = o.dispensingRecords[0]?.createdAt;
+    if (last) return now.getTime() <= last.getTime() + PHARMACY_WINDOW_DAYS * 86_400_000;
+    return (OPEN_ORDER as readonly string[]).includes(o.status);
+  });
+}
 const PATIENT_MODES: readonly AiMode[] = ["EXPLAIN_REPORT", "HEALTH_TIMELINE", "PREVISIT_QUESTIONS"];
 
 /** InteropConsent scopes → sharing categories (ORG_CONSENT). */
@@ -154,6 +179,9 @@ export async function resolveAiAccess(actor: AiActor, req: AccessRequest): Promi
   // A share: a visit code this doctor redeemed, or a request the person approved (Week 4c,
   // docs/CONSENT_SHARING_DESIGN.md §8). Only its categories (and allergies), its period,
   // its sensitive opt-ins, and the person's uploads only with UPLOADS.
+  // RAG Phase 6a (Part 1d): the pharmacist's narrow path, before any other (a pharmacist has no treating path).
+  if (actor.role === "PHARMACIST") return pharmacyAccess(actor, req, base, subject, patient, patientIds, period);
+
   if (req.shareId) {
     if (actor.role !== "DOCTOR") throw new AiAccessError(403, "MODE_NOT_ALLOWED");
     const share = await resolveShare({ userId: actor.userId, facilityId: actor.facilityId, role: actor.role }, req.shareId);
@@ -216,6 +244,37 @@ export async function resolveAiAccess(actor: AiActor, req: AccessRequest): Promi
   return {
     ...base, path: actor.role === "NURSE" ? "NURSE_ASSIGNED" : "TREATING", scope: { segments },
     live: { patientIds, facilityIds: [actor.facilityId], medications: true, allergies: true, patientProvidedAllergies: !!personGrant, nurseView: actor.role === "NURSE" },
+    permit: g.permit, real: g.real,
+  };
+}
+
+/**
+ * RAG Phase 6a (Part 1d) — PHARMACY: a pharmacist's medication history for one patient. Only at the pharmacist's own
+ * facility (the patient's record there), only inside the dispensing window (pharmacyWindowOpen), only the
+ * PRESCRIPTIONS category (and the live medicines), never sensitive medicines unless the person shared them (a share the
+ * pharmacist names that includes PRESCRIPTIONS and its sensitive opt-ins). Every access is in the person's access log.
+ * Refusals are 404-shaped, as for every record the caller can't see.
+ */
+async function pharmacyAccess(
+  actor: Extract<AiActor, { kind: "STAFF" }>, req: AccessRequest, base: Pick<AiAccess, "mode" | "audience" | "subject" | "callerFacilityId" | "callerOrganizationId">,
+  subject: AiAccess["subject"], patient: { id: string; facilityId: string }, patientIds: string[], period: { recordedFrom?: Date; recordedTo?: Date },
+): Promise<AiAccess> {
+  if (patient.facilityId !== actor.facilityId) throw new AiAccessError(404, "NOT_FOUND");
+  if (!(await pharmacyWindowOpen(patientIds, actor.facilityId))) throw new AiAccessError(404, "NOT_FOUND");
+  let sensitive: RagSensitiveCategory[] = NON_SENSITIVE;
+  let shareRef: string | undefined;
+  if (req.shareId) {
+    const share = await resolveShare({ userId: actor.userId, facilityId: actor.facilityId, role: actor.role }, req.shareId);
+    if (share && share.patientIds.includes(patient.id) && share.categories.includes("PRESCRIPTIONS") && share.via !== "CLAIM") { sensitive = [...share.sensitive]; shareRef = share.shareId ?? share.ref; }
+  }
+  const g = await gate({ facilityId: patient.facilityId, patientId: patient.id });
+  if (subject.personId) {
+    await logRecordAccess({ personId: subject.personId, actorUserId: actor.userId, facilityId: actor.facilityId, via: "PHARMACY_DISPENSING", surface: "AI_ASK", categories: ["PRESCRIPTIONS"], shareId: shareRef ?? null });
+  }
+  return {
+    ...base, path: "PHARMACY",
+    scope: { segments: [{ path: "PHARMACY", facility: { patientIds, facilityIds: [actor.facilityId] }, categories: ["PRESCRIPTIONS"], sensitive, audiences: ["STAFF_ONLY", "PATIENT_VISIBLE"], origins: ["VERIFIED"], ...period }] },
+    live: { patientIds, facilityIds: [actor.facilityId], medications: true, allergies: false, patientProvidedAllergies: false, nurseView: false },
     permit: g.permit, real: g.real,
   };
 }

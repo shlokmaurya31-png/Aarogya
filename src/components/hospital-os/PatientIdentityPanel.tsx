@@ -107,7 +107,7 @@ export function PatientIdentityPanel({ patientId }: { patientId: string }) {
       <div className="mt-3">
         <div className="flex items-center justify-between">
           <p className="text-[10.5px] uppercase tracking-[0.1em] text-text-tertiary">Identifiers</p>
-          <button onClick={() => setAddingId((v) => !v)} className="text-text-tertiary hover:text-cyan"><Plus size={12} /></button>
+          <button onClick={() => setAddingId((v) => !v)} aria-label="Add an identifier" aria-expanded={addingId} className="text-text-tertiary hover:text-cyan"><Plus size={12} aria-hidden /></button>
         </div>
         <div className="mt-1 space-y-0.5">
           {data.identifiers.map((i) => (
@@ -124,7 +124,7 @@ export function PatientIdentityPanel({ patientId }: { patientId: string }) {
         </div>
         {addingId && (
           <div className="mt-1.5 flex gap-1.5">
-            <select value={idType} onChange={(e) => setIdType(e.target.value)} className="rounded-md border border-hairline bg-white px-1.5 py-1 text-[11px] outline-none">
+            <select aria-label="Identifier type" value={idType} onChange={(e) => setIdType(e.target.value)} className="rounded-md border border-hairline bg-white px-1.5 py-1 text-[11px] outline-none">
               {IDENTIFIER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
             <input value={idValue} onChange={(e) => setIdValue(e.target.value)} placeholder="Value" className="flex-1 rounded-md border border-hairline bg-white px-2 py-1 text-[11px] outline-none" />
@@ -139,7 +139,7 @@ export function PatientIdentityPanel({ patientId }: { patientId: string }) {
       <div className="mt-3">
         <div className="flex items-center justify-between">
           <p className="text-[10.5px] uppercase tracking-[0.1em] text-text-tertiary">Emergency contacts</p>
-          <button onClick={() => setAddingContact((v) => !v)} className="text-text-tertiary hover:text-cyan"><Plus size={12} /></button>
+          <button onClick={() => setAddingContact((v) => !v)} aria-label="Add an emergency contact" aria-expanded={addingContact} className="text-text-tertiary hover:text-cyan"><Plus size={12} aria-hidden /></button>
         </div>
         <div className="mt-1 space-y-0.5">
           {data.emergencyContacts.map((c) => (

@@ -780,6 +780,9 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   ],
   PHARMACIST: [
     "ai:knowledge:ask",
+    // RAG Phase 6a (Part 1d): medication history through the AI, chart Q&A only, over the patient's medicines only, and only
+    // inside the dispensing window the access resolver checks (src/lib/rag/access.ts, path PHARMACY).
+    "ai:record:ask",
     "hospital:command-center:view",
     "patient:read",
     "clinical:chart:read",

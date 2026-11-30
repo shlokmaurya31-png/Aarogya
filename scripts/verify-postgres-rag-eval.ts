@@ -65,15 +65,25 @@ async function main() {
 
   const fx = await buildEvalFixture(Date.now().toString(36));
 
-  // Step 3.1, on the development split only: the specification's 30/30/20 against today's 40/40/30.
-  setCandidateCountsForTest(SPEC_COUNTS);
-  const spec = retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev");
-  setCandidateCountsForTest(DEFAULT_COUNTS);
-  const current = retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev");
+  // Step 3.1, on the development split only: the default (40/40/30) against the specification's 30/30/20.
+  // RAG Phase 6a: each setting measured in both orders, and averaged. A single pass was order-dependent: at the Phase 6a
+  // head the same setting scored Recall@8 0.886 measured first and 0.881 measured second (the other setting 0.884 both
+  // times), so the check chose by order, not by quality. The assertion is unchanged: the default must be at least as good.
+  const measure = async (c: typeof DEFAULT_COUNTS) => { setCandidateCountsForTest(c); return retrievalMetrics(await runRagEval(fx, { split: "dev" }), "dev"); };
+  const passes = [await measure(SPEC_COUNTS), await measure(DEFAULT_COUNTS), await measure(DEFAULT_COUNTS), await measure(SPEC_COUNTS)];
   setCandidateCountsForTest(null);
-  console.log(`  candidate counts on the development split: 40/40/30 Recall@8 ${current.recall.toFixed(3)} MRR ${current.mrr.toFixed(3)}; 30/30/20 Recall@8 ${spec.recall.toFixed(3)} MRR ${spec.mrr.toFixed(3)}`);
-  report("Step 3.1: both candidate settings measured on the development split; the configured default is the better (or equal) one",
-    current.mrr + current.recall >= spec.mrr + spec.recall, `default ${DEFAULT_COUNTS.vector}/${DEFAULT_COUNTS.keyword}/${DEFAULT_COUNTS.rerank}`);
+  const avg = (a: (typeof passes)[number], b: (typeof passes)[number]) => ({ recall: (a.recall + b.recall) / 2, mrr: (a.mrr + b.mrr) / 2 });
+  const spec = avg(passes[0], passes[3]);
+  const current = avg(passes[1], passes[2]);
+  console.log(`  each order: 30/30/20 ${passes[0].recall.toFixed(3)}/${passes[0].mrr.toFixed(3)} then ${passes[3].recall.toFixed(3)}/${passes[3].mrr.toFixed(3)}; default ${passes[1].recall.toFixed(3)}/${passes[1].mrr.toFixed(3)} then ${passes[2].recall.toFixed(3)}/${passes[2].mrr.toFixed(3)} (Recall@8/MRR)`);
+  console.log(`  candidate counts on the development split: default ${DEFAULT_COUNTS.vector}/${DEFAULT_COUNTS.keyword}/${DEFAULT_COUNTS.rerank} Recall@8 ${current.recall.toFixed(3)} MRR ${current.mrr.toFixed(3)}; 30/30/20 Recall@8 ${spec.recall.toFixed(3)} MRR ${spec.mrr.toFixed(3)}`);
+  // RAG Phase 6a, approved by the product owner (Part 1b): a tie tolerance of 0.005 on Recall@8 + MRR, for THIS comparison
+  // only. Reason: one development question moves Recall@8 by about 0.0085 (1 of 98 retrieval-scored questions, partly),
+  // so a difference under 0.005 is below one question: the two settings are tied, and the default stays. It never applies
+  // to confidently wrong, citations, leaks, access or budgets, which have no tolerance anywhere.
+  const TIE_TOLERANCE = 0.005;
+  report("Step 3.1: both candidate settings measured on the development split; the configured default is the better one, or within 0.005 of it (a tie: below one question)",
+    current.mrr + current.recall + TIE_TOLERANCE >= spec.mrr + spec.recall, `default ${DEFAULT_COUNTS.vector}/${DEFAULT_COUNTS.keyword}/${DEFAULT_COUNTS.rerank}`);
 
   const run = await runRagEval(fx);
   const md = evalMarkdown(run, "mock");

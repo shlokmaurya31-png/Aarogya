@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffAi } from "@/components/ai/StaffAi";
 import { useCallback, useEffect, useState } from "react";
 import { Card, CardLabel } from "@/components/ui/Card";
 
@@ -47,6 +48,8 @@ export function AiUsageReport() {
     <div className="space-y-4 p-4">
       <h1 className="text-[18px] font-semibold text-text-primary">AI usage</h1>
       <p className="text-[13px] text-text-secondary">Requests, tokens and the estimated cost of the AI assistant. No question, answer or patient appears in this report.</p>
+      {/* RAG Phase 6a: knowledge Q&A on admin and billing documents, beside the usage report. */}
+      <StaffAi surface="admin" title="Admin and billing documents (AI, cited, advisory)" />
       <Card>
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); load(); }}>
           <label className="flex flex-col gap-1 text-[12px] text-text-secondary">Group by

@@ -49,3 +49,14 @@ describe("synonyms (step 3d)", () => {
     expect(subjectCovered("Any scan reports?", ["[Imaging report · X-ray Chest PA view · 2026-10-01 · verified]\nImpression: consolidation."])).toBe(true);
   });
 });
+
+// RAG Phase 6a: a specimen word is not a subject; an absent test with "serum" before it is not covered by another serum result.
+describe("specimen words are not a question's subject (RAG Phase 6a)", () => {
+  it("an absent serum test is not covered by another serum result", () => {
+    expect(subjectCovered("Serum magnesium", ["Serum sodium 131 mEq/L (reference 135 - 145), low"])).toBe(false);
+    expect(subjectCovered("Urine culture result", ["Urine output 1200 mL over 24 hours"])).toBe(false);
+  });
+  it("a present one still is", () => {
+    expect(subjectCovered("Serum sodium", ["Serum sodium 131 mEq/L (reference 135 - 145), low"])).toBe(true);
+  });
+});

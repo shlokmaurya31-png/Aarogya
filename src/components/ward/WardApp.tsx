@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffAi } from "@/components/ai/StaffAi";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { news2, NEWS2_STATUS, type Consciousness } from "@/lib/clinical/news2";
 import { dropFromOutbox, getDeviceId, loadPack, outbox, queue, savePack, setDeviceId, wipe, type OutboxCommand } from "@/lib/ward/store";
@@ -49,6 +50,7 @@ export function WardApp() {
   const [pack, setPack] = useState<Pack | null>(null);
   const [pending, setPending] = useState<{ seq: number; cmd: OutboxCommand }[]>([]);
   const [online, setOnline] = useState(true);
+  const [aiFor, setAiFor] = useState<string | null>(null);
   const [offlineSince, setOfflineSince] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [lastSync, setLastSync] = useState<SyncSummary | null>(null);
@@ -241,7 +243,11 @@ export function WardApp() {
           <div className="mt-2 flex flex-wrap gap-2">
             {p.encounterId && <button onClick={() => { setVitalsFor(vitalsFor === p.patientId ? null : p.patientId); setVitals({}); }} className="rounded-md border border-hairline px-2.5 py-1 text-[12px]">Record vitals</button>}
             {p.encounterId && <button onClick={() => setIoFor(ioFor === p.patientId ? null : p.patientId)} className="rounded-md border border-hairline px-2.5 py-1 text-[12px]">Intake / output</button>}
+            {/* RAG Phase 6a: the AI in online mode only. Offline it is not shown at all, and no answer is kept anywhere (the
+                service worker never caches /api/, the offline store holds no AI response); NEWS2 stays display-only. */}
+            {online && <button onClick={() => setAiFor(aiFor === p.patientId ? null : p.patientId)} aria-expanded={aiFor === p.patientId} className="rounded-md border border-hairline px-2.5 py-1 text-[12px]">AI assistant (online)</button>}
           </div>
+          {online && aiFor === p.patientId && <div className="mt-2"><StaffAi surface="ward" patientId={p.patientId} title={`AI for ${p.name} (online only, cited, advisory)`} /></div>}
           {vitalsFor === p.patientId && p.encounterId && (
             <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={async (e) => {
               e.preventDefault();

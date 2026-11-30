@@ -11,6 +11,11 @@ import { resolveEffectiveInternal } from "@/lib/config/resolver";
  */
 export interface CandidateCounts { vector: number; keyword: number; rerank: number; keep: number; keepContext: number }
 
+/**
+ * RAG Phase 6a: briefly 30 / 30 / 20 (f95a05f) on a main-run measurement that later proved to depend on other gates'
+ * rows; reverted to 40 / 40 / 30, the better setting in the isolated runs of Phase 5 and Phase 6a and in the evaluation's
+ * own isolated scope (approved by the product owner, Phase 6a Part 1b). The step 3.1 check compares it with SPEC_COUNTS.
+ */
 export const DEFAULT_COUNTS: CandidateCounts = { vector: 40, keyword: 40, rerank: 30, keep: 8, keepContext: 12 };
 export const SPEC_COUNTS: CandidateCounts = { vector: 30, keyword: 30, rerank: 20, keep: 8, keepContext: 12 };
 

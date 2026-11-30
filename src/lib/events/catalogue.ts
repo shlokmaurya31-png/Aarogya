@@ -2097,6 +2097,11 @@ export const EVENT_CONTRACTS: EventContract[] = [
     payload: z.object({ level: z.union([z.literal(80), z.literal(100)]), budget: count, used: count, windowHours: z.literal(24) }).strict(),
   }),
   contract({
+    type: "AiPersonTokenBudgetReached", version: 1, aggregateType: "PERSON", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "rag personTokenBudget (assertPersonTokenBudget: a person's patient-facing model tokens over the last 24 hours, their own and their household proxies', reached ai.person_daily_token_budget and a model call was refused; once per person per 24 hours; counts only)",
+    payload: z.object({ personId: id, level: z.literal(100), budget: count, used: count, windowHours: z.literal(24) }).strict(),
+  }),
+  contract({
     type: "FacilityContactRemoved", version: 1, aggregateType: "FACILITY", scope: "FACILITY",
     sensitivity: "LOW", producer: "knowledge contacts (removeFacilityContact: the number leaves the published list; the row is kept with who removed it)",
     payload: z.object({ contactId: id }).strict(),
