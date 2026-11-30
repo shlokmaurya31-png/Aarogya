@@ -96,6 +96,8 @@ async function main() {
   const allergies = (await prisma.allergy.findMany({ where: { patientId: a.patient.id }, select: { substance: true } })).map((x) => x.substance);
   const marks = [a.patient.fullName, a.patient.uhid, ...allergies];
   seen.length = 0;
+  // RAG Phase 6b: a person's own AI is off until they turn it on; this person turns it on, as on the consent screen.
+  await decidePersonConsent({ userId: a.user.id, purpose: "AI_ASSISTANCE", decision: "GRANTED" });
   const r1 = await chatGeneral({ kind: "PATIENT", userId: a.user.id }, { message: `My number is ${a.patient.phone} and ABHA 12-3456-7890-1234. What can you do?` });
   report("Patient: answered", r1.outcome === "ANSWERED", r1.outcome);
   report("Patient: the provider was called once", seen.length === 1, String(seen.length));
@@ -127,6 +129,7 @@ async function main() {
   const prevSwitch = process.env.AI_REAL_DATA_ENABLED;
   delete process.env.AI_REAL_DATA_ENABLED;
   seen.length = 0;
+  await decidePersonConsent({ userId: c.user.id, purpose: "AI_ASSISTANCE", decision: "GRANTED" }); // her own AI on (RAG Phase 6b), so the check below is the one it names
   const real = await outcome(chatGeneral({ kind: "PATIENT", userId: c.user.id }, { message: "hello" }));
   report("REAL Person, switch off: 403, no model", real === "403 AI_REAL_DATA_DISABLED" && seen.length === 0, real);
   process.env.AI_REAL_DATA_ENABLED = "true";
@@ -177,6 +180,7 @@ async function main() {
   const d = await patientWithPerson("d", PUNE);
   await prisma.person.update({ where: { id: d.personId }, data: { dataClassification: "SYNTHETIC" } });
   const results: string[] = [];
+  await decidePersonConsent({ userId: d.user.id, purpose: "AI_ASSISTANCE", decision: "GRANTED" }); // her own AI on (RAG Phase 6b), so the check below is the one it names
   for (let i = 0; i < 7; i++) results.push(await outcome(chatGeneral({ kind: "PATIENT", userId: d.user.id }, { message: `question ${i}` })));
   report("Patient: six a minute, the seventh is 429", results.slice(0, 6).every((x) => x === "ANSWERED") && results[6] === "429 RATE_LIMITED", results.join(","));
 

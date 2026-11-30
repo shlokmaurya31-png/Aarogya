@@ -4,5 +4,5 @@
  * "sealed split sha-256:" line.
  */
 export function recordedHashes(doc: string): Record<string, string> {
-  return Object.fromEntries([...doc.matchAll(/File: `eval\/rag\/sealed\/(phase\d+)\.json`\s*\n- sealed split sha-256: `([0-9a-f]{64})`/g)].map((m) => [m[1], m[2]]));
+  return Object.fromEntries([...doc.matchAll(/File: `eval\/rag\/sealed\/(phase\d+[a-z]?)\.json`\s*\n- sealed split sha-256: `([0-9a-f]{64})`/g)].map((m) => [m[1], m[2]]));
 }

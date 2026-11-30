@@ -110,7 +110,7 @@ export async function pharmacyWindowOpen(patientIds: readonly string[], facility
     return (OPEN_ORDER as readonly string[]).includes(o.status);
   });
 }
-const PATIENT_MODES: readonly AiMode[] = ["EXPLAIN_REPORT", "HEALTH_TIMELINE", "PREVISIT_QUESTIONS"];
+const PATIENT_MODES: readonly AiMode[] = ["EXPLAIN_REPORT", "HEALTH_TIMELINE", "PREVISIT_QUESTIONS", "PATIENT_QA"];
 
 /** InteropConsent scopes → sharing categories (ORG_CONSENT). */
 const SCOPE_CATEGORIES: Record<string, RagCategory[]> = {
@@ -124,8 +124,8 @@ async function aiEnabled(organizationId: string, facilityId: string): Promise<bo
   return eff.value === true;
 }
 
-async function gate(owner: AiDataOwner): Promise<{ permit: AiPermit; real: boolean }> {
-  const g = await aiAssistancePermit(owner);
+async function gate(owner: AiDataOwner, opts: { explicitConsent?: boolean } = {}): Promise<{ permit: AiPermit; real: boolean }> {
+  const g = await aiAssistancePermit(owner, process.env, opts);
   if (!g.allowed) throw new AiAccessError(403, `AI_${(g.reason as AiRefusal)}`);
   return { permit: g.permit, real: g.real };
 }
@@ -152,7 +152,8 @@ export async function resolveAiAccess(actor: AiActor, req: AccessRequest): Promi
     if (!personId || !(await personAccess({ kind: "OWNER", userId: actor.userId }, personId, "PROFILE"))) throw new AiAccessError(404, "NOT_FOUND");
     const links = await prisma.personPatientLink.findMany({ where: { personId, status: "ACTIVE" }, select: { patientId: true, facilityId: true } });
     const ownIds = [...new Set((await Promise.all(links.map((l) => resolvePatientIdsForRead(l.patientId)))).flat())];
-    const g = await gate({ personId });
+    // RAG Phase 6b: the person's own AI is off until they turn it on.
+    const g = await gate({ personId }, { explicitConsent: true });
     const segments: ScopeSegment[] = [
       { path: "OWN", facility: { patientIds: ownIds, facilityIds: [...new Set(links.map((l) => l.facilityId))] }, categories: ALL_CATEGORIES, sensitive: ALL_SENSITIVE, audiences: ["PATIENT_VISIBLE"], origins: ["VERIFIED"], ...period },
       { path: "OWN", personId, categories: ALL_CATEGORIES, sensitive: ALL_SENSITIVE, audiences: ["PATIENT_VISIBLE"], origins: ["PATIENT_PROVIDED"], ...period },
@@ -289,7 +290,8 @@ async function proxyAccess(userId: string, req: AccessRequest, audience: AiAudie
   const ids = [...new Set((await Promise.all(links.map((l) => resolvePatientIdsForRead(l.patientId)))).flat())];
   const facilityIds = [...new Set(links.map((l) => l.facilityId))];
   const categories = ragCategoriesFor(p.categories);
-  const g = await gate({ personId: subject.personId });
+  // RAG Phase 6b: the member's own AI consent (a guardian's for a child), turned on explicitly.
+  const g = await gate({ personId: subject.personId }, { explicitConsent: true });
   const segments: ScopeSegment[] = [
     { path: "PROXY", facility: { patientIds: ids, facilityIds }, categories: categories.filter((c) => c !== "UPLOADS"), sensitive: p.sensitive, audiences: ["PATIENT_VISIBLE"], origins: ["VERIFIED"], ...period },
   ];

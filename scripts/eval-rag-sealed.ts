@@ -21,18 +21,20 @@ import path from "node:path";
 import { recordedHashes } from "./lib/sealedHashes";
 
 const ROOT = path.resolve(__dirname, "..");
-export const SEALED_SPLITS = ["phase4", "phase5", "phase6"] as const;
+export const SEALED_SPLITS = ["phase4", "phase5", "phase6", "phase6b"] as const;
 const sealedFile = (split: string) => path.join(ROOT, "eval", "rag", "sealed", `${split}.json`);
 const LEDGER = path.join(ROOT, "eval", "rag", "sealed", "runs.json");
 const BENCHMARK = path.join(ROOT, "docs", "RAG_INDIC_BENCHMARK.md");
 const DEFAULT_VERIFY_URL = "postgresql://aarogya:aarogya@localhost:5432/aarogya_verify";
 
-interface LedgerRun { phase: number; split?: string; commit: string; ranAt: string; sha256: string; questions: number; scored: number; recall8: number; mrr: number; confidentlyWrong?: number }
+interface LedgerRun { phase: number | string; split?: string; commit: string; ranAt: string; sha256: string; questions: number; scored: number; recall8: number; mrr: number; confidentlyWrong?: number }
 
 async function main() {
   const at = process.argv.indexOf("--phase");
-  const phase = at > 0 ? Number(process.argv[at + 1]) : NaN;
-  if (!Number.isInteger(phase) || phase < 1) throw new Error("Usage: npm run eval:rag:sealed -- --phase <n>");
+  // RAG Phase 6b: a phase may be a sub-phase ("6b"); a whole number stays a number in the ledger, as before.
+  const raw = at > 0 ? process.argv[at + 1] ?? "" : "";
+  if (!/^[1-9]\d*[a-z]?$/.test(raw)) throw new Error("Usage: npm run eval:rag:sealed -- --phase <n | na>");
+  const phase: number | string = /^\d+$/.test(raw) ? Number(raw) : raw;
   const sp = process.argv.indexOf("--split");
   const split = sp > 0 ? process.argv[sp + 1] : "phase4";
   if (!(SEALED_SPLITS as readonly string[]).includes(split)) throw new Error(`--split must be one of ${SEALED_SPLITS.join(", ")}`);
@@ -41,7 +43,7 @@ async function main() {
   const recorded = recordedHashes(readFileSync(BENCHMARK, "utf8"))[split];
   if (recorded !== sha) { console.error(`Refusing: ${split}.json's sha-256 (${sha}) is not the one recorded in docs/RAG_INDIC_BENCHMARK.md (${recorded ?? "none"}).`); process.exit(2); }
   const ledger: LedgerRun[] = JSON.parse(readFileSync(LEDGER, "utf8"));
-  if (ledger.some((r) => r.phase === phase && (r.split ?? "phase4") === split)) { console.error(`Refusing: ${split} has already been run for phase ${phase} (eval/rag/sealed/runs.json). It runs once per phase.`); process.exit(2); }
+  if (ledger.some((r) => String(r.phase) === String(phase) && (r.split ?? "phase4") === split)) { console.error(`Refusing: ${split} has already been run for phase ${phase} (eval/rag/sealed/runs.json). It runs once per phase.`); process.exit(2); }
 
   const url = process.env.VERIFY_DATABASE_URL || DEFAULT_VERIFY_URL;
   if (!["localhost", "127.0.0.1", "::1"].includes(new URL(url).hostname)) throw new Error("eval:rag:sealed runs only against a local verify database.");

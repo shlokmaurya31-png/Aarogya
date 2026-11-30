@@ -48,7 +48,7 @@ export const mockRecordAnswer: RecordAnswerProvider = {
     if (req.mode === "PREVISIT_QUESTIONS") {
       out.push({ text: phrase(req.language, "youCouldAsk"), citations: [], kind: "GUIDANCE" });
       for (const s of req.sources.slice(0, 5)) out.push({ text: `${s.context.replace(/^\[|\]$/g, "")}?`, citations: [s.n], kind: "FACT" });
-    } else if (req.question && (req.mode === "CHART_QA" || req.mode === "EXPLAIN_REPORT" || req.mode === "KNOWLEDGE_QA")) {
+    } else if (req.question && (req.mode === "CHART_QA" || req.mode === "EXPLAIN_REPORT" || req.mode === "KNOWLEDGE_QA" || req.mode === "PATIENT_QA")) {
       // A line's words, and those of the entry it belongs to (its context line: "Imaging report · X-ray Chest PA view").
       const fold = (w: string) => stem(w.replace(/ae/g, "e").replace(/oe/g, "e"));
       const terms = new Set(contentWords(req.question).map(fold));

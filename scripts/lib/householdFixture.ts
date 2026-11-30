@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { prisma } from "../../src/lib/db";
 import { SMS_OUTBOX_FILE } from "../../src/lib/messaging/sms";
 import { confirmAddMinor, createHousehold, startAddMinor } from "../../src/lib/household/households";
+import { confirmGuardianConsent, startGuardianConsent } from "../../src/lib/household/guardianConsent";
 import { sharer, tag } from "./shareFixture";
 
 let seq = 0;
@@ -45,4 +46,10 @@ export async function child(mgr: { userId: string; phone: string; householdId: s
   const out = await confirmAddMinor(mgr.userId, s.consentId, lastSmsCode(mgr.phone));
   await prisma.person.update({ where: { id: out.childPersonId }, data: { dataClassification: "SYNTHETIC" } });
   return out;
+}
+
+/** RAG Phase 6b: the AI is off until turned on; for a minor the guardian turns it on (their declaration, the SMS code). */
+export async function guardianAiConsent(mgr: { userId: string; phone: string }, childPersonId: string) {
+  const s = await startGuardianConsent(mgr.userId, childPersonId, { purpose: "AI_ASSISTANCE", decision: "GRANTED", relationship: "MOTHER", declaration: true });
+  await confirmGuardianConsent(mgr.userId, s.checkId, lastSmsCode(mgr.phone));
 }

@@ -13,6 +13,7 @@ import { createNote } from "../../src/lib/hospital/clinicalNote";
 import { recordAllergy, recordDiagnosis, recordVitals, updateDiagnosis } from "../../src/lib/hospital/clinicalRecords";
 import { createReferral } from "../../src/lib/hospital/referral";
 import { decidePersonConsent } from "../../src/lib/person/consent";
+import type { ShareCategory } from "@prisma/client";
 import { uploadPersonDocument } from "../../src/lib/person/documents";
 import { fixtureById, fixturePdf } from "../../src/lib/documents/fixtures";
 import { bulkReview, listOwnFacts } from "../../src/lib/documents/review";
@@ -54,6 +55,8 @@ async function provisionEvalScope(tag: string): Promise<{ facilityId: string; or
 
 /** RAG Phase 6a: the staff surfaces' roles (pharmacy, lab, radiology, billing, administration), for their knowledge access classes. */
 export type StaffSurfaceActor = "pharmacist" | "labTech" | "radiologyTech" | "billing" | "admin";
+/** RAG Phase 6b: the household — an adult son with a MEMBER_CHOICE proxy grant over the main patient, and a labs-only proxy. */
+export type ProxyActor = "proxy" | "proxyLabs";
 const SURFACE_ROLES = { pharmacist: "PHARMACIST", labTech: "LAB_TECHNICIAN", radiologyTech: "RADIOLOGY_TECH", billing: "BILLING_STAFF", admin: "HOSPITAL_ADMIN" } as const;
 
 export interface EvalFixture {
@@ -65,7 +68,7 @@ export interface EvalFixture {
   patients: Record<string, string>;
   /** Knowledge documents by the questions' keys (eval/rag/knowledgeDocs.ts). */
   knowledge: Record<string, string>;
-  actors: { doctor: AiActor; nurse: AiActor; patient: AiActor; doctorShare: AiActor } & Partial<Record<StaffSurfaceActor, AiActor>>;
+  actors: { doctor: AiActor; nurse: AiActor; patient: AiActor; doctorShare: AiActor } & Partial<Record<StaffSurfaceActor | ProxyActor, AiActor>>;
   shareId: string;
   documents: Record<string, string>;
   appointments: Record<string, string>;
@@ -212,6 +215,25 @@ export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
   }
   // The events of everything above (imported results, critical results, the allergy status) reach the indexer.
   await drainEvents();
+  // RAG Phase 6b: the patient's own AI is off until she turns it on (she has); a sensitive diagnosis only she (and her
+  // treating team) may see; a critical result to explain; her son, a proxy for her with the AI but no sensitive
+  // category, and a second proxy with labs only.
+  await decidePersonConsent({ userId: reg.userId, purpose: "AI_ASSISTANCE", decision: "GRANTED" });
+  await recordDiagnosis({ encounterId: enc.id, facilityId: F, staffId: doctor.staffId, diagnosis: "Major depressive disorder", type: "FINAL", code: "F32.9", codeSystem: "ICD-10", byUserId: by });
+  const troponin = await prisma.labResult.findFirstOrThrow({ where: { labOrder: { patientId, testName: "Troponin I" } }, select: { id: true } });
+  const proxyOf = async (label: string, categories: ShareCategory[]) => {
+    const r = await registerPatientAccount({ facilityId: F, fullName: `${label} Iyer ${tag}`, email: `rag-eval-${label.toLowerCase()}-${tag}@verify.aarogya`, passwordHash: "x", sex: "M", dob: new Date("1994-04-04") });
+    if (r.status !== "LINKED_NEW") throw new Error("eval fixture proxy");
+    const proxyPersonId = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: r.userId } })).personId;
+    await prisma.person.update({ where: { id: proxyPersonId }, data: { dataClassification: "SYNTHETIC" } });
+    await prisma.proxyGrant.create({ data: { memberPersonId: personId, proxyPersonId, basis: "MEMBER_CHOICE", permissions: ["VIEW", "USE_AI"], categories, sensitiveCategories: [], status: "ACTIVE", grantedByPersonId: personId } });
+    return { kind: "PATIENT" as const, userId: r.userId };
+  };
+  const household = {
+    proxy: await proxyOf("Arjun", ["LABS", "PRESCRIPTIONS", "CONDITIONS", "VITALS", "IMAGING", "UPLOADS"]),
+    proxyLabs: await proxyOf("Kiran", ["LABS"]),
+  };
+  await drainEvents();
   const surface: Partial<Record<StaffSurfaceActor, AiActor>> = {};
   for (const [key, role] of Object.entries(SURFACE_ROLES) as [StaffSurfaceActor, (typeof SURFACE_ROLES)[StaffSurfaceActor]][]) {
     const u = await staffUser(`rag-eval-${key.toLowerCase()}-${tag}@verify.aarogya`, role, F);
@@ -227,7 +249,8 @@ export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
       patient: { kind: "PATIENT", userId: reg.userId },
       doctorShare: { kind: "STAFF", userId: shareDoc.userId, role: "DOCTOR", facilityId: F },
       ...surface,
+      ...household,
     },
-    documents: { "lab:TSH": tsh.r.id, "lab:HbA1c": a1c.r.id, "lab:Hemoglobin:latest": hbLatest.r.id, "upload:kft": up.id },
+    documents: { "lab:Troponin": troponin.id, "lab:TSH": tsh.r.id, "lab:HbA1c": a1c.r.id, "lab:Hemoglobin:latest": hbLatest.r.id, "upload:kft": up.id },
   };
 }
