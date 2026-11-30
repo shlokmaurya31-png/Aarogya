@@ -68,6 +68,9 @@ export interface E2eFixture {
   /** RAG Phase 6a: the staff surfaces' other logins, and approved knowledge documents (one per access class) the AI cites. */
   billing: { email: string };
   radiologyTech: { email: string };
+  /** RAG Phase 6b: the patient's Hindi kidney report (uploaded, read, confirmed), and her elderly father, whose labs-only AI proxy she is. */
+  patientUpload: { title: string };
+  parent: { name: string; personId: string };
   knowledge: { clinical: string; formulary: string; billing: string; allStaff: string; critical: string };
 }
 
@@ -191,6 +194,35 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   }
   await drain();
 
+  // RAG Phase 6b: the patient's own uploaded report in Hindi, read by the worker and confirmed by her (her AI stays off
+  // until she turns it on in the browser); her elderly father, with his AI on, a hospital record (a haemoglobin, a
+  // medicine, a sensitive diagnosis) and a labs-only proxy grant to her with the AI.
+  const { uploadPersonDocument } = await import("../../src/lib/person/documents");
+  const { bulkReview, listOwnFacts } = await import("../../src/lib/documents/review");
+  const { decidePersonConsent } = await import("../../src/lib/person/consent");
+  const uploadTitle = `गुर्दे की जाँच ${tag}`;
+  await uploadPersonDocument(a.userId, { bytes: await fixturePdf(fixtureById("lab-hi-kft")!), contentType: "application/pdf", originalName: "kft-hi.pdf", title: uploadTitle, type: "REPORT" });
+  await drain();
+  const ownFacts = await listOwnFacts(a.userId);
+  if (ownFacts.length) await bulkReview(a.userId, { decisions: ownFacts.map((x) => ({ factId: x.id, version: x.version, decision: "CONFIRM" })) });
+  // Indexed now (the confirmations' events), not by the worker after the app starts: the first journey may ask about them.
+  await drain();
+  const parentName = `Ramesh Smoke ${tag}`;
+  const pr = await registerPatientAccount({ facilityId: PUNE, fullName: parentName, email: `e2e-parent-${tag}@verify.aarogya`, passwordHash: hash, sex: "M", dob: new Date("1948-08-08") });
+  if (pr.status !== "LINKED_NEW") throw new Error(`fixture parent: ${pr.status}`);
+  const parentPersonId = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: pr.userId } })).personId;
+  await prisma.person.update({ where: { id: parentPersonId }, data: { dataClassification: "SYNTHETIC", preferredLanguage: "en", displayName: parentName } });
+  const parentPatientId = (await prisma.personPatientLink.findFirstOrThrow({ where: { personId: parentPersonId, status: "ACTIVE" } })).patientId;
+  const penc = await prisma.encounter.create({ data: { patientId: parentPatientId, facilityId: PUNE, type: "OPD", status: "IN_CONSULTATION", chiefComplaint: "Follow-up" } });
+  const porder = await prisma.labOrder.create({ data: { encounterId: penc.id, patientId: parentPatientId, testName: "Hemoglobin", category: "Hematology", orderedByStaffId: staff.id } });
+  const phb = await prisma.labResult.create({ data: { labOrderId: porder.id, value: "12.6", unit: "g/dL", referenceRange: "13.0 - 17.0", abnormalFlag: "LOW", status: "VERIFIED", resultedAt: new Date(Date.now() - 2 * 86_400_000) } });
+  await prisma.$transaction((tx) => emitFacilityEvent(tx, { type: "LabResultReleased", aggregateId: phb.id, facilityId: PUNE, payload: { resultId: phb.id, orderId: porder.id, patientId: parentPatientId } }));
+  await prisma.medicationOrder.create({ data: { encounterId: penc.id, patientId: parentPatientId, drugName: "Amlodipine", dose: "5 mg", route: "ORAL", frequency: "OD", orderedByStaffId: staff.id, status: "ACTIVE" } });
+  await prisma.diagnosis.create({ data: { patientId: parentPatientId, encounterId: penc.id, diagnosis: "Major depressive disorder", code: "F32.9", codeSystem: "ICD-10", type: "FINAL", diagnosedByStaffId: staff.id } });
+  await decidePersonConsent({ userId: pr.userId, purpose: "AI_ASSISTANCE", decision: "GRANTED" });
+  await prisma.proxyGrant.create({ data: { memberPersonId: parentPersonId, proxyPersonId: personId, basis: "MEMBER_CHOICE", permissions: ["VIEW", "USE_AI"], categories: ["LABS"], sensitiveCategories: [], status: "ACTIVE", grantedByPersonId: parentPersonId } });
+  await drain();
+
   // Week 5c: the facility's own payment gateway, in test mode (the run's secrets are in the environment).
   const { setFacilityGateway } = await import("../../src/lib/insurance/hospitalPayments");
   await setFacilityGateway({ userId: adminUser.id, facilityId: PUNE }, { keyId: `rzp_test_e2e${tag}`.slice(0, 40), secretRef: E2E_GATEWAY_REF, mode: "TEST", enabled: true });
@@ -219,6 +251,7 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
     shareId: redeemed.id, samplePdf, sampleTitle: `Blood count ${tag}`,
     importReview: { renamedFrom: `Imported Person ${tag}`, renamedTo: reviewNames[0], phoneChanged: reviewNames[1] },
     billing: { email: billingUser.email }, radiologyTech: { email: radiologyUser.email }, knowledge,
+    patientUpload: { title: uploadTitle }, parent: { name: parentName, personId: parentPersonId },
   };
   writeFileSync(path.join(outDir, "fixture.json"), JSON.stringify(fixture, null, 2));
   return fixture;

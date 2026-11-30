@@ -1,7 +1,13 @@
 "use client";
 
 import { Card, SectionTitle, Empty, Unavailable, usePatientData, formatDate, formatDateTime } from "@/components/patient-portal/ui";
-import { PatientAi } from "@/components/ai/PatientAi";
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import { translateShell } from "@/lib/i18nShell";
+import { useLanguageStore } from "@/store/useLanguageStore";
+// RAG Phase 6b: the AI panel loads when the person opens it (its strings in eleven languages would put this screen
+// over perf:mobile's budget), as on the reports and household screens.
+const PatientAi = dynamic(() => import("@/components/ai/PatientAi").then((m) => m.PatientAi), { ssr: false });
 
 interface RecordsData {
   visits: { date: string; department: string | null; statusLabel: string; reason: string | null }[];
@@ -12,13 +18,17 @@ interface RecordsData {
 
 export default function RecordsPage() {
   const { state } = usePatientData<RecordsData>("/api/patient/records");
+  const ui = useLanguageStore((s) => s.language);
+  const [aiOpen, setAiOpen] = useState(false);
   if (state.status === "loading") return <Empty>Loading your record…</Empty>;
   if (state.status === "error") return <Unavailable label="Your record" />;
   const r = state.data;
   return (
     <div className="space-y-5">
       <h1 className="text-[18px] font-semibold">Your health record</h1>
-      <PatientAi modes={["HEALTH_TIMELINE", "PREVISIT_QUESTIONS"]} />
+      {/* RAG Phase 6b: questions about my own records (uploads included), the timeline, questions for my visit. */}
+      {aiOpen ? <PatientAi modes={["PATIENT_QA", "HEALTH_TIMELINE", "PREVISIT_QUESTIONS"]} />
+        : <button type="button" onClick={() => setAiOpen(true)} className="min-h-10 rounded-lg border border-hairline px-3 py-2 text-[13px] font-medium">{translateShell("patient.aiOpen", ui)}</button>}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>

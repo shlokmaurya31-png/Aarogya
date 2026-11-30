@@ -1,5 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
+// RAG Phase 6b: the AI panel in its own bundle, loaded only when shown (acting for a member; explaining a report), so the screen's JS stays in perf:mobile's budget.
+const PatientAi = dynamic(() => import("@/components/ai/PatientAi").then((m) => m.PatientAi), { ssr: false });
 import { useCallback, useEffect, useState } from "react";
 import { Users, UserPlus, ShieldCheck, Upload } from "lucide-react";
 import { Card, SectionTitle, Empty } from "@/components/patient-portal/ui";
@@ -190,6 +193,8 @@ function MemberPanel({ profile }: { profile: Profile }) {
     <div role="region" className="space-y-4" aria-label={`Acting for ${profile.name}`}>
       <p className="rounded-xl border border-accent/30 bg-accent/[0.06] px-3 py-2 text-[12.5px]">Acting for <span className="font-semibold">{profile.name}</span>. You may: {profile.permissions.join(", ").toLowerCase()}. Everything you do here is in their access log.</p>
       {can("VIEW") && (view?.record ? <SharedRecordSections data={view.record} /> : <Empty>{view ? `No hospital records yet${view.uploads.length ? `; documents: ${view.uploads.map((u) => u.title).join(", ")}` : ""}.` : "Loading…"}</Empty>)}
+      {/* RAG Phase 6b: the AI over the member's records, within this grant (its categories, never a sensitive one it lacks). */}
+      {can("USE_AI") && <PatientAi memberPersonId={profile.personId} modes={["PATIENT_QA", "EXPLAIN_REPORT", "HEALTH_TIMELINE"]} />}
       {profile.basis === "GUARDIAN" && <GuardianChoices profile={profile} />}
       {can("UPLOAD") && (
         <Card>

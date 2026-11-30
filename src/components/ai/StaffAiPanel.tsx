@@ -107,7 +107,7 @@ function SourceItem({ c }: { c: Citation }) {
   }
   return (
     <li className="text-[11.5px]">
-      <button type="button" onClick={open} aria-expanded={state.open} aria-controls={regionId} className="text-left underline-offset-2 hover:underline">
+      <button type="button" onClick={open} aria-expanded={state.open} aria-controls={regionId} className="inline-flex min-h-6 min-w-6 items-center text-left underline-offset-2 hover:underline">
         <span className="text-cyan">[{c.n}]</span> {c.title}
       </button>
       <span className="ml-1 text-text-secondary">· {c.sourceType === "KNOWLEDGE_DOCUMENT" ? "approved document" : c.sourceType === "OPERATIONAL" ? "live" : ORIGIN_LABEL[c.origin] ?? c.origin}{c.handwritten ? " · handwritten" : ""}</span>

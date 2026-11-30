@@ -45,7 +45,8 @@ test("household: add a child, switch to them, upload and confirm for them", asyn
 
   // Read by the worker (mock OCR and extraction), then ready for the parent to check.
   await expect(async () => {
-    await page.getByRole("tab", { name: "Me" }).click();
+    // Exact: a profile named "Ramesh …" also contains "me" (RAG Phase 6b fixture: a parent who made her his proxy).
+    await page.getByRole("tab", { name: "Me", exact: true }).click();
     await tab.click();
     await expect(panel.getByRole("button", { name: "Confirm the clear ones" })).toBeEnabled({ timeout: 2_000 });
   }).toPass({ timeout: 90_000 });
