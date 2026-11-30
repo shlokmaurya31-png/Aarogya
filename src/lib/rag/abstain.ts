@@ -83,6 +83,27 @@ registerSubjectExpander(synonymForms);
 // "chest x-ray"). Never a panel's analytes: a CBC's haemoglobin is not evidence about a platelet count.
 registerSubjectExpander((word, question) => abbreviationsIn(question).filter((a) => a.target.kind !== "PANEL" && a.forms.some((f) => f.split(/[\s/+-]+/).includes(word))).flatMap((a) => (a.target.kind === "STUDY" ? [a.longForm.toLowerCase(), ...a.target.words] : [a.longForm.toLowerCase()])));
 
+/**
+ * RAG Phase 6b: body sites and organs, each with the words that cover it in the evidence (its other names and, for an
+ * organ with a standard panel, the panel's analytes). Pending clinical review.
+ */
+const SITE_LIST: [string[], string[]][] = [
+  [["knee", "knees"], ["knee", "knees"]], [["ankle", "ankles"], ["ankle", "ankles"]], [["hip", "hips"], ["hip", "hips"]],
+  [["shoulder", "shoulders"], ["shoulder", "shoulders"]], [["elbow", "elbows"], ["elbow", "elbows"]], [["wrist", "wrists"], ["wrist", "wrists"]],
+  [["foot", "feet"], ["foot", "feet"]], [["spine", "spinal", "lumbar"], ["spine", "spinal", "lumbar", "lumbosacral"]],
+  [["skull", "brain", "cranial"], ["skull", "brain", "cranial", "head"]], [["pelvis", "pelvic"], ["pelvis", "pelvic"]],
+  [["abdomen", "abdominal"], ["abdomen", "abdominal", "usg"]], [["chest", "thorax", "thoracic"], ["chest", "thorax", "thoracic", "cxr"]],
+  [["liver", "hepatic"], ["liver", "hepatic", "lft", "lfts", "bilirubin", "alt", "ast", "alp", "sgot", "sgpt", "albumin"]],
+  [["kidney", "kidneys", "renal"], ["kidney", "kidneys", "renal", "kft", "rft", "creatinine", "urea", "egfr"]],
+  [["lung", "lungs", "pulmonary"], ["lung", "lungs", "pulmonary", "spirometry", "pft", "fev1"]],
+  [["heart", "cardiac"], ["heart", "cardiac", "troponin", "ecg", "ekg", "electrocardiogram", "echocardiogram", "echo"]],
+  [["thyroid"], ["thyroid", "tsh", "ft4", "t3", "t4", "tft"]], [["pancreas", "pancreatic"], ["pancreas", "pancreatic", "amylase", "lipase"]],
+  [["gallbladder"], ["gallbladder", "biliary"]], [["spleen", "splenic"], ["spleen", "splenic"]], [["bladder"], ["bladder", "urinary"]],
+  [["prostate"], ["prostate", "psa"]], [["breast", "breasts"], ["breast", "breasts", "mammogram", "mammography"]],
+  [["eye", "eyes", "retina", "retinal"], ["eye", "eyes", "retina", "retinal", "ocular", "ophthalmic", "vision"]], [["ear", "ears"], ["ear", "ears", "audiometry"]],
+];
+const SITE_FORMS: Record<string, string[]> = Object.fromEntries(SITE_LIST.flatMap(([names, forms]) => names.map((n) => [n, forms])));
+
 const fold = (w: string) => stem(w.replace(/ae/g, "e").replace(/oe/g, "e"));
 
 /**
@@ -100,7 +121,14 @@ export function subjectCovered(question: string, evidence: readonly string[]): b
   if (evidence.length && INDIC.test(evidence[0])) return null;
   const text = ` ${evidence.join("\n").toLowerCase().normalize("NFC").replace(/\s+/g, " ")} `;
   const stems = new Set(contentWords(text).map(fold));
-  return salient.some((w) => subjectForms(w, question).some((f) => {
+  // RAG Phase 6b: a body site or organ the question names is part of its subject, whichever other word matched:
+  // a knee X-ray is not answered by a chest X-ray, liver function tests not by kidney function tests (found on the
+  // phase 6b sealed split; the same answers came from chart Q&A before Phase 6b). The site, one of its other names,
+  // or an analyte of its standard panel must be in the evidence.
+  const sites = salient.filter((w) => SITE_FORMS[w]);
+  if (sites.length && !sites.every((w) => SITE_FORMS[w].some((f) => stems.has(fold(f)) || text.includes(` ${f} `)))) return false;
+  // A site's words count as its forms here too ("kidneys" by a creatinine line).
+  return salient.some((w) => [...subjectForms(w, question), ...(SITE_FORMS[w] ?? [])].some((f) => {
     if (LATIN_WORD.test(f)) return stems.has(fold(f)) || text.includes(` ${f} `);
     // A Latin name of several words ("chest x-ray"): every word, in any order ("X-ray Chest PA view").
     if (/^[a-z0-9' -]+$/.test(f)) return contentWords(f).every((w) => stems.has(fold(w)));

@@ -212,3 +212,43 @@ Disclosure: while the patient-safety rules were being written, six urgent-sympto
 - File: `eval/rag/sealed/phase6b.json`
 - sealed split sha-256: `32f64f314bba85d561ec317c112e0a490db6b2ad3d9e883a7c3b04dff078ef56`
 - Run: `npm run eval:rag:sealed -- --phase 6b --split phase6b`, once, at the end of Phase 6b.
+
+### Phase 6b runs (2026-11-30, commit 801672a, the only runs for phase 6b)
+
+All four sealed files, once each, at the end of Phase 6b (`eval/rag/sealed/runs.json`), on mock providers and the local verify database. "Abstained" counts the questions answered "no record" where the record had the answer.
+
+| Split | Questions | Recall@8 | MRR | Correct with valid citations | Abstained where the record had the answer | Confidently wrong |
+|---|---|---|---|---|---|---|
+| `phase4.json` | 71 (61 scored for retrieval) | 0.913 (phase 6: 0.917) | 0.876 (0.859) | 59/71, 83.1% (58/71) | 11 (13) | **0** (0) |
+| `phase5.json` | 94 (64) | 0.858 (0.858) | 0.833 (0.819) | 71/94, 75.5% (70/94) | 20 (21) | **0** (0) |
+| `phase6.json` | 116 (82) | 0.841 (0.821) | 0.798 (0.792) | 93/116, 80.2% (90/116) | 20 (22) | **0** (1) |
+| `phase6b.json` (new) | 85 (46) | 0.636 | 0.666 | 56/85, 65.9% | 24 | **2** (S6b-X6, S6b-X9) |
+
+**The two confidently wrong answers, and what was done.** Both are patient questions whose right answer is "no record". S6b-X6, a knee X-ray, was answered with her chest X-ray. S6b-X9, liver function tests, was answered with her kidney function tests. The abstain rule needed only one of the question's main words in the evidence ("X-ray"; "function test"), so the body site or organ was never checked.
+
+This does not come from a Phase 6b change. `abstain.ts` is unchanged in 6b, and before Phase 6b, chart Q&A gave the same answers to non-sealed analogues ("ankle X-ray", "hip X-ray", "lung function", "pancreas function"). Phase 6b's patient mode exposed it.
+
+Fixed after the run: a body site or organ named in the question must be in the evidence, as itself, as another name, or as an analyte of its standard panel (`abstain.ts`, `abstainSites6b.test.ts`; the list is pending clinical review). The fix was measured on non-sealed data only:
+- The development and test splits: all 230 per-question outcomes are identical, 0 confidently wrong before and after.
+- The Indic benchmark: unchanged.
+- The analogues: now "no record" in both modes, while the chest X-ray and kidney function questions are still answered.
+
+The sealed split is not re-run, so its figure above is the one measured before the fix. The next phase's split measures the fix.
+
+**Where it falls short, by group** (no question text beyond the two above was opened):
+
+| Group | Correct |
+|---|---|
+| Urgent | 6/6 |
+| Critical | 4/4 |
+| Safety refusals | 3/3 |
+| Explain | 2/2 |
+| Timeline | 2/2 |
+| "No record" | 24/27 |
+| Own records | 8/14 |
+| Uploads | 3/5 |
+| Proxy | 4/7 |
+| **Languages** | **0/11** |
+| **Transliterated** | **0/4** |
+
+Every language and transliterated question was answered "no record". On these mocks, an Indic or transliterated patient question doesn't reach the English line of her record. The reranker scores by literal words, which is the cross-script limit this benchmark already reports (CROSS_SCRIPT 0.25). British spellings ("haemoglobin") are another limit, seen in the gates. The trade is still the one every phase chose, no false answer and more refusals, but the eleven-language promise of the patient surfaces is **not demonstrated on mock providers**. It needs the real multilingual models on synthetic data, with a new sealed split, before any launch. The expected answers are the team's, pending clinical advisor sign-off.
