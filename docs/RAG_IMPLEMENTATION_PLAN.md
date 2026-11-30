@@ -522,6 +522,16 @@ Before any Phase 6b code, a sealed split was written and sealed (`eval/rag/seale
 | Phone budgets | The AI panel's code (with its strings in eleven languages) loads only when it is shown: on the records screen behind "Ask the AI about my records", on the household screen while acting for a member, on the reports screen when explaining a report. `perf:mobile`: the six screens 3.19–3.49 s and 177–185 KB of JS (budgets 3.5 s, 200 KB), as before 6b. |
 | AI never writes | `aiNeverWrites.test.ts` and `verify-postgres-ai-never-writes` now cover the patient and proxy paths (questions phrased as instructions to cancel, delete, confirm, stop). The consent switch lives outside the AI components. |
 
+**Measured at the end of Phase 6b** (all four sealed splits once, commit 801672a; `docs/RAG_INDIC_BENCHMARK.md`):
+- **Earlier splits, 0 confidently wrong each:** phase4, phase5 and phase6 (phase6 was 1 at 6a).
+- **The new phase6b split:** 56/85 correct, **2 confidently wrong**. Both came from the abstain rule's one-word subject check, a pre-existing class that the patient mode exposed. Fixed after the run (01acf7d: a body site or organ the question names must be in the evidence), measured on non-sealed data only.
+- **Languages:** 0/11 language questions and 0/4 transliterated questions answered, all "no record". The mock reranker matches words literally, so the eleven-language patient surface is not demonstrated on mock providers.
+
+**Open at the end of Phase 6b, carried forward:**
+- **Languages on real models:** the patient surfaces must be measured on the real multilingual models (synthetic data, a new sealed split) before launch.
+- **Consent off:** turning a person's AI off returns 403 `AI_AI_DECLINED`; the task's "404, as today" doesn't match today's code, which was kept.
+- **Clinical review:** the urgent-symptom patterns and the body-site list are pending clinical review.
+
 ## 9. Phase 7: security hardening
 
 **Goal:** every threat in [`RAG_THREAT_MODEL.md`](RAG_THREAT_MODEL.md) has a gate that fails when the mitigation is removed.
