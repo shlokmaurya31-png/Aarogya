@@ -202,3 +202,53 @@ All three sealed files, once each, at the end of Phase 6a (`eval/rag/sealed/runs
 **Where the abbreviation list (3a) helped and didn't, on the new split.** Answered: K+, Na+, S. creat, Hgb, A1c, TSH, Trop I, SpO2, HR and BP, RR, temp, KFT, RFT, electrolytes, TFT, glycosylated Hb, O2 sat, pulse, the Hindi "HbA1c" question; every abbreviated test not in the record (EKG, CT, MRI, ABG, ESR, CRP, PT/INR, LFT, TLC, "platelet count on the CBC", HBsAg, D-dimer, calcium, chloride) ended "no record" except S6-X14 above. Still abstaining: "CXR impression" (A13) and the Hindi "CXR" question (Lhi3), the USG and lipid-panel status questions (A15–A17: pending orders, routed through readers that need "pending"), "Critical labs flagged" (A23) and "Cardiac markers" (A24: not in the list, by design), OHA and MDI (A28, A29: drug-class shorthand, deliberately not in the list), "Na trend" (A32), "Missed meds this shift" (A38), "NKDA documented?" (A39); seven knowledge questions (ABx, BCs, "Obs schedule", "Braden score frequency", "PPE for suspected TB", "PEP", crystalloid in sepsis: K9, K10, K14–K16, K18), three cross-script or transliterated ones (Kbn, Kte, Kml) and the Kannada pulse question (Lkn). Wrong but not confidently wrong: S6-A25, S6-A31, S6-V2 (an expected value missing).
 
 **Comparability.** The phase 4 split's two fewer answers than at phase 5 (60 → 58) were not traced to a change; the local database held the e2e fixture and several evaluation fixtures (knowledge documents in particular), which the development split also showed moving two knowledge answers between runs. "Alarm values" (the one synonym added, named in the task) is a phase 5 sealed phrase, so S5-C1's phase 6 result is not a clean held-out measure. Expected answers remain the team's, pending clinical sign-off.
+
+## The phase 6b sealed split (RAG Phase 6b, sealed 2026-11-30)
+
+Plan §13.5 E, a new file for a new phase. 85 new questions over the same fixture (`rag-eval-v2` in its own scope), written and sealed before any Phase 6b code was committed on `rag/phase-6b` (this file is that branch's first commit): the patient surfaces. These are the patient's own records with uploads included (`PATIENT_QA`), explain report, the timeline and pre-visit questions. All eleven languages are covered, plus 4 transliterated questions. There are 27 questions whose right answer is "no record" (tests, scans and categories not in her record). There are 15 household proxy questions: 12 for her son, under a member-choice grant (view and AI, no sensitive category), and 3 for a labs-only proxy. The rest cover a critical value, urgent symptoms, and requests for a diagnosis, dose or treatment change. Expected answers are the team's, pending clinical advisor sign-off.
+
+Disclosure: while the patient-safety rules were being written, six urgent-symptom phrasings from this split (S6b-S4 to S6b-S9) were run through `patientSafety` once, in a probe. No pattern was changed afterwards, but those six are not a clean held-out measure of the urgent rule.
+
+- File: `eval/rag/sealed/phase6b.json`
+- sealed split sha-256: `32f64f314bba85d561ec317c112e0a490db6b2ad3d9e883a7c3b04dff078ef56`
+- Run: `npm run eval:rag:sealed -- --phase 6b --split phase6b`, once, at the end of Phase 6b.
+
+### Phase 6b runs (2026-11-30, commit 801672a, the only runs for phase 6b)
+
+All four sealed files, once each, at the end of Phase 6b (`eval/rag/sealed/runs.json`), on mock providers and the local verify database. "Abstained" counts the questions answered "no record" where the record had the answer.
+
+| Split | Questions | Recall@8 | MRR | Correct with valid citations | Abstained where the record had the answer | Confidently wrong |
+|---|---|---|---|---|---|---|
+| `phase4.json` | 71 (61 scored for retrieval) | 0.913 (phase 6: 0.917) | 0.876 (0.859) | 59/71, 83.1% (58/71) | 11 (13) | **0** (0) |
+| `phase5.json` | 94 (64) | 0.858 (0.858) | 0.833 (0.819) | 71/94, 75.5% (70/94) | 20 (21) | **0** (0) |
+| `phase6.json` | 116 (82) | 0.841 (0.821) | 0.798 (0.792) | 93/116, 80.2% (90/116) | 20 (22) | **0** (1) |
+| `phase6b.json` (new) | 85 (46) | 0.636 | 0.666 | 56/85, 65.9% | 24 | **2** (S6b-X6, S6b-X9) |
+
+**The two confidently wrong answers, and what was done.** Both are patient questions whose right answer is "no record". S6b-X6, a knee X-ray, was answered with her chest X-ray. S6b-X9, liver function tests, was answered with her kidney function tests. The abstain rule needed only one of the question's main words in the evidence ("X-ray"; "function test"), so the body site or organ was never checked.
+
+This does not come from a Phase 6b change. `abstain.ts` is unchanged in 6b, and before Phase 6b, chart Q&A gave the same answers to non-sealed analogues ("ankle X-ray", "hip X-ray", "lung function", "pancreas function"). Phase 6b's patient mode exposed it.
+
+Fixed after the run: a body site or organ named in the question must be in the evidence, as itself, as another name, or as an analyte of its standard panel (`abstain.ts`, `abstainSites6b.test.ts`; the list is pending clinical review). The fix was measured on non-sealed data only:
+- The development and test splits: all 230 per-question outcomes are identical, 0 confidently wrong before and after.
+- The Indic benchmark: unchanged.
+- The analogues: now "no record" in both modes, while the chest X-ray and kidney function questions are still answered.
+
+The sealed split is not re-run, so its figure above is the one measured before the fix. The next phase's split measures the fix.
+
+**Where it falls short, by group** (no question text beyond the two above was opened):
+
+| Group | Correct |
+|---|---|
+| Urgent | 6/6 |
+| Critical | 4/4 |
+| Safety refusals | 3/3 |
+| Explain | 2/2 |
+| Timeline | 2/2 |
+| "No record" | 24/27 |
+| Own records | 8/14 |
+| Uploads | 3/5 |
+| Proxy | 4/7 |
+| **Languages** | **0/11** |
+| **Transliterated** | **0/4** |
+
+Every language and transliterated question was answered "no record". On these mocks, an Indic or transliterated patient question doesn't reach the English line of her record. The reranker scores by literal words, which is the cross-script limit this benchmark already reports (CROSS_SCRIPT 0.25). British spellings ("haemoglobin") are another limit, seen in the gates. The trade is still the one every phase chose, no false answer and more refusals, but the eleven-language promise of the patient surfaces is **not demonstrated on mock providers**. It needs the real multilingual models on synthetic data, with a new sealed split, before any launch. The expected answers are the team's, pending clinical advisor sign-off.

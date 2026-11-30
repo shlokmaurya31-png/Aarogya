@@ -36,6 +36,7 @@ import { askAi } from "../src/lib/rag/ask";
 import { issueAccessCode, redeemAccessCode } from "../src/lib/patient/accessSession";
 import { parseShareChoice } from "../src/lib/sharing/categories";
 import { setRecordAnswerProviderForTest } from "../src/lib/ai/record";
+import { decidePersonConsent } from "../src/lib/person/consent";
 
 let pass = 0;
 let fail = 0;
@@ -208,6 +209,8 @@ async function main() {
   report("ORG_CONSENT: nothing sensitive (no HIV order)", has(oc.orders, "pend") && !has(oc.orders, "hivpend"));
 
   // ── OWN: the patient's own modes never reach a reader ──
+  // RAG Phase 6b: a person's own AI is off until they turn it on; this person turns it on, as on the consent screen.
+  await decidePersonConsent({ userId: A.userId, purpose: "AI_ASSISTANCE", decision: "GRANTED" });
   const own = await resolveAiAccess({ kind: "PATIENT", userId: A.userId }, { mode: "HEALTH_TIMELINE", patientId: A.patientId });
   const o = await readAll(own);
   report("OWN: no reader returns anything for a patient's own mode", Object.values(o).every((x) => x.length === 0));

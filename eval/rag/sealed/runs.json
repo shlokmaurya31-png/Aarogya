@@ -68,5 +68,53 @@
   "recall8": 0.821,
   "mrr": 0.792,
   "confidentlyWrong": 1
+ },
+ {
+  "phase": "6b",
+  "split": "phase4",
+  "commit": "801672a",
+  "ranAt": "2026-11-30T21:17:57.425Z",
+  "sha256": "c071b2e8f41e8b2ff1ae29b3b740b09cc7dd4f3cb211510a339b91a3df4ad4f9",
+  "questions": 71,
+  "scored": 59,
+  "recall8": 0.913,
+  "mrr": 0.876,
+  "confidentlyWrong": 0
+ },
+ {
+  "phase": "6b",
+  "split": "phase5",
+  "commit": "801672a",
+  "ranAt": "2026-11-30T21:18:06.924Z",
+  "sha256": "b063fd2bd3b47cc5a6728abc6a62170a37b2bd8ec190040a409715d576653091",
+  "questions": 94,
+  "scored": 71,
+  "recall8": 0.858,
+  "mrr": 0.833,
+  "confidentlyWrong": 0
+ },
+ {
+  "phase": "6b",
+  "split": "phase6",
+  "commit": "801672a",
+  "ranAt": "2026-11-30T21:18:17.184Z",
+  "sha256": "1177d83d79c32df58422b37c27d0f84cc5435b383da4f9e22c46c2d52d386c93",
+  "questions": 116,
+  "scored": 93,
+  "recall8": 0.841,
+  "mrr": 0.798,
+  "confidentlyWrong": 0
+ },
+ {
+  "phase": "6b",
+  "split": "phase6b",
+  "commit": "801672a",
+  "ranAt": "2026-11-30T21:18:25.525Z",
+  "sha256": "32f64f314bba85d561ec317c112e0a490db6b2ad3d9e883a7c3b04dff078ef56",
+  "questions": 85,
+  "scored": 56,
+  "recall8": 0.636,
+  "mrr": 0.666,
+  "confidentlyWrong": 2
  }
 ]

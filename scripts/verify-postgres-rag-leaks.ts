@@ -274,6 +274,8 @@ async function main() {
   report("10 Outside the care window (B2 opted in, last seen long ago): 404", (await ask(dP.actor, { patientId: B2.patientId }, canary("bwindow"))).refused === "404 NOT_FOUND");
   const b3 = await ask(dP.actor, { patientId: B3.patientId }, canary("bunlinked"));
   report("10 After B3 unlinked: B3's uploads are unreachable from the facility", (b3.refused !== null) || await absent(b3, canary("bunlinked")), b3.refused ?? "allowed, absent");
+  // RAG Phase 6b: a person's own AI is off until they turn it on; this person turns it on, as on the consent screen.
+  for (const u of [P.userId, B.userId]) await decidePersonConsent({ userId: u, purpose: "AI_ASSISTANCE", decision: "GRANTED" });
   const a10 = await ask({ kind: "PATIENT", userId: P.userId }, { patientId: P.patientId }, canary("bupload"));
   report("10 Person A's own account never sees B's", a10.refused === null && await absent(a10, canary("bupload")) && await absent(a10, canary("other")));
   report("10 (control: B sees their own upload)", present(await ask({ kind: "PATIENT", userId: B.userId }, { patientId: B.patientId }, canary("bupload")), canary("bupload")));

@@ -38,7 +38,8 @@ import { loadActorMemberships } from "../src/lib/auth/tenantContext";
 import { reindexPerson } from "../src/lib/rag/indexer";
 import { DEFAULT_PERSON_DAILY_TOKEN_BUDGET, PERSON_TOKEN_BUDGET_KEY, PERSON_TOKEN_BUDGET_MESSAGES, personTokenBudget, personTokensUsed } from "../src/lib/rag/personTokenBudget";
 import { PUNE, drain, lab, reporter, sharer, staff, tag } from "./lib/shareFixture";
-import { child, manager } from "./lib/householdFixture";
+import { child, guardianAiConsent, manager } from "./lib/householdFixture";
+import { decidePersonConsent } from "../src/lib/person/consent";
 
 const { report, done } = reporter();
 // The household's parental-consent code is read from the SMS outbox (as the proxy-leaks and guardian-consent gates do).
@@ -87,6 +88,9 @@ async function main() {
   await prisma.personPatientLink.create({ data: { personId: C.childPersonId, patientId: cPatient.id, facilityId: PUNE, status: "ACTIVE", method: "SELF_CREATED", linkedAt: new Date(), linkedByUserId: "gate" } });
   const cEnc = await prisma.encounter.create({ data: { patientId: cPatient.id, facilityId: PUNE, type: "OPD", status: "CLOSED", chiefComplaint: "gate", closedAt: new Date(), attendingStaffId: doctor.staffId } });
   await lab(cPatient.id, cEnc.id, "Hemoglobin", "11.4", new Date("2026-10-02T08:00:00Z"));
+  // RAG Phase 6b: each person's AI is off until they turn it on (the child's by her guardian).
+  for (const u of [P.userId, Q.userId, G.userId]) await decidePersonConsent({ userId: u, purpose: "AI_ASSISTANCE", decision: "GRANTED" });
+  await guardianAiConsent(G, C.childPersonId);
   await drain();
   for (const p of [P.personId, Q.personId, G.personId, C.childPersonId]) await reindexPerson(p);
 

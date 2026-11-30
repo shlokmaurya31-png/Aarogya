@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { FlaskConical, Scan, FileText } from "lucide-react";
-import { PatientAi } from "@/components/ai/PatientAi";
+import dynamic from "next/dynamic";
+// RAG Phase 6b: the AI panel in its own bundle, loaded only when shown (acting for a member; explaining a report), so the screen's JS stays in perf:mobile's budget.
+const PatientAi = dynamic(() => import("@/components/ai/PatientAi").then((m) => m.PatientAi), { ssr: false });
 import { Card, SectionTitle, Empty, Unavailable, usePatientData, formatDate, StatusPill } from "@/components/patient-portal/ui";
 
 interface Report { id: string; kind: "LAB" | "IMAGING" | "DOCUMENT"; title: string; date: string; downloadable: boolean; }
@@ -44,7 +46,7 @@ export default function ReportsPage() {
           </ul>
         )}
       </Card>
-      {explaining && <PatientAi key={explaining} modes={["EXPLAIN_REPORT"]} documentId={explaining.split(":").slice(1).join(":")} title="Explain this report (AI, advisory — not a diagnosis)" />}
+      {explaining && <PatientAi key={explaining} modes={["EXPLAIN_REPORT"]} documentId={explaining.split(":").slice(1).join(":")} />}
     </div>
   );
 }

@@ -93,6 +93,8 @@ async function patient(name: string) {
   await prisma.person.update({ where: { id: personId }, data: { dataClassification: "SYNTHETIC" } });
   const link = await prisma.personPatientLink.findFirstOrThrow({ where: { personId, status: "ACTIVE" } });
   const enc = await prisma.encounter.create({ data: { patientId: link.patientId, facilityId: PUNE, type: "OPD", status: "IN_CONSULTATION", chiefComplaint: "ask gate" } });
+  // RAG Phase 6b: a person's own AI is off until they turn it on; this person turns it on, as on the consent screen.
+  await decidePersonConsent({ userId: a.userId, purpose: "AI_ASSISTANCE", decision: "GRANTED" });
   return { userId: a.userId, email, personId, patientId: link.patientId, encounterId: enc.id, actor: { kind: "PATIENT", userId: a.userId } as AiActor };
 }
 
@@ -323,10 +325,12 @@ async function main() {
     const events = [...text.matchAll(/^event: (\w+)$/gm)].map((m) => m[1]);
     report("HTTP: server-sent events: meta, sentences, citations, done (ANSWERED), the label in meta",
       sse.status === 200 && (sse.headers.get("content-type") ?? "").startsWith("text/event-stream") && events[0] === "meta" && events.at(-1) === "done" && events.at(-2) === "citations"
-        && events.slice(1, -2).every((e) => e === "sentence") && text.includes(ADVISORY_LABEL) && text.includes('"outcome":"ANSWERED"') && text.includes("245"), events.join(","));
+        // RAG Phase 6b: a patient's answer carries the patient label ("AI explanation, not a diagnosis. Ask your doctor."),
+        // not the staff advisory label.
+        && events.slice(1, -2).every((e) => e === "sentence") && text.includes(JSON.stringify(PHRASES.en.aiNotDiagnosis)) && !text.includes(ADVISORY_LABEL) && text.includes('"outcome":"ANSWERED"') && text.includes("245"), events.join(","));
     const json = await post(pc, { mode: "EXPLAIN_REPORT", patientId: H.patientId, documentId: plt.id }, "application/json");
     const jb = await json.json() as { outcome: string; meta: { label: string } };
-    report("HTTP: JSON on request, the same answer", json.status === 200 && jb.outcome === "ANSWERED" && jb.meta.label === ADVISORY_LABEL);
+    report("HTTP: JSON on request, the same answer", json.status === 200 && jb.outcome === "ANSWERED" && jb.meta.label === PHRASES.en.aiNotDiagnosis);
     report("HTTP: an unknown key in the body → 400 (strict schema)", (await post(pc, { mode: "HEALTH_TIMELINE", patientId: H.patientId, facilityId: PUNE })).status === 400);
     report("HTTP: someone else's record → 404", (await post(pc, { mode: "HEALTH_TIMELINE", patientId: P.patientId })).status === 404);
     report("HTTP: a body over 16 KB → 413", (await post(pc, JSON.stringify({ mode: "EXPLAIN_REPORT", patientId: H.patientId, documentId: plt.id, question: "x".repeat(17_000) }))).status === 413);
