@@ -82,7 +82,6 @@ async function main() {
   } finally { capture(false); }
   const appOut = captured.join("\n");
   const inApp = needles.filter((n) => appOut.includes(n)).length;
-  if (process.env.PHI_DEBUG) for (const l of captured) console.log("  DEBUG", needles.reduce((x, n) => x.split(n).join("<CANARY>"), l).slice(0, 200).replace(/\n/g, " | "));
   report("P1: the application's own output (answers, refusals, failures, the error handler) holds no canary", inApp === 0, `${captured.length} lines captured, ${inApp} canary kinds found`);
 
   // ── P2 ── over HTTP: the server's output and the error bodies.
