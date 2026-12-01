@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import { headers } from "next/headers";
 import { Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { PwaRegister } from "@/components/shared/PwaRegister";
@@ -64,15 +65,18 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // RAG Phase 7: the request's CSP nonce (src/proxy.ts), for the one inline script; reading it renders every page per
+  // request, which a nonce-based policy needs.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" className={`${finlandica.variable} ${geistMono.variable} h-full`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col font-sans antialiased" suppressHydrationWarning>
-        <Script id="theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <Script id="theme-init" strategy="beforeInteractive" nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* One global instance of the liquid-glass SVG filter (#container-glass),
             referenced by every Button's backdrop-filter — avoids duplicating the
             filter per button. */}

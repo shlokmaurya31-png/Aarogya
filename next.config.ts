@@ -2,12 +2,9 @@ import type { NextConfig } from "next";
 import { SESSION_COOKIE } from "./src/lib/auth/sessionCookie";
 import { ABDM_CALLBACK_PATHS } from "./src/lib/hospital/interoperability/abdm/contract";
 
-// Baseline hardening that cannot break rendering. A script/style CSP is not
-// set here: without nonces it would need 'unsafe-inline' (little value), and
-// a nonce CSP forces dynamic rendering — see
-// node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md.
+// Security headers on every response. The pages' Content-Security-Policy (nonce-based, per request) is set in
+// src/proxy.ts (RAG Phase 7); the API's lock-down policy is below.
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -27,7 +24,7 @@ const nextConfig: NextConfig = {
       // Flagship 4 (3): no API response and no signed-in response may be
       // stored by the browser or a service worker. The session cookie marks
       // a signed-in request; Next's immutable /_next/static files are left be.
-      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }] },
+      { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "no-store" }, { key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" }] },
       { source: "/((?!_next/static|_next/image).*)", has: [{ type: "cookie", key: SESSION_COOKIE }], headers: [{ key: "Cache-Control", value: "private, no-store" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       // Flagship 4c: the ward tablet's service worker is always fetched fresh (node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md §8).
