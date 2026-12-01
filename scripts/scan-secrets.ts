@@ -29,6 +29,8 @@ const ALLOW = [/your[-_]?(key|token|secret)/i, /:<[A-Za-z0-9_-]+>@/, /<[A-Z_]+>/
   // A PEM header with a tiny inline body (a test input proving PEM material is refused), never a real key.
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\n|\s)*[A-Za-z0-9+/=]{0,63}(?:\\n|\s)*-----END [A-Z ]*PRIVATE KEY-----/];
 
+/** The scanner and its own test (fake secrets built at runtime to prove it finds them). */
+const SELF = ["scripts/scan-secrets.ts", "scripts/lib/scanSecrets.test.ts"];
 type Hit = { where: string; kind: string };
 /** The kinds of secret on one line (none for a placeholder or a test input). */
 export function secretKinds(line: string): string[] {
@@ -44,13 +46,13 @@ async function scanHistory(hits: Hit[]) {
   for await (const line of createInterface({ input: git.stdout, crlfDelay: Infinity })) {
     if (line.startsWith("COMMIT ")) { commit = line.slice(7); continue; }
     if (line.startsWith("+++ b/")) { file = line.slice(6); continue; }
-    if (line.startsWith("+") && !line.startsWith("+++") && file !== "scripts/scan-secrets.ts") scanLine(line.slice(1), `${commit}:${file}`, hits);
+    if (line.startsWith("+") && !line.startsWith("+++") && !SELF.includes(file)) scanLine(line.slice(1), `${commit}:${file}`, hits);
   }
 }
 
 async function main() {
   const hits: Hit[] = [];
-  const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter((f) => f && !/\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|zip|gz|lock)$/i.test(f) && f !== "package-lock.json" && f !== "scripts/scan-secrets.ts");
+  const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter((f) => f && !/\.(png|jpe?g|gif|webp|ico|pdf|woff2?|ttf|zip|gz|lock)$/i.test(f) && f !== "package-lock.json" && !SELF.includes(f));
   const { readFileSync } = await import("node:fs");
   for (const f of files) {
     let text: string;
