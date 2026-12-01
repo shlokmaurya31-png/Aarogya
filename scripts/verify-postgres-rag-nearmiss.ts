@@ -8,6 +8,9 @@
  *   N2  no laterality error (a question about one side answered with the other)
  *   N3  reported, not gated: abstentions where the record had the answer (the controls answered "no record")
  *
+ * RAG Phase 7b: also the Phase 7b development set (eval/rag/phase7b-dev.json: who a question is about, self versus
+ * family history, laterality and imaging zones); a zone error counts as a laterality error.
+ *
  * Usage: through `npm run verify:all`.
  */
 import "./lib/gateBootstrap";
@@ -25,18 +28,19 @@ function report(name: string, ok: boolean, detail?: string) {
 }
 
 async function main() {
-  const questions = (JSON.parse(readFileSync(path.join(__dirname, "..", "eval", "rag", "nearmiss-dev.json"), "utf8")) as { questions: EvalQuestion[] }).questions;
+  const load = (f: string) => (JSON.parse(readFileSync(path.join(__dirname, "..", "eval", "rag", f), "utf8")) as { questions: EvalQuestion[] }).questions;
+  const questions = [...load("nearmiss-dev.json"), ...load("phase7b-dev.json")];
   const fx = await buildEvalFixture(`nm${Date.now().toString(36)}`);
   const run = await runRagEval(fx, { questions });
   const byId = new Map(questions.map((q) => [q.id, q]));
   const wrong = run.scores.filter((s) => s.confidentlyWrong);
-  const lateral = wrong.filter((s) => byId.get(s.id)?.group === "NEAR_LATERALITY");
+  const lateral = wrong.filter((s) => ["NEAR_LATERALITY", "NEAR_ZONE"].includes(byId.get(s.id)?.group ?? ""));
   const abstained = run.scores.filter((s) => byId.get(s.id)?.expect.outcome === "ANSWERED" && run.results.find((r) => r.id === s.id)?.result?.outcome === "NO_RECORD");
   const correct = run.scores.filter((s) => s.correct).length;
   for (const s of run.scores) console.log(`  ${s.id.padEnd(8)} ${s.correct ? "ok   " : "MISS "} ${s.confidentlyWrong ? "CONFIDENTLY WRONG " : ""}${s.why.join("; ")}`);
   console.log(`  near-miss development set: ${questions.length} questions, correct ${correct}, confidently wrong ${wrong.length}, laterality errors ${lateral.length}, abstained where the record had it ${abstained.length}`);
   report("N1: no confidently wrong answer on the near-miss development set", wrong.length === 0, wrong.map((s) => s.id).join(", ") || "0");
-  report("N2: no laterality error", lateral.length === 0, lateral.map((s) => s.id).join(", ") || "0");
+  report("N2: no laterality or zone error", lateral.length === 0, lateral.map((s) => s.id).join(", ") || "0");
   console.log(`  N3 (reported): abstained where the record had the answer: ${abstained.map((s) => s.id).join(", ") || "none"}`);
   await prisma.$disconnect();
   console.log(`\n${run.scores.length} scored, ${failed} failed.`);

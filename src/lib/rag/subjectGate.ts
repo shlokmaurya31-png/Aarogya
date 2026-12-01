@@ -94,7 +94,7 @@ function check(input: GateInput): GateResult {
     if (input.accessPath === "PROXY" && person === "SELF" && !hasAnyForm(q, THIRD) && aboutRecord) return { ok: false, reason: "PERSON" };
     if (input.accessPath === "OWN" && person === "RELATIVE" && !found.familyHistory && namesResult) return { ok: false, reason: "PERSON" };
   }
-  const ignore = input.only ? (["ANALYTE", "TEST", "STUDY", "BODY", "LATERALITY", "SPECIMEN", "MEDICINE", "CONDITION", "MODIFIER"] as SubjectKind[]).filter((k) => !input.only!.includes(k)) : input.ignore;
+  const ignore = input.only ? (["ANALYTE", "TEST", "STUDY", "BODY", "LATERALITY", "ZONE", "SPECIMEN", "MEDICINE", "CONDITION", "MODIFIER"] as SubjectKind[]).filter((k) => !input.only!.includes(k)) : input.ignore;
   if (input.only && !found.subjects.some((s) => input.only!.includes(s.kind))) return { ok: true };
   const covered = subjectCovered(q, input.evidence, { typedOnly: input.typedOnly, ignore });
   return covered === false ? { ok: false, reason: "SUBJECT" } : { ok: true };

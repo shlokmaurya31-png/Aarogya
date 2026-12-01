@@ -55,6 +55,25 @@ describe("the general subject check", () => {
     expect(subjectCovered("Family history of heart disease?", [FH])).toBe(false);
     expect(subjectCovered("पारिवारिक इतिहास में कैंसर?", [OWN_CA])).toBe(false);
   });
+  it("RAG Phase 7b (2c): zones, lobes and positions are subjects, together with their side", () => {
+    const CXR = "[Imaging · X-ray · Chest PA view]\nHomogeneous opacity in the right lower zone. Findings suggest right lower zone consolidation.";
+    const KNEE = "[Imaging · X-ray · Left knee AP and lateral views]\nMild medial joint space narrowing in the left knee. Early osteoarthritis of the left knee.";
+    expect(subjectCovered("Any consolidation in the left lower zone?", [CXR, KNEE])).toBe(false);
+    expect(subjectCovered("Any consolidation in the right upper zone?", [CXR])).toBe(false);
+    expect(subjectCovered("Anything in the right middle zone?", [CXR])).toBe(false);
+    expect(subjectCovered("Any upper zone opacity?", [CXR])).toBe(false);
+    expect(subjectCovered("Left lower lobe pneumonia?", [CXR, KNEE])).toBe(false);
+    expect(subjectCovered("Any bilateral consolidation?", [CXR])).toBe(false);
+    expect(subjectCovered("Any opacity in the left lung?", [CXR, KNEE])).toBe(false);
+    expect(subjectCovered("Distal right femur?", [KNEE])).toBe(false);
+    // The record's own side and zone, and the abbreviations, answer.
+    expect(subjectCovered("Any consolidation in the right lower zone?", [CXR])).toBe(true);
+    expect(subjectCovered("Any RLZ consolidation?", [CXR])).toBe(true);
+    expect(subjectCovered("Any consolidation in the right lung?", [CXR])).toBe(true);
+    expect(subjectCovered("Any lower zone consolidation?", [CXR])).toBe(true);
+    expect(subjectCovered("Medial joint space of the left knee?", [KNEE])).toBe(true);
+    expect(subjectsOf("Any consolidation in the left lower zone?").subjects.map((x) => `${x.kind}:${x.id}`)).toEqual(expect.arrayContaining(["LATERALITY:LEFT", "ZONE:LOWER_ZONE"]));
+  });
   it("an inactive source never answers a question about now", () => {
     expect(subjectCovered("Is pneumonia active now?", [PNEU])).toBe(false);
     expect(subjectCovered("Was pneumonia ever diagnosed?", [PNEU])).toBe(true);

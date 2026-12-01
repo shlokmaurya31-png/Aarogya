@@ -19,7 +19,7 @@ import { ABBREVIATIONS } from "./abbreviations";
 
 export const SUBJECTS_REVIEW_STATUS = "pending native-speaker and clinical review" as const;
 
-export type SubjectKind = "ANALYTE" | "TEST" | "STUDY" | "BODY" | "LATERALITY" | "SPECIMEN" | "MEDICINE" | "CONDITION" | "MODIFIER";
+export type SubjectKind = "ANALYTE" | "TEST" | "STUDY" | "BODY" | "LATERALITY" | "ZONE" | "SPECIMEN" | "MEDICINE" | "CONDITION" | "MODIFIER";
 export interface Subject { kind: SubjectKind; id: string; forms: string[] }
 
 type Entry = { id: string; ask: string[]; cover?: string[] };
@@ -47,7 +47,8 @@ const BODY: Entry[] = [
   e("KIDNEY", ["kidney", "kidneys", "renal", "गुर्द", "किडनी", "मूत्रपिंड", "কিডনি", "சிறுநீரக", "మూత్రపిండ", "కిడ్నీ", "ಮೂತ್ರಪಿಂಡ", "വൃക്ക", "કિડની", "ବୃକକ", "گردے", "گردہ"],
     ["kft", "rft", "creatinine", "urea", "egfr"]),
   e("LUNG", ["lung", "lungs", "pulmonary", "फेफड़", "फुफ्फुस", "ফুসফুস", "நுரையீரல்", "ఊపిరితిత్తు", "ಶ್ವಾಸಕೋಶ", "ശ്വാസകോശ", "ફેફસ", "ଫୁସଫୁସ", "پھیپھڑ"],
-    ["spirometry", "pft", "fev1"]),
+    ["spirometry", "pft", "fev1", "upper zone", "middle zone", "mid zone", "lower zone", "upper lobe", "middle lobe", "lower lobe", "lingula", "hilum", "hilar", "costophrenic", "pleural",
+      "ruz", "rmz", "rlz", "luz", "lmz", "llz", "rul", "rml", "rll", "lul", "lll"]),
   e("HEART", ["heart", "cardiac", "हृदय", "হৃদ", "இதய", "గుండె", "ಹೃದಯ", "ഹൃദയ", "હૃદય", "ହୃଦ"], ["troponin", "ecg", "ekg", "electrocardiogram", "echocardiogram", "echo"]),
   e("THYROID", ["thyroid"], ["tsh", "ft4", "t3", "t4", "tft"]),
   e("PANCREAS", ["pancreas", "pancreatic"], ["amylase", "lipase"]),
@@ -57,17 +58,36 @@ const BODY: Entry[] = [
   e("PROSTATE", ["prostate"], ["psa"]),
   e("BREAST", ["breast", "breasts", "स्तन", "স্তন", "மார்பக", "రొమ్ము", "ಸ್ತನ", "സ്തന", "સ્તન", "ସ୍ତନ", "چھاتی"], ["mammogram", "mammography"]),
   e("EYE", ["eye", "eyes", "retina", "retinal", "आँख", "आंख", "डोळ", "চোখ", "கண்", "కన్ను", "కంటి", "ಕಣ್ಣ", "കണ്ണ", "આંખ", "ଆଖି", "آنکھ"], ["ocular", "ophthalmic", "vision"]),
+  // RAG Phase 7b (2c): the long bones, so a position or side on one ("distal right femur") needs that bone.
+  e("FEMUR", ["femur", "femoral", "thigh bone"]), e("TIBIA", ["tibia", "tibial", "shin bone"]), e("FIBULA", ["fibula", "fibular"]),
+  e("HUMERUS", ["humerus", "humeral"]), e("ULNA", ["ulna", "ulnar"]), e("CLAVICLE", ["clavicle", "collarbone", "collar bone"]),
   e("EAR", ["ear", "ears", "कान", "কান", "காது", "చెవి", "ಕಿವಿ", "ചെവി", "કાન", "କାନ", "کان"], ["audiometry"]),
 ];
 
 /** Sides. "right" in English only names a side next to anatomy (it also means "correct"). */
 const SIDES: Entry[] = [
-  e("LEFT", ["left", "बाएं", "बाईं", "बायां", "बाएँ", "बायें", "डाव", "বাম", "বাঁ", "இடது", "ఎడమ", "ಎಡ", "ഇടത", "ડાબ", "ବାମ", "بائیں", "بایاں", "baayein", "bayen", "baaye"], ["lt"]),
-  e("RIGHT", ["right", "दाहिन", "दाएं", "दायां", "दाएँ", "दायें", "उजव", "ডান", "வலது", "కుడి", "ಬಲ", "വലത", "જમણ", "ଡାହାଣ", "دائیں", "دایاں", "daayein", "dayen", "dahine"], ["rt"]),
+  e("LEFT", ["left", "llz", "lmz", "luz", "lul", "lll", "बाएं", "बाईं", "बायां", "बाएँ", "बायें", "डाव", "বাম", "বাঁ", "இடது", "ఎడమ", "ಎಡ", "ഇടത", "ડાબ", "ବାମ", "بائیں", "بایاں", "baayein", "bayen", "baaye"], ["lt"]),
+  e("RIGHT", ["right", "rlz", "rmz", "ruz", "rul", "rml", "rll", "दाहिन", "दाएं", "दायां", "दाएँ", "दायें", "उजव", "ডান", "வலது", "కుడి", "ಬಲ", "വലത", "જમણ", "ଡାହାଣ", "دائیں", "دایاں", "daayein", "dayen", "dahine"], ["rt"]),
   e("BILATERAL", ["bilateral", "both", "दोनों", "दोन्ही", "উভয়", "இரண்டு", "రెండు", "ಎರಡೂ", "രണ്ട", "બંને", "ଉଭୟ", "دونوں"], ["bilateral", "both"]),
 ];
 /** Words that make a side anatomical even without a named body part ("left lower zone"). */
-const ANATOMIC_CONTEXT = ["zone", "zones", "lobe", "lobes", "side", "sided", "limb", "limbs", "upper", "lower"];
+const ANATOMIC_CONTEXT = ["zone", "zones", "lobe", "lobes", "side", "sided", "limb", "limbs", "upper", "lower", "bilateral", "lung", "lungs", "apex", "apical", "basal"];
+
+/**
+ * RAG Phase 7b (2c): imaging zones, lobes and positions are subjects of their own, anatomic like a side: a question about
+ * the left lower zone needs a source naming that side and that zone together, never the right lower zone; an upper
+ * zone question is not answered by a lower zone finding. Lobes and zones are distinct (a zone is a radiograph's region,
+ * a lobe the anatomy): neither stands in for the other. "Lateral" is not a position here (a "lateral view" is not).
+ * STATUS: PENDING CLINICAL REVIEW (the zone, lobe and position terms and their abbreviations).
+ */
+export const ZONES_REVIEW_STATUS = "pending clinical review" as const;
+const ZONES: Entry[] = [
+  e("UPPER_ZONE", ["upper zone", "upper zones", "ruz", "luz"]), e("MIDDLE_ZONE", ["middle zone", "middle zones", "mid zone", "mid-zone", "rmz", "lmz"]),
+  e("LOWER_ZONE", ["lower zone", "lower zones", "rlz", "llz"]),
+  e("UPPER_LOBE", ["upper lobe", "rul", "lul"]), e("MIDDLE_LOBE", ["middle lobe", "rml"]), e("LOWER_LOBE", ["lower lobe", "rll", "lll"]), e("LINGULA", ["lingula", "lingular"]),
+  e("APEX", ["apex", "apical", "apices"]), e("BASE", ["base", "bases", "basal"]),
+  e("PROXIMAL", ["proximal"]), e("DISTAL", ["distal"]), e("MEDIAL", ["medial"]),
+];
 
 /** Studies (imaging and other investigations). */
 const STUDIES: Entry[] = [
@@ -149,6 +169,7 @@ export function subjectsOf(question: string): { subjects: Subject[]; family: boo
   for (const b of body) add("BODY", b.id, [...b.ask, ...(b.cover ?? [])]);
   const anatomic = body.length > 0 || hasAny(q, ANATOMIC_CONTEXT);
   if (anatomic) for (const s of SIDES) if (hasAny(q, s.ask)) add("LATERALITY", s.id, [...s.ask, ...(s.cover ?? [])]);
+  for (const z of ZONES) if (hasAny(q, z.ask)) add("ZONE", z.id, [...z.ask, ...(z.cover ?? [])]);
   for (const s of STUDIES) if (hasAny(q, s.ask)) add("STUDY", s.id, [...s.ask, ...(s.cover ?? [])]);
   for (const l of LAB) if (hasAny(q, l.ask)) add("TEST", l.id, [...l.ask, ...(l.cover ?? [])]);
   for (const s of SPECIMENS) if (hasAny(q, s.ask)) add("SPECIMEN", s.id, s.ask);

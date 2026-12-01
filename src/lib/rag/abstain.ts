@@ -120,7 +120,8 @@ export function subjectCovered(question: string, evidence: readonly string[], op
   if (main.length) {
     if (!main.every((s) => items.some((t) => covers(s, t)))) return false;
     // The anatomic subjects together, in one source: a left knee X-ray doesn't answer a right knee, nor a chest X-ray an abdominal one.
-    const anatomic = subjects.filter((s) => s.kind === "BODY" || s.kind === "LATERALITY" || (s.kind === "STUDY" && subjects.some((x) => x.kind === "BODY" || x.kind === "LATERALITY")));
+    // RAG Phase 7b (2c): a zone, lobe or position is anatomic too ("left lower zone": the side and the zone in one source).
+    const anatomic = subjects.filter((s) => s.kind === "BODY" || s.kind === "LATERALITY" || s.kind === "ZONE" || (s.kind === "STUDY" && subjects.some((x) => x.kind === "BODY" || x.kind === "LATERALITY" || x.kind === "ZONE")));
     if (anatomic.length > 1 && !items.some((t) => anatomic.every((s) => covers(s, t)))) return false;
     // A side with no body part ("left lower zone"), a specimen or a modifier: in a source that covers a main subject.
     const qualifiers = subjects.filter((s) => !MAIN.has(s.kind) && !anatomic.includes(s));
