@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { hashPassword, needsRehash, verifyPassword } from "@/lib/auth/password";
+import { replacePasswordHash } from "@/lib/auth/credentials";
 import { createSession } from "@/lib/auth/session";
+import { MFA_CHALLENGE_COOKIE, MFA_CHALLENGE_TTL_MS, mintMfaChallenge } from "@/lib/auth/mfaChallenge";
 import { clientIp, rateLimit, resetRateLimit } from "@/lib/auth/rateLimit";
 
 // Brute-force bounds. Per-email stops guessing one account's password from
@@ -49,6 +51,14 @@ export async function POST(req: NextRequest) {
   }
 
   await resetRateLimit(emailKey);
+  // OWASP ASVS V2.4 (RAG Phase 7b): a hash at older, weaker scrypt parameters is replaced now that the password is known.
+  if (needsRehash(user.passwordHash)) await replacePasswordHash(user.id, await hashPassword(password));
+  // RAG Phase 7b (OWASP ASVS V2.7/V2.8): an account with an authenticator app gets no session yet: the code comes next.
+  if (user.mfaEnabledAt) {
+    const res = NextResponse.json({ mfaRequired: true });
+    res.cookies.set(MFA_CHALLENGE_COOKIE, mintMfaChallenge(user.id), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/api/scholar-auth/mfa", maxAge: MFA_CHALLENGE_TTL_MS / 1000 });
+    return res;
+  }
   await createSession(user.id, user.role);
   return NextResponse.json({ id: user.id, role: user.role, displayName: user.displayName, email: user.email });
 }

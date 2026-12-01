@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Field } from "@/components/ui/Input";
 import { ToastViewport } from "@/components/shared/ToastViewport";
 import { useToastStore } from "@/store/useToastStore";
+import { signInRequest } from "@/lib/auth/clientSignIn";
 
 const HOSPITAL_ROLES = ["HOSPITAL_ADMIN", "DOCTOR", "NURSE", "LAB_TECHNICIAN", "RADIOLOGY_TECH", "PHARMACIST", "BILLING_STAFF", "FRONT_DESK", "AAROGYA_ADMIN"];
 const isDev = process.env.NODE_ENV !== "production";
@@ -22,10 +23,7 @@ export default function HospitalOsLoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch("/api/scholar-auth/login", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await signInRequest({ email, password });
       const data = await res.json();
       if (!res.ok) { push(data.error ?? "Sign-in failed.", "red"); return; }
       if (!HOSPITAL_ROLES.includes(data.role)) { push("This account isn't a Hospital OS account.", "amber"); return; }

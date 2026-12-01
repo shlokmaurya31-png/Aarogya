@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { useToastStore } from "@/store/useToastStore";
 import { useTranslation } from "@/hooks/useTranslation";
+import { signInRequest } from "@/lib/auth/clientSignIn";
 
 const inputClass =
   "w-full rounded-xl border border-hairline bg-black/[0.02] px-3.5 py-2.5 text-[13.5px] outline-none transition placeholder:text-text-tertiary focus:border-cyan/40 focus:bg-cyan/[0.03]";
@@ -29,11 +30,7 @@ export default function AdminLoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch("/api/scholar-auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await signInRequest({ email, password });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? "Sign-in failed.");

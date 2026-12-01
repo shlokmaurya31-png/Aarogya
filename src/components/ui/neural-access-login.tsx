@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { signInRequest } from "@/lib/auth/clientSignIn";
 
 /**
  * Neural Access ("Mercury") login — a self-contained, secure entry point for the
@@ -81,11 +82,7 @@ export const NeuralAccessLogin: React.FC<{ authed?: boolean; displayName?: strin
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/scholar-auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
-      });
+      const res = await signInRequest({ email: email.trim(), password });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { setError((data?.error ?? "Access denied.").toString().toUpperCase()); return; }
       if (!CLINICIAN_ROLES.has(data.role)) {

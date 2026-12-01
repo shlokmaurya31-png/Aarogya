@@ -24,6 +24,7 @@ import { escalateOfflineConflicts } from "@/lib/hospital/offline/queue";
 import { sweepKnowledgeSchedule } from "@/lib/knowledge/publish";
 import { backfillShadowText } from "@/lib/rag/shadow";
 import { sweepRetrievalCache } from "@/lib/rag/retrievalCache";
+import { sweepEndedSessions } from "@/lib/auth/sessions";
 
 /**
  * Workflow spine §3.1 — one bounded unit of background work, used by the local
@@ -84,6 +85,8 @@ export interface RunTickResult {
   /** RAG Phase 3: chunks given their shadow text (romanised words, canonical medicine names) this tick. */
   shadowText: { updated: number };
   retrievalCacheSwept: number;
+  /** RAG Phase 7b (ASVS V3.3): session rows ended more than 30 days ago. */
+  sessionsSwept: number;
   durationMs: number;
   /** True when a batch limit was hit, i.e. there may be more work now. */
   moreWork: boolean;
@@ -138,6 +141,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   const shadowText = Date.now() - started < budgetMs ? await backfillShadowText() : { updated: 0 };
   // RAG Phase 4: expired knowledge retrieval cache rows (a live row is never used past its expiry anyway).
   const retrievalCacheSwept = Date.now() - started < budgetMs ? await sweepRetrievalCache(opts.now ?? new Date()) : 0;
+  const sessionsSwept = Date.now() - started < budgetMs ? await sweepEndedSessions(opts.now ?? new Date()) : 0;
 
   return {
     consumers,
@@ -158,6 +162,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     knowledge,
     shadowText,
     retrievalCacheSwept,
+    sessionsSwept,
     durationMs: Date.now() - started,
     moreWork: events.claimed >= eventBatchSize || workflows.timersFired >= workflowBatchSize || workflows.instancesRun >= workflowBatchSize || mar.missed >= marBatchSize,
   };

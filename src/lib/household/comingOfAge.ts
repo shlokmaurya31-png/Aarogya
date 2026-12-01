@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { checkNewPassword } from "@/lib/auth/passwordPolicy";
 import { prisma } from "@/lib/db";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/auth/rbac";
 import { recordAuditEvent } from "@/lib/auth/audit";
@@ -103,7 +104,9 @@ export async function completeClaim(claimId: string, code: unknown, account: { e
   if (!claim || claim.status !== "OPEN") throw new NotFoundError();
   if (!claim.codeExpiresAt || claim.codeExpiresAt < new Date() || typeof code !== "string" || hashCode(code.trim()) !== claim.codeHash) throw new BadRequestError("That code isn't right or has expired.");
   if (typeof account.email !== "string" || !account.email.includes("@")) throw new BadRequestError("An email is required for your login.");
-  if (typeof account.password !== "string" || account.password.length < 10) throw new BadRequestError("Choose a password of at least 10 characters.");
+  // OWASP ASVS V2.1 (src/lib/auth/passwordPolicy.ts).
+  const weak = checkNewPassword(account.password, { email: typeof account.email === "string" ? account.email : null });
+  if (weak || typeof account.password !== "string") throw new BadRequestError(weak ?? "Choose a password.");
   const email = account.email.trim().toLowerCase();
   if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) throw new ConflictError("That email already has an account. Use another.");
   if (await prisma.personAccount.findFirst({ where: { personId: claim.personId, role: "OWNER", endedAt: null } })) throw new ConflictError("This profile already has its own login.");

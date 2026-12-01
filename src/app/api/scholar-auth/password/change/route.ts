@@ -1,10 +1,11 @@
 import { replacePasswordHash } from "@/lib/auth/credentials";
+import { notifyCredentialChange } from "@/lib/auth/credentialNotice";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
 import { requireSession, UnauthorizedError } from "@/lib/auth/rbac";
-import { MIN_PASSWORD_LENGTH } from "@/lib/auth/passwordReset";
+import { checkNewPassword } from "@/lib/auth/passwordPolicy";
 import { invalidateSessionsOnCredentialChange } from "@/lib/auth/authorize/sessionControl";
 import { rateLimit } from "@/lib/auth/rateLimit";
 import { recordAuditEvent } from "@/lib/auth/audit";
@@ -26,11 +27,10 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const currentPassword = typeof body?.currentPassword === "string" ? body.currentPassword : "";
   const newPassword = typeof body?.newPassword === "string" ? body.newPassword : "";
-  if (newPassword.length < MIN_PASSWORD_LENGTH) {
-    return NextResponse.json({ error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters.` }, { status: 400 });
-  }
-
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, passwordHash: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, passwordHash: true, email: true, displayName: true, legalName: true } });
+  // OWASP ASVS V2.1 (src/lib/auth/passwordPolicy.ts).
+  const weak = checkNewPassword(newPassword, { email: user?.email, names: [user?.displayName, user?.legalName] });
+  if (weak) return NextResponse.json({ error: weak }, { status: 400 });
   if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
     return NextResponse.json({ error: "Current password is incorrect." }, { status: 400 });
   }
@@ -38,6 +38,8 @@ export async function POST(req: NextRequest) {
   await replacePasswordHash(user.id, await hashPassword(newPassword));
   // Sign out every other device, then re-issue this device's cookie at the new version.
   await invalidateSessionsOnCredentialChange(user.id);
+  // OWASP ASVS V2.2.3 (RAG Phase 7b): the account holder is told.
+  await notifyCredentialChange(user.id, "PASSWORD_CHANGED");
   await createSession(user.id, user.role);
   await recordAuditEvent("security.password.changed", user.id);
 
