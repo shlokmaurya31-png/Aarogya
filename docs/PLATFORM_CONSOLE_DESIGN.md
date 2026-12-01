@@ -26,7 +26,7 @@
 - **Mandatory MFA.** An authenticator app (TOTP, from RAG Phase 7b); no SMS. A console account without one can only enrol: every console route and API answers "enrol your authenticator first".
 - **Sessions.** At most 12 hours, ended after 30 minutes idle (the Phase 7b session rows), and revocable from the Security screen.
 - **Re-authentication.** Any dangerous action needs a fresh authenticator code in the request itself, not just a recent sign-in.
-- **Sign-in limits.** The rate limits that exist, plus a lockout: 10 failed console sign-ins in 30 minutes lock the account for 30 minutes, audited.
+- **Sign-in limits.** The rate limits that exist, plus a lockout: 5 failed console sign-ins in 30 minutes lock the account for 30 minutes, audited (the sign-in route's own per-email limit, 5 in 15 minutes, would stop a tenth try).
 - **The first owner.** Created only by a one-time CLI command, `npm run platform:bootstrap-owner -- --email … --name …`. It refuses if any owner exists. There's no web route for it.
 
 ## 3. Every action is recorded

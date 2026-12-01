@@ -16,7 +16,7 @@
  *       and resuming (two-person) brings it back
  *   C8  canary crawl: synthetic clinical canaries (a patient's name, diagnosis, allergy, phone) and a secret's value
  *       never appear in any console page or API response; a support lookup shows the masked phone only
- *   C9  10 failed console sign-ins lock the account (423), even with the right password
+ *   C9  5 failed console sign-ins lock the account for 30 minutes; its open console session is refused (423)
  *   C10 every console action is one audit row and one PlatformActionRecorded event
  *
  * Usage: through `npm run verify:all`.
@@ -34,7 +34,7 @@ import { recordLanguageEvaluation, aiLanguageEnabled, setLanguageSwitch } from "
 import { activeSignOff } from "../src/lib/hospital/offline/switch";
 import { requestTimeZoneChange } from "../src/lib/hospital/facilityTimeZoneChange";
 import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
-import { askAi, AskError } from "../src/lib/rag/ask";
+import { askAi } from "../src/lib/rag/ask";
 import { askKnowledge } from "../src/lib/rag/knowledgeAsk";
 import { askOps } from "../src/lib/rag/opsAsk";
 import { chatGeneral } from "../src/lib/rag/assistant";
@@ -54,7 +54,7 @@ const CANARY = { name: `Zephyrine Quillwort ${tag}`, diagnosis: `CANARYDIAG${tag
 
 type Member = ConsoleActor & { secret: Buffer };
 async function platformAccount(name: string, role?: "PLATFORM_OWNER" | "PLATFORM_ADMIN" | "PLATFORM_SUPPORT" | "PLATFORM_VIEWER", mfa = true): Promise<Member> {
-  const email = `console-${name}-${tag}@verify.aarogya`;
+  const email = `console-${name}-${tag}@verify.aarogya`.toLowerCase(); // sign-in lowercases the address
   const u = await prisma.user.create({ data: { email, passwordHash: await hashPassword(PW), role: "AAROGYA_ADMIN", displayName: `Console ${name}` } });
   let m = { id: "" };
   if (role) m = await prisma.platformMember.create({ data: { userId: u.id, role } });
@@ -188,6 +188,8 @@ async function main() {
   const personId = reg.status === "LINKED_NEW" ? (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId : null;
   if (personId) {
     await prisma.person.update({ where: { id: personId }, data: { dataClassification: "SYNTHETIC" } });
+    // A verified phone is a person contact (registration keeps the typed one on the hospital record only).
+    await prisma.personContact.create({ data: { personId, kind: "PHONE", value: CANARY.phone, verifiedAt: new Date() } });
     const link = await prisma.personPatientLink.findFirstOrThrow({ where: { personId }, select: { patientId: true } });
     await prisma.problem.create({ data: { patientId: link.patientId, diagnosis: CANARY.diagnosis, status: "ACTIVE" } });
     await prisma.allergy.create({ data: { patientId: link.patientId, substance: CANARY.allergy, severity: "MODERATE", reaction: CANARY.allergy } }).catch(() => undefined);
@@ -208,9 +210,9 @@ async function main() {
       await prisma.user.update({ where: { id: m.userId }, data: { mfaLastStep: null } });
       const r2 = await fetch(`${consoleBase}/api/scholar-auth/mfa`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-forwarded-for": xff() }, body: JSON.stringify({ code: hotp(m.secret, stepAt(Date.now())) }) });
       cookie = r2.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-      return { status: r2.status, cookie, mfaRequired: true };
+      return { status: r2.status, cookie, mfaRequired: true, detail: `login ${r.status}, code ${r2.status}${r2.ok ? "" : ` ${(await r2.text()).slice(0, 80)}`}` };
     }
-    return { status: r.status, cookie, mfaRequired: !!body?.mfaRequired };
+    return { status: r.status, cookie, mfaRequired: !!body?.mfaRequired, detail: `login ${r.status}` };
   };
   const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents"];
   const VIEWS = ["overview", "hospitals", "doctors", "people", "switches", "ai", "health", "security", "compliance", "integrations", "incidents", "pending"];
@@ -232,7 +234,7 @@ async function main() {
     const [vA, vF, vOut, vHosp] = await Promise.all([view(sA.cookie), view(sF.cookie), view(sOut.cookie), view(hospCookie)]);
     report("C2: a member signs in with password then code; without an authenticator, not a member, or a hospital admin: refused; no console role on a hospital account",
       sA.mfaRequired && sA.status === 200 && vA.startsWith("200") && vF === "403:MFA_REQUIRED" && vOut === "403:NOT_A_CONSOLE_MEMBER" && vHosp === "403:NOT_A_CONSOLE_MEMBER" && hospitalRole !== null,
-      `member ${vA}; no authenticator ${vF}; not a member ${vOut}; hospital admin ${vHosp}; database ${hospitalRole}`);
+      `member ${vA} (${sA.detail}); no authenticator ${vF} (${sF.detail}); not a member ${vOut}; hospital admin ${vHosp}; database ${hospitalRole}`);
 
     // C3 viewer: every op
     const OPS = ["dangerous.request", "dangerous.approve", "dangerous.cancel", "ai.pause", "maintenance", "switch.off", "member.add", "member.remove", "session.revoke", "hospitalAdmin.lock", "hospitalAdmin.mfaReset", "patient.lookup", "patient.lock", "patient.closure", "doctor.decide", "hospital.onboard", "incident.declare", "incident.entry"];
@@ -255,9 +257,13 @@ async function main() {
       leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
 
     // C9 lockout
-    for (let i = 0; i < 10; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: F.email, password: "wrong password here" }) });
-    const locked = await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: F.email, password: PW }) });
-    report("C9: 10 failed console sign-ins lock the account, even for the right password", locked.status === 423, `${locked.status}`);
+    for (let i = 0; i < 5; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: F.email, password: "wrong password here" }) });
+    // The route's own limit (in the server's memory) now answers 429 to any try; the lock is the account's own, and its
+    // existing console session is refused too.
+    const fm = await prisma.platformMember.findUniqueOrThrow({ where: { userId: F.userId }, select: { lockedUntil: true } });
+    const sessionAfter = await view(sF.cookie);
+    report("C9: 5 failed console sign-ins lock the account for 30 minutes; its open console session is refused while locked",
+      !!fm.lockedUntil && fm.lockedUntil.getTime() > Date.now() + 25 * 60_000 && sessionAfter === "423:LOCKED", `locked until ${fm.lockedUntil?.toISOString() ?? "—"}; session ${sessionAfter}`);
 
     // C7 over HTTP: pause, then the AI route answers 503.
     await pauseAi(A, "Gate: HTTP kill switch");

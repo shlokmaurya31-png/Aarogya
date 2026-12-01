@@ -162,6 +162,7 @@ export async function approveDangerous(actor: ConsoleActor, id: string, code: un
 }
 
 export async function cancelDangerous(actor: ConsoleActor, id: string) {
+  if (!may(actor.role, "SUPPORT")) throw new ConsoleError(403, "ROLE"); // a viewer cancels nothing (and requesters are owners or admins)
   const a = await prisma.platformPendingAction.findUnique({ where: { id } });
   if (!a || a.status !== "PENDING") throw new ConsoleError(404, "NOT_PENDING");
   if (a.requestedByUserId !== actor.userId && !may(actor.role, "SUPPORT")) throw new ConsoleError(403, "ROLE");
