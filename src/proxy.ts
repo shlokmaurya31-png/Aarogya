@@ -34,10 +34,11 @@ export function proxy(request: NextRequest) {
   // Platform console (docs/PLATFORM_CONSOLE_DESIGN.md §1): only on ADMIN_HOST, and ADMIN_HOST serves only the console.
   const path = request.nextUrl.pathname;
   const consoleHost = isConsoleHost(request.headers.get("host"));
-  if (consoleHost ? !CONSOLE_HOST_ALLOWED.test(path) : CONSOLE_PATH.test(path)) return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex, nofollow" } });
+  // A path this host doesn't serve becomes the app's own 404 (with every security header and the CSP, as any page).
+  const blocked = consoleHost ? !CONSOLE_HOST_ALLOWED.test(path) : CONSOLE_PATH.test(path);
   // API routes: the host check only (their own policy is in next.config.ts).
   if (path.startsWith("/api/")) {
-    const r = NextResponse.next();
+    const r = blocked ? NextResponse.rewrite(new URL("/api/__not-found", request.url)) : NextResponse.next();
     if (consoleHost) r.headers.set("X-Robots-Tag", "noindex, nofollow");
     return r;
   }
@@ -47,7 +48,9 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const response = blocked
+    ? NextResponse.rewrite(new URL("/__not-found", request.url), { request: { headers: requestHeaders } })
+    : NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   // A nonce makes every page render per request, which Next marks private. With no session the page holds nothing
   // private: "no-cache" fetches it fresh (a new nonce) on every visit, and the service worker may keep a copy for

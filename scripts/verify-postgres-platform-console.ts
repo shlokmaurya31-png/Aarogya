@@ -30,7 +30,7 @@ import { approveDangerous, cancelDangerous, requestDangerous, runDueActions, DAN
 import { pauseAi, switchOff } from "../src/lib/platform/operations";
 import { switchOn } from "../src/lib/platform/switches";
 import type { ConsoleActor } from "../src/lib/platform/access";
-import { recordLanguageEvaluation, aiLanguageEnabled } from "../src/lib/ai/languages";
+import { recordLanguageEvaluation, aiLanguageEnabled, setLanguageSwitch } from "../src/lib/ai/languages";
 import { activeSignOff } from "../src/lib/hospital/offline/switch";
 import { requestTimeZoneChange } from "../src/lib/hospital/facilityTimeZoneChange";
 import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
@@ -76,7 +76,6 @@ const refused = async (p: Promise<unknown>) => { try { await p; return null; } c
 async function main() {
   registerAllConsumers();
   process.env.EMAIL_PROVIDER = "outbox";
-  const org = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
 
   // ── C6 first: one owner, nobody else who could approve. ──
   await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } }); // no stray members from earlier runs
@@ -123,9 +122,11 @@ async function main() {
   const tzId = tz && typeof tz === "object" && "id" in tz ? String((tz as { id: string }).id) : (await prisma.facilityTimeZoneChange.findFirst({ where: { facilityId: PUNE, status: "REQUESTED" }, select: { id: true } }))?.id;
   const victimOrg = await prisma.organization.create({ data: { name: `Gate org ${tag}`, slug: `gate-org-${tag}` } });
   const victimOrg2 = await prisma.organization.create({ data: { name: `Gate org two ${tag}`, slug: `gate-org2-${tag}` } });
+  // External knowledge on a throwaway organisation (never the demo hospital's: later gates expect it off).
+  const knowledgeOrg = await prisma.organization.create({ data: { name: `Gate org three ${tag}`, slug: `gate-org3-${tag}` } });
   const params: Record<DangerousKind, Record<string, unknown>> = {
     REAL_DATA_ON: {}, PHI_ANTHROPIC_ON: {}, PHI_VOYAGE_ON: {}, AI_RESUME: {},
-    EXTERNAL_KNOWLEDGE_ON: { organizationId: org }, LANGUAGE_ON: { language: "ta", evaluationId: evaluation.id },
+    EXTERNAL_KNOWLEDGE_ON: { organizationId: knowledgeOrg.id }, LANGUAGE_ON: { language: "ta", evaluationId: evaluation.id },
     CLINICAL_SIGNOFF_RECORD: { advisorName: "Gate Advisor", reference: `GATE-${tag}`, signedOffAt: "2026-12-01" }, CLINICAL_SIGNOFF_REVOKE: { signOffId: "set-below", revokeReason: "Gate revoke" },
     ORG_SUSPEND: { organizationId: victimOrg.id }, ORG_OFFBOARD: { organizationId: victimOrg2.id },
     MEMBER_GRANT_PRIVILEGED: { userId: G.userId, role: "PLATFORM_ADMIN" }, MEMBER_REMOVE_PRIVILEGED: { memberId: "set-below" },
@@ -134,7 +135,7 @@ async function main() {
   const effect: Record<DangerousKind, () => Promise<boolean>> = {
     REAL_DATA_ON: () => switchOn("REAL_DATA"), PHI_ANTHROPIC_ON: () => switchOn("PHI_ANTHROPIC"), PHI_VOYAGE_ON: () => switchOn("PHI_VOYAGE"),
     AI_RESUME: async () => !(await switchOn("AI_PAUSED")),
-    EXTERNAL_KNOWLEDGE_ON: async () => (await prisma.configurationOverride.count({ where: { key: "ai.knowledge.external_providers", organizationId: org, status: "PUBLISHED", value: "true" } })) > 0,
+    EXTERNAL_KNOWLEDGE_ON: async () => (await prisma.configurationOverride.count({ where: { key: "ai.knowledge.external_providers", organizationId: knowledgeOrg.id, status: "PUBLISHED", value: "true" } })) > 0,
     LANGUAGE_ON: () => aiLanguageEnabled("ta"),
     CLINICAL_SIGNOFF_RECORD: async () => !!(await activeSignOff()),
     CLINICAL_SIGNOFF_REVOKE: async () => !(await activeSignOff()),
@@ -167,8 +168,9 @@ async function main() {
   const resumed = await refused(askOps(staffActor, { question: "How many beds are free?" }));
   report("C7: the kill switch refuses the next request on every AI path (record, knowledge, operations, assistant); resuming brings it back",
     paused.every((x) => x === "AI_PAUSED") && resumed !== "AI_PAUSED", `paused ${paused.join(", ")}; after resume ${resumed ?? "answered"}`);
-  // Switch the data keys back off (the rest of verify:all expects them off).
+  // Put back what later gates expect off: the data keys, and the language switched on in C5.
   for (const k of ["REAL_DATA", "PHI_ANTHROPIC", "PHI_VOYAGE"] as const) await switchOff(A, k, "Gate: back off");
+  await setLanguageSwitch({ userId: A.userId }, { language: "ta", enabled: false, reason: "Gate: back off" });
 
   // ── C4 ──
   const sqlRefused = await Promise.all([
@@ -192,7 +194,8 @@ async function main() {
   }
 
   // ── HTTP ──
-  const { base, child } = await startServer({ ADMIN_HOST: "127.0.0.1", CRON_SECRET: CANARY.secret });
+  // The email outbox (used in-process above) is refused by a production server at startup: not passed to it.
+  const { base, child } = await startServer({ ADMIN_HOST: "127.0.0.1", CRON_SECRET: CANARY.secret, EMAIL_PROVIDER: "" });
   const consoleBase = base; // http://127.0.0.1:<port>
   const publicBase = base.replace("127.0.0.1", "localhost");
   let n = 0;
