@@ -106,7 +106,7 @@ test("console: a dangerous action waits for a second approver, then runs on appr
   const pending = admin.page.getByRole("row", { name: /PHI_VOYAGE_ON/ });
   await pending.getByLabel("Authenticator code").fill(await freshCode(f.console.admin.secret));
   await pending.getByRole("button", { name: "Approve" }).click();
-  await expect(pending.getByRole("status")).toContainText("Done");
+  await expect(pending).toHaveCount(0);
   await owner.page.goto("/console/switches");
   await expect(owner.page.getByRole("row", { name: /PHI to Voyage/ }).getByRole("cell").nth(1)).toHaveText("On");
   // Off again at once (making things safer needs one person).
@@ -171,7 +171,7 @@ test("console: the AI kill switch takes effect at once everywhere, and resuming 
   const pending = admin.page.getByRole("row", { name: /AI_RESUME/ });
   await pending.getByLabel("Authenticator code").fill(await freshCode(f.console.admin.secret));
   await pending.getByRole("button", { name: "Approve" }).click();
-  await expect(pending.getByRole("status")).toContainText("Done");
+  await expect(pending).toHaveCount(0);
   const after = await request.post("/api/ai/ask", { data: { mode: "CHART_QA", patientId: f.patient.patientId, question: "Any allergies?" } });
   expect(after.status()).not.toBe(503);
   await owner.context.close(); await admin.context.close();
