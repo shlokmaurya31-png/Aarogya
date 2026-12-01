@@ -19,6 +19,7 @@ import { logAssistantInteraction, logRateLimited } from "./interactions";
 import { ADVISORY_LABEL } from "./modes";
 import { phrase } from "./phrases";
 import { patientSafety } from "./safety";
+import { subjectGate, traceAnswer } from "./subjectGate";
 
 /**
  * RAG Phase 1 — the portal assistant's gateway (POST /api/chat). Until this
@@ -135,7 +136,7 @@ export async function chatGeneral(actor: ChatActor, input: { message: string; pa
     const g = await gate(actor);
     const id = randomUUID();
     const role = actor.kind === "PATIENT" ? "PATIENT" : actor.role;
-    const log = (outcome: "ANSWERED" | "REFUSED_SAFETY" | "ERROR", model: string, inputTokens: number, outputTokens: number) =>
+    const log = (outcome: "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "ERROR", model: string, inputTokens: number, outputTokens: number) =>
       logAssistantInteraction({ id, userId: actor.userId, role, organizationId: g.organizationId, facilityId: g.facilityId, personId: g.personId, language: g.language, outcome, model, inputTokens, outputTokens, started });
     const done = (text: string, outcome: Outcome): ChatResult => ({ text, outcome, label: ADVISORY_LABEL, interactionId: id, citations: [] });
 
@@ -159,9 +160,16 @@ export async function chatGeneral(actor: ChatActor, input: { message: string; pa
         throw new AskError(429, "PERSON_TOKEN_BUDGET", err.message);
       }
     }
+    // RAG Phase 7b (2a): the one subject gate. This assistant has no record: a question about one's own results (or a
+    // patient's) is "no record" here, pointing to the record assistant, never a model's guess.
+    if (!subjectGate({ path: "GENERAL", question: input.message, evidence: [], audience: actor.kind === "STAFF" ? "STAFF" : "PATIENT" }).ok) {
+      await log("NO_RECORD", "none", 0, 0);
+      return done(phrase(g.language, "noRecord"), "NO_RECORD");
+    }
     const provider = getAIProvider();
     let text: string;
     try {
+      traceAnswer("model", "GENERAL");
       text = await provider.assistantReply({ audience: actor.kind === "PATIENT" ? "patient" : "clinician", page: input.page, message }, issueAssistantPermit(g.real));
     } catch {
       // A provider failure, or its data-policy flag: never another provider, never the mock.
