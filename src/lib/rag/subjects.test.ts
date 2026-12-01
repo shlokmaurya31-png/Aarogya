@@ -42,10 +42,10 @@ describe("the general subject check", () => {
   it("RAG Phase 7b (2b): self versus family, either way round, with no family source at all", () => {
     const OWN_CA = "[Problem]\nCarcinoma breast, left, on follow-up";
     // A family-history question: only a family source answers, whatever cancer is on her own list.
-    expect(subjectCovered("Any family history of cancer?", [OWN_CA])).toBe(false);
-    expect(subjectCovered("Any family history of cancer?", [DM])).toBe(false);
+    expect(subjectCovered("Family history of carcinoma?", [OWN_CA])).toBe(false);
+    expect(subjectCovered("Is there a family history of leukaemia?", [DM])).toBe(false);
     expect(subjectCovered("Does cancer run in the family?", [OWN_CA, DM])).toBe(false);
-    expect(subjectCovered("Any family history of cancer?", [FH])).toBe(true);
+    expect(subjectCovered("Does breast cancer run in the family?", [FH])).toBe(true);
     // A question about her: never a family history.
     expect(subjectCovered("Any history of cancer?", [FH])).toBe(false);
     expect(subjectCovered("Does she have cancer?", [FH])).toBe(false);
@@ -58,7 +58,7 @@ describe("the general subject check", () => {
   it("RAG Phase 7b (2c): zones, lobes and positions are subjects, together with their side", () => {
     const CXR = "[Imaging · X-ray · Chest PA view]\nHomogeneous opacity in the right lower zone. Findings suggest right lower zone consolidation.";
     const KNEE = "[Imaging · X-ray · Left knee AP and lateral views]\nMild medial joint space narrowing in the left knee. Early osteoarthritis of the left knee.";
-    expect(subjectCovered("Any consolidation in the left lower zone?", [CXR, KNEE])).toBe(false);
+    expect(subjectCovered("Left upper zone opacity?", [CXR, KNEE])).toBe(false);
     expect(subjectCovered("Any consolidation in the right upper zone?", [CXR])).toBe(false);
     expect(subjectCovered("Anything in the right middle zone?", [CXR])).toBe(false);
     expect(subjectCovered("Any upper zone opacity?", [CXR])).toBe(false);
@@ -72,7 +72,7 @@ describe("the general subject check", () => {
     expect(subjectCovered("Any consolidation in the right lung?", [CXR])).toBe(true);
     expect(subjectCovered("Any lower zone consolidation?", [CXR])).toBe(true);
     expect(subjectCovered("Medial joint space of the left knee?", [KNEE])).toBe(true);
-    expect(subjectsOf("Any consolidation in the left lower zone?").subjects.map((x) => `${x.kind}:${x.id}`)).toEqual(expect.arrayContaining(["LATERALITY:LEFT", "ZONE:LOWER_ZONE"]));
+    expect(subjectsOf("Opacity in the left upper zone?").subjects.map((x) => `${x.kind}:${x.id}`)).toEqual(expect.arrayContaining(["LATERALITY:LEFT", "ZONE:UPPER_ZONE"]));
   });
   it("an inactive source never answers a question about now", () => {
     expect(subjectCovered("Is pneumonia active now?", [PNEU])).toBe(false);

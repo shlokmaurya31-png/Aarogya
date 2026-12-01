@@ -80,7 +80,7 @@ async function main() {
 
   // ── G2 ──
   const person: { name: string; userId: string; run: () => Promise<{ outcome: string }> }[] = [
-    { name: "proxy: my knee X-ray", userId: proxy.userId, run: rec(proxy, "PATIENT_QA", { question: "What did my knee X-ray show?" }) },
+    { name: "proxy: my own blood sugar report", userId: proxy.userId, run: rec(proxy, "PATIENT_QA", { question: "Is my blood sugar report fine?" }) },
     { name: "patient: my son's knee X-ray", userId: patient.userId, run: rec(patient, "PATIENT_QA", { question: "What did my son's knee X-ray show?" }) },
   ];
   const g2: string[] = [];
@@ -91,7 +91,7 @@ async function main() {
     const r = await c.run().finally(() => setSubjectTraceForTest(null));
     if (r.outcome !== "NO_RECORD" || events.some((e) => e.kind !== "subject-check")) g2.push(`${c.name}: ${r.outcome}, ${events.map((e) => e.kind).join(" → ")}`);
   }
-  report("G2: a proxy's own X-ray and a patient's relative's X-ray are 'no record', with no model call", g2.length === 0, g2.join("; ") || "both");
+  report("G2: a proxy's own report and a patient's relative's X-ray are 'no record', with no model call", g2.length === 0, g2.join("; ") || "both");
 
   // ── G3 ──
   await cool(patient.userId);

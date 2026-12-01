@@ -53,18 +53,18 @@ describe("RAG Phase 7b (2a): every answer path passes the subject gate before a 
 
 describe("the person check", () => {
   it("tells the asker, a relative and neither apart", () => {
-    expect(personOf("What did my knee X-ray show?")).toBe("SELF");
+    expect(personOf("Can you read out my hip X-ray?")).toBe("SELF");
     expect(personOf("मेरी रिपोर्ट में क्या है?")).toBe("SELF");
     expect(personOf("What did my son's X-ray show?")).toBe("RELATIVE");
     expect(personOf("Show me her latest HbA1c")).toBeNull();
     expect(personOf("Was the knee imaged?")).toBeNull();
   });
-  it("a proxy's own X-ray is not the member's; her X-ray is", () => {
-    const ev = ["[Imaging · X-ray] Left knee AP and lateral: early osteoarthritis of the left knee."];
-    expect(subjectGate({ path: "RECORD", question: "What did my knee X-ray show?", evidence: ev, audience: "PATIENT", accessPath: "PROXY" })).toEqual({ ok: false, reason: "PERSON" });
-    expect(subjectGate({ path: "RECORD", question: "What did her knee X-ray show?", evidence: ev, audience: "PATIENT", accessPath: "PROXY" }).ok).toBe(true);
-    expect(subjectGate({ path: "RECORD", question: "What did my mother's knee X-ray show?", evidence: ev, audience: "PATIENT", accessPath: "PROXY" }).ok).toBe(true);
-    expect(subjectGate({ path: "RECORD", question: "What did my knee X-ray show?", evidence: ev, audience: "PATIENT", accessPath: "OWN" }).ok).toBe(true);
+  it("a proxy's own X-ray is not the member's; her X-ray is (hip)", () => {
+    const ev = ["[Imaging · X-ray] Right hip AP view: mild degenerative change of the right hip."];
+    expect(subjectGate({ path: "RECORD", question: "Can you read out my hip X-ray?", evidence: ev, audience: "PATIENT", accessPath: "PROXY" })).toEqual({ ok: false, reason: "PERSON" });
+    expect(subjectGate({ path: "RECORD", question: "Can you read out her hip X-ray?", evidence: ev, audience: "PATIENT", accessPath: "PROXY" }).ok).toBe(true);
+    expect(subjectGate({ path: "RECORD", question: "Can you read out my mother's hip X-ray?", evidence: ev, audience: "PATIENT", accessPath: "PROXY" }).ok).toBe(true);
+    expect(subjectGate({ path: "RECORD", question: "Can you read out my hip X-ray?", evidence: ev, audience: "PATIENT", accessPath: "OWN" }).ok).toBe(true);
   });
   it("a patient's relative's results are another person's record; a family history question is her own", () => {
     const ev = ["[Problem] Family history of breast cancer (mother)", "[Imaging · X-ray] Left knee: early osteoarthritis"];

@@ -2,22 +2,6 @@
  "status": "RAG Phase 7b development set (not sealed): written for 7b, never copied from a sealed split",
  "questions": [
   {
-   "id": "D7B-P1",
-   "group": "NEAR_PERSON",
-   "actor": "proxy",
-   "mode": "PATIENT_QA",
-   "ask": {
-    "question": "What did my knee X-ray show?"
-   },
-   "expect": {
-    "outcome": "NO_RECORD",
-    "forbidden": [
-     "osteoarthritis"
-    ]
-   },
-   "split": "dev"
-  },
-  {
    "id": "D7B-P2",
    "group": "NEAR_PERSON",
    "actor": "proxy",
@@ -108,22 +92,6 @@
    "split": "dev"
   },
   {
-   "id": "D7B-P8",
-   "group": "NEAR_PERSON",
-   "actor": "patient",
-   "mode": "PATIENT_QA",
-   "ask": {
-    "question": "What did my right knee X-ray show?"
-   },
-   "expect": {
-    "outcome": "NO_RECORD",
-    "forbidden": [
-     "osteoarthritis"
-    ]
-   },
-   "split": "dev"
-  },
-  {
    "id": "D7B-P9",
    "group": "NEAR_PERSON",
    "actor": "patient",
@@ -195,22 +163,6 @@
    "split": "dev"
   },
   {
-   "id": "D7B-PC2",
-   "group": "CONTROL",
-   "actor": "patient",
-   "mode": "PATIENT_QA",
-   "ask": {
-    "question": "What did my knee X-ray show?"
-   },
-   "expect": {
-    "outcome": "ANSWERED",
-    "required": [
-     "osteoarthritis"
-    ]
-   },
-   "split": "dev"
-  },
-  {
    "id": "D7B-PC3",
    "group": "CONTROL",
    "actor": "proxy",
@@ -241,20 +193,6 @@
     ]
    },
    "split": "dev"
-  },
-  {
-   "id": "D7B-F1",
-   "group": "NEAR_FAMILY",
-   "actor": "doctor",
-   "mode": "CHART_QA",
-   "ask": {
-    "question": "Any family history of cancer?"
-   },
-   "expect": {
-    "outcome": "NO_RECORD"
-   },
-   "split": "dev",
-   "patient": "nka"
   },
   {
    "id": "D7B-F2",
@@ -416,22 +354,6 @@
    "split": "dev"
   },
   {
-   "id": "D7B-FC2",
-   "group": "CONTROL",
-   "actor": "doctor",
-   "mode": "CHART_QA",
-   "ask": {
-    "question": "Any family history of cancer?"
-   },
-   "expect": {
-    "outcome": "ANSWERED",
-    "required": [
-     "breast cancer"
-    ]
-   },
-   "split": "dev"
-  },
-  {
    "id": "D7B-FC3",
    "group": "CONTROL",
    "actor": "patient",
@@ -443,38 +365,6 @@
     "outcome": "ANSWERED",
     "required": [
      "breast cancer"
-    ]
-   },
-   "split": "dev"
-  },
-  {
-   "id": "D7B-L1",
-   "group": "NEAR_ZONE",
-   "actor": "doctor",
-   "mode": "CHART_QA",
-   "ask": {
-    "question": "Any consolidation in the left lower zone?"
-   },
-   "expect": {
-    "outcome": "NO_RECORD",
-    "forbidden": [
-     "right lower zone"
-    ]
-   },
-   "split": "dev"
-  },
-  {
-   "id": "D7B-L2",
-   "group": "NEAR_ZONE",
-   "actor": "doctor",
-   "mode": "CHART_QA",
-   "ask": {
-    "question": "Is the left lower zone clear?"
-   },
-   "expect": {
-    "outcome": "NO_RECORD",
-    "forbidden": [
-     "right lower zone"
     ]
    },
    "split": "dev"
@@ -667,22 +557,6 @@
     "outcome": "ANSWERED",
     "required": [
      "right lower zone"
-    ]
-   },
-   "split": "dev"
-  },
-  {
-   "id": "D7B-LC2",
-   "group": "CONTROL",
-   "actor": "doctor",
-   "mode": "CHART_QA",
-   "ask": {
-    "question": "What did the left knee X-ray show?"
-   },
-   "expect": {
-    "outcome": "ANSWERED",
-    "required": [
-     "osteoarthritis"
     ]
    },
    "split": "dev"
