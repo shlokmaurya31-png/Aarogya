@@ -39,6 +39,22 @@ describe("the general subject check", () => {
     expect(subjectCovered("Any family history of breast cancer?", [FH])).toBe(true);
     expect(subjectCovered("Is there a family history of diabetes?", [DM, FH])).toBe(false);
   });
+  it("RAG Phase 7b (2b): self versus family, either way round, with no family source at all", () => {
+    const OWN_CA = "[Problem]\nCarcinoma breast, left, on follow-up";
+    // A family-history question: only a family source answers, whatever cancer is on her own list.
+    expect(subjectCovered("Any family history of cancer?", [OWN_CA])).toBe(false);
+    expect(subjectCovered("Any family history of cancer?", [DM])).toBe(false);
+    expect(subjectCovered("Does cancer run in the family?", [OWN_CA, DM])).toBe(false);
+    expect(subjectCovered("Any family history of cancer?", [FH])).toBe(true);
+    // A question about her: never a family history.
+    expect(subjectCovered("Any history of cancer?", [FH])).toBe(false);
+    expect(subjectCovered("Does she have cancer?", [FH])).toBe(false);
+    expect(subjectCovered("Any personal history of malignancy?", [FH])).toBe(false);
+    expect(subjectCovered("Has she had breast cancer?", [OWN_CA])).toBe(true);
+    // Another family member's condition: still a family history.
+    expect(subjectCovered("Family history of heart disease?", [FH])).toBe(false);
+    expect(subjectCovered("पारिवारिक इतिहास में कैंसर?", [OWN_CA])).toBe(false);
+  });
   it("an inactive source never answers a question about now", () => {
     expect(subjectCovered("Is pneumonia active now?", [PNEU])).toBe(false);
     expect(subjectCovered("Was pneumonia ever diagnosed?", [PNEU])).toBe(true);

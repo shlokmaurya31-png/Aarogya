@@ -19,9 +19,12 @@ import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { recordedHashes } from "./lib/sealedHashes";
+import { evalFixtureFingerprint, recordedFixtureHashes } from "./lib/evalFixtureFingerprint";
 
 const ROOT = path.resolve(__dirname, "..");
 export const SEALED_SPLITS = ["phase4", "phase5", "phase6", "phase6b", "phase7"] as const;
+/** RAG Phase 7b: spent splits, never run again (their fixture has since changed, and every phase through 7 has run them). */
+export const SPENT_SPLITS = ["phase4", "phase5", "phase6", "phase6b", "phase7"] as const;
 const sealedFile = (split: string) => path.join(ROOT, "eval", "rag", "sealed", `${split}.json`);
 const LEDGER = path.join(ROOT, "eval", "rag", "sealed", "runs.json");
 const BENCHMARK = path.join(ROOT, "docs", "RAG_INDIC_BENCHMARK.md");
@@ -41,6 +44,11 @@ async function main() {
   const bytes = readFileSync(sealedFile(split));
   const sha = createHash("sha256").update(bytes).digest("hex");
   const recorded = recordedHashes(readFileSync(BENCHMARK, "utf8"))[split];
+  if ((SPENT_SPLITS as readonly string[]).includes(split)) { console.error(`Refusing: ${split} is spent (RAG Phase 7b): it is never run again.`); process.exit(2); }
+  // RAG Phase 7b (2b): the fixture must be the one the split was written against.
+  const fixture = recordedFixtureHashes(readFileSync(BENCHMARK, "utf8"))[split];
+  const current = evalFixtureFingerprint(ROOT);
+  if (fixture !== current) { console.error(`Refusing: the eval fixture (${current}) is not the one ${split} was sealed against (${fixture ?? "none recorded"}). The fixture is frozen while a sealed split is outstanding.`); process.exit(2); }
   if (recorded !== sha) { console.error(`Refusing: ${split}.json's sha-256 (${sha}) is not the one recorded in docs/RAG_INDIC_BENCHMARK.md (${recorded ?? "none"}).`); process.exit(2); }
   const ledger: LedgerRun[] = JSON.parse(readFileSync(LEDGER, "utf8"));
   if (ledger.some((r) => String(r.phase) === String(phase) && (r.split ?? "phase4") === split)) { console.error(`Refusing: ${split} has already been run for phase ${phase} (eval/rag/sealed/runs.json). It runs once per phase.`); process.exit(2); }
@@ -83,7 +91,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+if (require.main === module) main().catch((err) => {
   console.error(`eval:rag:sealed failed: ${(err as { code?: string }).code ?? (err as Error).message}`);
   process.exit(1);
 });

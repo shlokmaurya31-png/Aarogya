@@ -106,6 +106,9 @@ export function subjectCovered(question: string, evidence: readonly string[], op
   const { family, familyHistory, now } = found;
   const subjects = opts.ignore ? found.subjects.filter((s) => !opts.ignore!.includes(s.kind)) : found.subjects;
   const salient = salientTerms(question);
+  // RAG Phase 7b (2b): a family-history question with no family history in the evidence is "no record", whatever else
+  // the question names or doesn't (an Indic question with no typed subject used to fall through to the score).
+  if (familyHistory && !evidence.some((t) => isFamilySource(t.normalize("NFC")))) return false;
   if (!subjects.length && !salient.length) return null;
   let items = evidence.map((t) => t.normalize("NFC"));
   // A family history answers only a question about family; a question about family history only a family source.

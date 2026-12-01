@@ -3,6 +3,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { recordedHashes } from "./sealedHashes";
+import { evalFixtureFingerprint, recordedFixtureHashes } from "./evalFixtureFingerprint";
+import { SEALED_SPLITS, SPENT_SPLITS } from "../eval-rag-sealed";
 
 /**
  * RAG Phase 4 housekeeping — the sealed held-out split stays sealed: only its
@@ -16,6 +18,26 @@ function files(dir: string): string[] {
     return statSync(p).isDirectory() ? (f === "node_modules" ? [] : files(p)) : /\.(ts|tsx|js|mjs)$/.test(f) ? [p] : [];
   });
 }
+
+describe("RAG Phase 7b (2b): the eval fixture is frozen while a sealed split is outstanding", () => {
+  // The regression this catches: 7c174e6 added a family history and a knee X-ray to the fixture after phase4 and
+  // phase6b were sealed, turning their correct "no record" into two confidently wrong answers that were the fixture's.
+  const doc = () => readFileSync(path.join(ROOT, "docs", "RAG_INDIC_BENCHMARK.md"), "utf8");
+  const outstanding = () => (SEALED_SPLITS as readonly string[]).filter((s) => !(SPENT_SPLITS as readonly string[]).includes(s));
+  it("every outstanding split records the fixture it was written against", () => {
+    const recorded = recordedFixtureHashes(doc());
+    expect(outstanding().filter((s) => !recorded[s])).toEqual([]);
+  });
+  it("and the fixture is still that one", () => {
+    const recorded = recordedFixtureHashes(doc());
+    const now = evalFixtureFingerprint(ROOT);
+    expect(outstanding().filter((s) => recorded[s] && recorded[s] !== now)).toEqual([]);
+  });
+  it("the spent splits are refused by the runner", () => {
+    expect([...SPENT_SPLITS]).toEqual(["phase4", "phase5", "phase6", "phase6b", "phase7"]);
+    expect(readFileSync(path.join(ROOT, "scripts", "eval-rag-sealed.ts"), "utf8")).toMatch(/SPENT_SPLITS as readonly string\[\]\)\.includes\(split\)\) \{ console\.error\(`Refusing/);
+  });
+});
 
 describe("the sealed split", () => {
   it("is read only by scripts/eval-rag-sealed.ts", () => {

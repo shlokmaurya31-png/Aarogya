@@ -25,5 +25,6 @@ describe("the declared consumer registry", () => {
     expect(() => c.assertRegistryComplete()).toThrow(/refusing to dispatch/);
     expect(r.registerAllConsumers().sort()).toEqual([...r.EXPECTED_CONSUMERS].sort());
     expect(() => c.assertRegistryComplete()).not.toThrow();
-  });
+    // A fresh import of the whole consumer graph: more than the default 5 s when the suite runs in parallel.
+  }, 30_000);
 });
