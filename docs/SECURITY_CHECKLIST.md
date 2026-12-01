@@ -36,7 +36,7 @@ Where there was no evidence, the row is a fail, not a pass. Gates run in `npm ru
 | V1.1.1–V1.1.4 | Secure development lifecycle, threat model, security stories | Pass | `docs/RAG_THREAT_MODEL.md`, `docs/HOSPITAL_THREAT_MODEL.md`, `docs/STUDENT_PLATFORM_THREAT_MODEL.md`; plan §9 |
 | V1.1.5–V1.1.7 | Architecture documented; components trusted only as documented | Pass | `docs/RAG_ARCHITECTURE.md`, `docs/adr/` |
 | V1.2.1–V1.2.4 | Least-privilege service accounts; authentication between components | Pass | One application and one database; no service accounts; `docs/security/authorization-architecture.md` |
-| V1.4.1–V1.4.5 | Access control enforced at a trusted service layer | Pass | `src/lib/rag/access.ts` (one resolver); filters inside SQL (`search.ts`); `verify-postgres-rag-leaks`; mutation checks (`scripts/mutation-leak-gate.ts`, `.verify-report/mutation/report.md`) |
+| V1.4.1–V1.4.5 | Access control enforced at a trusted service layer | Pass | `src/lib/rag/access.ts` (one resolver); filters inside SQL (`search.ts`); `verify-postgres-rag-leaks`; `verify-postgres-rag-filters`; mutation checks 16/16 (`scripts/mutation-leak-gate.ts`, `docs/MUTATION_REPORT.md`) |
 | V1.5.1–V1.5.4 | Input and output requirements defined; serialization safe | Pass | Strict request schemas (`/api/ai/ask` refuses unknown keys: `verify-postgres-ai-ask`); `safeResponseJson` (`src/lib/auth/rbac.ts`) |
 | V1.6.1–V1.6.4 | Key management policy; keys replaceable | Pass | AI text key versions (`src/lib/rag/textCrypto.ts`, `AI_TEXT_KEY_VERSION`); insurance card key versions |
 | V1.7.1–V1.7.2 | A common logging format; logs sent securely | Pass | `src/lib/safeLog.ts`, `verify-postgres-phi-logs`; the central store is V7.3 (fail) |
@@ -82,7 +82,7 @@ Where there was no evidence, the row is a fail, not a pass. Gates run in `npm ru
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
 | V4.1.1–V4.1.5 | Enforced server-side; least privilege; deny by default | Pass | `src/lib/auth/permissions.ts`; the resolver (`src/lib/rag/access.ts`); `verify-postgres-rag-leaks`, `verify-postgres-person-leaks`, `verify-postgres-proxy-leaks` |
-| V4.2.1 | Protection against IDOR | Pass | Person-level reads through the resolver; leak gates; mutation score 17/17 |
+| V4.2.1 | Protection against IDOR | Pass | Person-level reads through the resolver; leak gates; mutation score 16/16 (one equivalent mutant, proven: `docs/MUTATION_REPORT.md`) |
 | V4.2.2 | CSRF protection | Pass | SameSite=Lax session cookie; JSON-only state-changing APIs |
 | V4.3.1–V4.3.3 | Administrative interfaces need extra protection | Pass | Platform-only permissions (`platform:*`, `isPlatformAdmin`); audited (`verify-postgres-ai-languages` G6) |
 
