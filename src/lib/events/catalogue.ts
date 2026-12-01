@@ -1929,6 +1929,12 @@ export const EVENT_CONTRACTS: EventContract[] = [
     sensitivity: "LOW", producer: "offline nursing (cancelChargeShift: the ward's named charge nurse covers that time)",
     payload: z.object({ shiftId: id, wardId: id }).strict(),
   }),
+  // ── Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): every console action, in the transaction of its change. ──
+  contract({
+    type: "PlatformActionRecorded", version: 1, aggregateType: "PLATFORM_ACTION", scope: "PLATFORM",
+    sensitivity: "LOW", producer: "platform console (src/lib/platform/audit.ts: every console action; the reason stays in the append-only platform audit log, never in the event)",
+    payload: z.object({ action: z.string().min(1).max(80), targetType: z.string().max(40).optional(), targetId: optId, outcome: z.enum(["DONE", "REQUESTED", "APPROVED", "CANCELLED", "REFUSED", "FAILED"]) }).strict(),
+  }),
   // ── Flagship 3b — changing a facility's time zone (platform staff, at the hospital admin's written request) ──
   contract({
     type: "FacilityTimeZoneChangeRequested", version: 1, aggregateType: "FACILITY_TIME_ZONE_CHANGE", scope: "FACILITY",

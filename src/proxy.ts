@@ -1,5 +1,6 @@
 import { SESSION_COOKIE } from "@/lib/auth/sessionCookie";
 import { NextResponse, type NextRequest } from "next/server";
+import { CONSOLE_HOST_ALLOWED, CONSOLE_PATH, consoleCspFor, isConsoleHost } from "@/lib/platform/host";
 
 /**
  * RAG Phase 7 (app-wide) — a strict Content-Security-Policy on every page, with a fresh nonce per request
@@ -30,8 +31,19 @@ export function cspFor(nonce: string, opts: { dev: boolean; https: boolean }): s
 }
 
 export function proxy(request: NextRequest) {
+  // Platform console (docs/PLATFORM_CONSOLE_DESIGN.md §1): only on ADMIN_HOST, and ADMIN_HOST serves only the console.
+  const path = request.nextUrl.pathname;
+  const consoleHost = isConsoleHost(request.headers.get("host"));
+  if (consoleHost ? !CONSOLE_HOST_ALLOWED.test(path) : CONSOLE_PATH.test(path)) return new NextResponse("Not found", { status: 404, headers: { "X-Robots-Tag": "noindex, nofollow" } });
+  // API routes: the host check only (their own policy is in next.config.ts).
+  if (path.startsWith("/api/")) {
+    const r = NextResponse.next();
+    if (consoleHost) r.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return r;
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = cspFor(nonce, { dev: process.env.NODE_ENV === "development", https: request.nextUrl.protocol === "https:" });
+  const opts = { dev: process.env.NODE_ENV === "development", https: request.nextUrl.protocol === "https:" };
+  const csp = consoleHost ? consoleCspFor(nonce, opts) : cspFor(nonce, opts);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);
@@ -40,7 +52,10 @@ export function proxy(request: NextRequest) {
   // A nonce makes every page render per request, which Next marks private. With no session the page holds nothing
   // private: "no-cache" fetches it fresh (a new nonce) on every visit, and the service worker may keep a copy for
   // offline use. A signed-in request keeps "private, no-store" (next.config.ts).
-  if (!request.cookies.has(SESSION_COOKIE)) response.headers.set("Cache-Control", "public, no-cache");
+  if (consoleHost) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Cache-Control", "private, no-store");
+  } else if (!request.cookies.has(SESSION_COOKIE)) response.headers.set("Cache-Control", "public, no-cache");
   return response;
 }
 
@@ -54,5 +69,8 @@ export const config = {
         { type: "header", key: "purpose", value: "prefetch" },
       ],
     },
+    // Platform console: the host check on every API route, and on the console's pages even when prefetched.
+    "/api/:path*",
+    "/console/:path*",
   ],
 };

@@ -35,12 +35,15 @@ import { sweepConsentLapses, eighteenthBirthday } from "../src/lib/person/consen
 import { GUARDIAN_CONSENT_DECLARATION } from "../src/lib/household/vocab";
 import { drain, notFound, refused, reporter, sharer, tag } from "./lib/shareFixture";
 import { child, lastSmsCode, manager, verifiedPhone } from "./lib/householdFixture";
+import { consoleSwitchForTests } from "./lib/platformSwitches";
 
 const { report, done } = reporter();
 const runOf = (documentId: string) => prisma.documentProcessing.findFirst({ where: { documentId }, orderBy: { run: "desc" }, include: { steps: true } });
 const DECL = { relationship: "MOTHER", declaration: true };
 
 async function main() {
+  // Platform console: real data needs the console's key as well as the environment variable; on here, as before it existed.
+  await consoleSwitchForTests("REAL_DATA");
   registerAllConsumers();
   const M = await manager();
   const c = await child(M, 9, `Real child ${tag}`);

@@ -20,6 +20,7 @@ import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
 import { mayProcessPersonData } from "../src/lib/ai/realData";
 import { decidePersonConsent } from "../src/lib/person/consent";
 import { closePersonAccount } from "../src/lib/person/closure";
+import { consoleSwitchForTests } from "./lib/platformSwitches";
 
 let pass = 0;
 let fail = 0;
@@ -34,6 +35,8 @@ const OFF = { AI_REAL_DATA_ENABLED: undefined } as unknown as NodeJS.ProcessEnv;
 const ON = { AI_REAL_DATA_ENABLED: "true" } as unknown as NodeJS.ProcessEnv;
 
 async function main() {
+  // Platform console: real data needs the console's key as well as the environment variable; on here, as before it existed.
+  await consoleSwitchForTests("REAL_DATA");
   const demo = await prisma.facility.findMany({ where: { id: { in: ["fac-amc-pune", "fac-amc-noida"] } }, select: { dataClassification: true } });
   report("The seed's demo facilities are SYNTHETIC", demo.length === 2 && demo.every((f) => f.dataClassification === "SYNTHETIC"));
   const org = await prisma.facility.findUniqueOrThrow({ where: { id: "fac-amc-pune" }, select: { organizationId: true } });

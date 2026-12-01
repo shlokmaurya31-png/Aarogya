@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { aiPaused } from "@/lib/platform/switches";
 import { sourceRefsFor } from "./interactions";
 import { prisma } from "@/lib/db";
 import { roleHasPermission } from "@/lib/auth/permissions";
@@ -114,6 +115,8 @@ async function readCritical(facilityId: string, at: string, names: boolean): Pro
 
 export async function askOps(actor: Extract<AiActor, { kind: "STAFF" }>, req: { question: string }, hooks: { module?: "ASK" | "CHAT" } = {}): Promise<AskResult> {
   const started = Date.now();
+  // Platform console: the global AI kill switch (and maintenance mode) bites on the next request (no cache).
+  if (await aiPaused()) throw new AskError(503, "AI_PAUSED");
   await checkLimits(actor);
   const question = req.question.trim();
   if (!question || question.length > 600) throw new AskError(400, "QUESTION_REQUIRED");

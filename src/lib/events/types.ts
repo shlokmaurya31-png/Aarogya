@@ -25,6 +25,8 @@ export type DeliveryStatus = (typeof DELIVERY_STATUS)[number];
 
 /** Canonical aggregate (entity) kinds an event can be about. */
 export const AGGREGATE_TYPES = [
+  // Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): an action taken in the internal console.
+  "PLATFORM_ACTION",
   "PATIENT",
   "APPOINTMENT",
   "ENCOUNTER",

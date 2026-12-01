@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { switchOn } from "@/lib/platform/switches";
 import { issuePermit } from "./documents/permit";
 import { realDataEnabled } from "./dataPolicy";
 import type { ProcessingPermit } from "./documents/types";
@@ -77,6 +78,8 @@ export async function mayUseAiOver(owner: AiDataOwner, env = process.env, opts: 
     if (opts.explicitConsent && decision !== "GRANTED") return { allowed: false, reason: "CONSENT_REQUIRED" };
     if (person.dataClassification === "SYNTHETIC") return { allowed: true, real: false, personId: owner.personId };
     if (!realDataEnabled(env)) return { allowed: false, reason: "REAL_DATA_DISABLED" };
+    // Platform console: the console's key must be on too (docs/PLATFORM_CONSOLE_DESIGN.md §4; both keys, fail closed).
+    if (!(await switchOn("REAL_DATA"))) return { allowed: false, reason: "REAL_DATA_DISABLED" };
     return decision === "GRANTED" ? { allowed: true, real: true, personId: owner.personId } : { allowed: false, reason: "CONSENT_REQUIRED" };
   }
   const facility = await prisma.facility.findUnique({ where: { id: owner.facilityId }, select: { dataClassification: true } });
@@ -87,6 +90,7 @@ export async function mayUseAiOver(owner: AiDataOwner, env = process.env, opts: 
   if (decision === "LAPSED") return { allowed: false, reason: "AI_CONSENT_LAPSED" };
   if (facility.dataClassification === "SYNTHETIC") return { allowed: true, real: false, personId: link?.personId ?? null };
   if (!realDataEnabled(env)) return { allowed: false, reason: "REAL_DATA_DISABLED" };
+  if (!(await switchOn("REAL_DATA"))) return { allowed: false, reason: "REAL_DATA_DISABLED" };
   if (!link || link.person.status !== "ACTIVE") return { allowed: false, reason: "CONSENT_REQUIRED" };
   return decision === "GRANTED" ? { allowed: true, real: true, personId: link.personId } : { allowed: false, reason: "CONSENT_REQUIRED" };
 }

@@ -550,6 +550,9 @@ export type AuditEventType =
   | "security.mfa.enabled"
   | "security.mfa.disabled"
   | "security.mfa.failed"
+  // Platform console: failed console sign-ins and the lockout.
+  | "platform.console.signInFailed"
+  | "platform.console.locked"
   | "security.password.changed"
   | "security.password.resetRequested"
   | "security.password.reset"

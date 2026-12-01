@@ -1,4 +1,5 @@
 import type { DocumentProcessing, DocumentStepError, DocumentStepKind, Prisma } from "@prisma/client";
+import { aiPaused } from "@/lib/platform/switches";
 import { prisma } from "@/lib/db";
 import { getStorageAdapter } from "@/lib/storage";
 import { emitDomainEvent } from "@/lib/events/emit";
@@ -70,6 +71,8 @@ export async function runForUpload(documentId: string): Promise<DocumentProcessi
 
 /** The gate: a permit, or the run is SKIPPED (not started) / CANCELLED (started). */
 async function gate(run: DocumentProcessing): Promise<ProcessingPermit | null> {
+  // Platform console: the global AI kill switch (and maintenance mode): no AI step runs; the event comes back later.
+  if (await aiPaused()) throw new RetryableEventError("AI is paused by the platform team.", "AI_PAUSED");
   const g = await documentProcessingPermit(run.personId);
   if (g.allowed) return g.permit;
   await prisma.$transaction(async (tx) => {

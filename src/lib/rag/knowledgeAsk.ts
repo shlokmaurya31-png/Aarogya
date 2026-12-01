@@ -1,4 +1,5 @@
 import { cleanAnswerText } from "./sanitize";
+import { aiPaused } from "@/lib/platform/switches";
 import { subjectGate, traceAnswer } from "./subjectGate";
 import { answerWithFailover, routeAnswer, type AnswerRoute } from "@/lib/ai/record/registry";
 import { assertTokenBudget, checkTokenBudgetAlerts, TOKEN_BUDGET_MESSAGE, TokenBudgetExceededError } from "./tokenBudget";
@@ -64,6 +65,8 @@ interface KSource { n: number; hit: KnowledgeHit; context: string }
 
 export async function askKnowledge(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAskRequest, hooks: AskHooks = {}): Promise<AskResult> {
   const started = Date.now();
+  // Platform console: the global AI kill switch (and maintenance mode) bites on the next request (no cache).
+  if (await aiPaused()) throw new AskError(503, "AI_PAUSED");
   try {
     await checkLimits(actor);
   } catch (err) {

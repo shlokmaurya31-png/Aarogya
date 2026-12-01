@@ -127,6 +127,13 @@ model User {
   mfaEnabledAt   DateTime?
   mfaLastStep    Int?
 
+  /// Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): a console account's role. Only an AAROGYA_ADMIN account may
+  /// hold one (a database trigger refuses any other).
+  platformMember PlatformMember?
+  /// Platform console: a hospital admin (or other non-patient) account locked by platform staff; sign-in is refused
+  /// and its sessions are ended. Patients are locked through their Person (PersonStatus.LOCKED).
+  lockedAt       DateTime?
+
   @@index([role])
 }
 
@@ -13296,4 +13303,111 @@ model AiLanguageSwitch {
   reason          String
   changedByUserId String
   changedAt       DateTime              @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): the internal Aarogya team only.
+// ─────────────────────────────────────────────────────────────────────────
+
+enum PlatformRole {
+  PLATFORM_OWNER
+  PLATFORM_ADMIN
+  PLATFORM_SUPPORT
+  PLATFORM_VIEWER
+}
+
+/// A console account: an AAROGYA_ADMIN user with a console role (never a hospital or patient account). Sign-in to the
+/// console also needs an authenticator app; failed console sign-ins lock it for 30 minutes after 10 in 30 minutes.
+model PlatformMember {
+  id              String       @id @default(cuid())
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          String       @unique
+  role            PlatformRole
+  createdAt       DateTime     @default(now())
+  createdByUserId String?
+  removedAt       DateTime?
+  failedSignIns   Int          @default(0)
+  failedWindowAt  DateTime?
+  lockedUntil     DateTime?
+
+  @@index([role, removedAt])
+}
+
+/// Every console action, append-only for everyone (a database trigger refuses UPDATE and DELETE). No clinical text:
+/// an action, its target's type and id, the typed reason, the outcome.
+model PlatformAuditLog {
+  id          String        @id @default(cuid())
+  at          DateTime      @default(now())
+  actorUserId String?
+  actorRole   PlatformRole?
+  action      String
+  targetType  String?
+  targetId    String?
+  reason      String?
+  outcome     String
+
+  @@index([at])
+  @@index([actorUserId, at])
+  @@index([action, at])
+}
+
+enum PlatformActionStatus {
+  PENDING
+  EXECUTED
+  CANCELLED
+  FAILED
+}
+
+/// A dangerous console action waiting for a second owner or admin (or, with only one owner, 24 hours).
+model PlatformPendingAction {
+  id                String               @id @default(cuid())
+  kind              String
+  /// The executor's parameters (identifiers and settings only; never clinical text).
+  params            Json
+  reason            String
+  requestedByUserId String
+  requestedAt       DateTime             @default(now())
+  /// Set when no second approver exists: the action runs at the first tick after this, unless cancelled.
+  executeAfter      DateTime?
+  status            PlatformActionStatus @default(PENDING)
+  decidedByUserId   String?
+  decidedAt         DateTime?
+  executedAt        DateTime?
+  failure           String?
+
+  @@index([status, executeAfter])
+}
+
+/// Console switches. The global AI pause and maintenance mode act alone; the real-data switch and the per-provider PHI
+/// flags are on only when their environment variable is also "true" (both keys; fail closed).
+model PlatformSwitch {
+  key             String   @id
+  enabled         Boolean  @default(false)
+  updatedAt       DateTime @default(now()) @updatedAt
+  updatedByUserId String?
+}
+
+/// A declared incident and its timeline (later the post-mortem).
+model PlatformIncident {
+  id               String                  @id @default(cuid())
+  title            String
+  severity         String
+  status           String                  @default("OPEN")
+  declaredAt       DateTime                @default(now())
+  declaredByUserId String
+  resolvedAt       DateTime?
+  entries          PlatformIncidentEntry[]
+
+  @@index([status, declaredAt])
+}
+
+model PlatformIncidentEntry {
+  id           String           @id @default(cuid())
+  incident     PlatformIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  incidentId   String
+  at           DateTime         @default(now())
+  authorUserId String
+  text         String
+
+  @@index([incidentId, at])
 }

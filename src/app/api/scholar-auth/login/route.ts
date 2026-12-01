@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { hashPassword, needsRehash, verifyPassword } from "@/lib/auth/password";
 import { replacePasswordHash } from "@/lib/auth/credentials";
 import { createSession } from "@/lib/auth/session";
+import { switchOn } from "@/lib/platform/switches";
+import { clearConsoleSignInFailures, recordConsoleSignInFailure } from "@/lib/platform/signIn";
 import { MFA_CHALLENGE_COOKIE, MFA_CHALLENGE_TTL_MS, mintMfaChallenge } from "@/lib/auth/mfaChallenge";
 import { clientIp, rateLimit, resetRateLimit } from "@/lib/auth/rateLimit";
 
@@ -44,12 +46,20 @@ export async function POST(req: NextRequest) {
   const emailLimit = await rateLimit(emailKey, PER_EMAIL, WINDOW_MS);
   if (!emailLimit.allowed) return tooMany(emailLimit.retryAfterMs);
 
-  const user = await prisma.user.findUnique({ where: { email }, omit: { passwordHash: false } });
+  const user = await prisma.user.findUnique({ where: { email }, omit: { passwordHash: false }, include: { platformMember: { select: { id: true, lockedUntil: true, failedSignIns: true, failedWindowAt: true } } } });
+  // Platform console: a console account locks for 30 minutes after 10 failed sign-ins in 30 minutes.
+  const member = user?.platformMember;
+  if (member?.lockedUntil && member.lockedUntil > new Date()) return NextResponse.json({ error: "Too many failed sign-ins. This account is locked for a while." }, { status: 423 });
   const ok = await verifyPassword(password, user?.passwordHash ?? (await getDummyHash()));
   if (!user || !ok) {
+    if (member) await recordConsoleSignInFailure(member, user!.id);
     return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
   }
+  if (member?.failedSignIns) await clearConsoleSignInFailures(member.id);
 
+  // Platform console: a locked account, and maintenance mode for every account but the platform team's.
+  if (user.lockedAt) return NextResponse.json({ error: "This account is locked. Contact Aarogya support." }, { status: 423 });
+  if (user.role !== "AAROGYA_ADMIN" && (await switchOn("MAINTENANCE"))) return NextResponse.json({ error: "Aarogya is under maintenance. Please try again shortly." }, { status: 503 });
   await resetRateLimit(emailKey);
   // OWASP ASVS V2.4 (RAG Phase 7b): a hash at older, weaker scrypt parameters is replaced now that the password is known.
   if (needsRehash(user.passwordHash)) await replacePasswordHash(user.id, await hashPassword(password));

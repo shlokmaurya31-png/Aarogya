@@ -1,0 +1,277 @@
+/**
+ * Platform console (docs/PLATFORM_CONSOLE_DESIGN.md) — its hard rules, over HTTP on the production build with
+ * ADMIN_HOST=127.0.0.1 (so http://localhost is "another host"), and in-process for the action engine.
+ *
+ *   C1  host: the console (pages and API) is 404 on any other host; the console host serves nothing else; every console
+ *       response is noindex with the console's own CSP (no third-party origin)
+ *   C2  who: a member without an authenticator, an AAROGYA_ADMIN who isn't a member and a hospital admin are refused;
+ *       the database refuses a console role on a non-platform account; a member signs in with password then code
+ *   C3  a viewer changes nothing: every action is 403
+ *   C4  the platform audit log is append-only, even to SQL: update, delete and truncate are refused
+ *   C5  two people, for every dangerous kind (13): the requester can't approve; support and viewer can't request;
+ *       a second owner or admin approves and the change happens; a fresh authenticator code each time
+ *   C6  one owner, nobody else: the action waits 24 hours, everyone with console access is emailed, it can be cancelled,
+ *       and after 24 hours the tick runs it
+ *   C7  the AI kill switch bites on the next request on every AI path (record, knowledge, operations, assistant, HTTP)
+ *       and resuming (two-person) brings it back
+ *   C8  canary crawl: synthetic clinical canaries (a patient's name, diagnosis, allergy, phone) and a secret's value
+ *       never appear in any console page or API response; a support lookup shows the masked phone only
+ *   C9  10 failed console sign-ins lock the account (423), even with the right password
+ *   C10 every console action is one audit row and one PlatformActionRecorded event
+ *
+ * Usage: through `npm run verify:all`.
+ */
+import "./lib/gateBootstrap";
+import { prisma } from "../src/lib/db";
+import { registerAllConsumers } from "../src/lib/runner/consumers";
+import { hashPassword } from "../src/lib/auth/password";
+import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
+import { approveDangerous, cancelDangerous, requestDangerous, runDueActions, DANGEROUS_KINDS, type DangerousKind } from "../src/lib/platform/actions";
+import { pauseAi, switchOff } from "../src/lib/platform/operations";
+import { switchOn } from "../src/lib/platform/switches";
+import type { ConsoleActor } from "../src/lib/platform/access";
+import { recordLanguageEvaluation, aiLanguageEnabled } from "../src/lib/ai/languages";
+import { activeSignOff } from "../src/lib/hospital/offline/switch";
+import { requestTimeZoneChange } from "../src/lib/hospital/facilityTimeZoneChange";
+import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
+import { askAi, AskError } from "../src/lib/rag/ask";
+import { askKnowledge } from "../src/lib/rag/knowledgeAsk";
+import { askOps } from "../src/lib/rag/opsAsk";
+import { chatGeneral } from "../src/lib/rag/assistant";
+import { EMAIL_OUTBOX_FILE } from "../src/lib/email/send";
+import { readFile } from "node:fs/promises";
+import { startServer } from "./lib/appServer";
+
+let pass = 0, fail = 0;
+function report(name: string, ok: boolean, detail?: string) {
+  console.log(`${ok ? "PASS" : "FAIL"} — ${name}${detail ? ` (${detail})` : ""}`);
+  if (ok) pass += 1; else fail += 1;
+}
+const tag = Date.now().toString(36);
+const PW = "copper lantern river kettle";
+const PUNE = "fac-amc-pune";
+const CANARY = { name: `Zephyrine Quillwort ${tag}`, diagnosis: `CANARYDIAG${tag}`, allergy: `CANARYALLERGY${tag}`, phone: `98${String(Date.now()).slice(-8)}`, secret: `CANARYSECRET${tag}` };
+
+type Member = ConsoleActor & { secret: Buffer };
+async function platformAccount(name: string, role?: "PLATFORM_OWNER" | "PLATFORM_ADMIN" | "PLATFORM_SUPPORT" | "PLATFORM_VIEWER", mfa = true): Promise<Member> {
+  const email = `console-${name}-${tag}@verify.aarogya`;
+  const u = await prisma.user.create({ data: { email, passwordHash: await hashPassword(PW), role: "AAROGYA_ADMIN", displayName: `Console ${name}` } });
+  let m = { id: "" };
+  if (role) m = await prisma.platformMember.create({ data: { userId: u.id, role } });
+  let secret: Buffer = Buffer.alloc(0);
+  if (mfa) {
+    const b = await beginTotpEnrolment(u.id);
+    secret = base32Decode(b.secret);
+    await confirmTotpEnrolment(u.id, hotp(secret, stepAt(Date.now())));
+  }
+  return { userId: u.id, role: role ?? "PLATFORM_VIEWER", memberId: m.id, email, displayName: u.displayName, secret };
+}
+/** A fresh code (the gate clears the last-used step first: replay refusal itself is verify-postgres-auth-asvs A5). */
+async function code(m: Member) {
+  await prisma.user.update({ where: { id: m.userId }, data: { mfaLastStep: null } });
+  return hotp(m.secret, stepAt(Date.now()));
+}
+const refused = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return (e as { code?: string; status?: number }).code ?? String((e as { status?: number }).status ?? "ERR"); } };
+
+async function main() {
+  registerAllConsumers();
+  process.env.EMAIL_PROVIDER = "outbox";
+  const org = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
+
+  // ── C6 first: one owner, nobody else who could approve. ──
+  await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } }); // no stray members from earlier runs
+  const A = await platformAccount("ownerA", "PLATFORM_OWNER");
+  const r1 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path", await code(A));
+  const mailsA = (await readFile(EMAIL_OUTBOX_FILE, "utf8")).trim().split("\n").map((l) => JSON.parse(l) as { to: string; subject: string }).filter((m) => m.to === A.email && /24 hours/.test(m.subject));
+  const waits = !!r1.executeAfter && Math.abs(r1.executeAfter.getTime() - Date.now() - 24 * 3600_000) < 60_000;
+  await cancelDangerous(A, r1.id);
+  const cancelled = (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r1.id } })).status === "CANCELLED";
+  const r2 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path, run", await code(A));
+  const early = await runDueActions(new Date());
+  const notYet = !(await switchOn("REAL_DATA"));
+  const later = await runDueActions(new Date(Date.now() + 25 * 3600_000));
+  report("C6: one owner: waits 24 hours, everyone emailed, cancellable, then the tick runs it",
+    waits && mailsA.length >= 1 && cancelled && early === 0 && notYet && later === 1 && (await switchOn("REAL_DATA")) && (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r2.id } })).status === "EXECUTED",
+    `waits ${waits}, emails ${mailsA.length}, cancelled ${cancelled}, ran early ${early}, ran after 24 h ${later}`);
+  await switchOff(A, "REAL_DATA", "Gate: back off");
+
+  // ── Members for the rest. ──
+  const B = await platformAccount("ownerB", "PLATFORM_OWNER");
+  const C = await platformAccount("adminC", "PLATFORM_ADMIN");
+  const D = await platformAccount("supportD", "PLATFORM_SUPPORT");
+  const E = await platformAccount("viewerE", "PLATFORM_VIEWER");
+  const F = await platformAccount("nomfaF", "PLATFORM_ADMIN", false);
+  const outsider = await platformAccount("outsider", undefined);
+  const G = await platformAccount("grantG", undefined);
+
+  // ── C7 (part 1): pause; every AI path refuses on the next request. ──
+  await pauseAi(A, "Gate: the kill switch");
+  const doctor = await prisma.user.findUniqueOrThrow({ where: { email: "doctor1@amc-demo.aarogya" }, select: { id: true } });
+  const patient = await prisma.patient.findFirstOrThrow({ where: { facilityId: PUNE }, select: { id: true } });
+  const staffActor = { kind: "STAFF" as const, userId: doctor.id, role: "DOCTOR" as const, facilityId: PUNE };
+  const paused = await Promise.all([
+    refused(askAi(staffActor, { mode: "CHART_QA", patientId: patient.id, question: "Any allergies?" })),
+    refused(askKnowledge(staffActor, { question: "How should hands be cleaned?" })),
+    refused(askOps(staffActor, { question: "How many beds are free?" })),
+    refused(chatGeneral(staffActor, { message: "What is HbA1c?" })),
+  ]);
+
+  // ── C5: every dangerous kind, two people. ──
+  const evaluation = await recordLanguageEvaluation({ userId: A.userId }, { language: "ta", link: "gate", summary: { kind: "gate" } });
+  const hospAdmin = await prisma.user.findUniqueOrThrow({ where: { email: "admin@amc-demo.aarogya" }, select: { id: true } });
+  const tz = await requestTimeZoneChange({ userId: hospAdmin.id, facilityId: PUNE }, { timeZone: "Asia/Kathmandu", writtenRequest: "Gate: a written request" }).catch(() => null);
+  const tzId = tz && typeof tz === "object" && "id" in tz ? String((tz as { id: string }).id) : (await prisma.facilityTimeZoneChange.findFirst({ where: { facilityId: PUNE, status: "REQUESTED" }, select: { id: true } }))?.id;
+  const victimOrg = await prisma.organization.create({ data: { name: `Gate org ${tag}`, slug: `gate-org-${tag}` } });
+  const victimOrg2 = await prisma.organization.create({ data: { name: `Gate org two ${tag}`, slug: `gate-org2-${tag}` } });
+  const params: Record<DangerousKind, Record<string, unknown>> = {
+    REAL_DATA_ON: {}, PHI_ANTHROPIC_ON: {}, PHI_VOYAGE_ON: {}, AI_RESUME: {},
+    EXTERNAL_KNOWLEDGE_ON: { organizationId: org }, LANGUAGE_ON: { language: "ta", evaluationId: evaluation.id },
+    CLINICAL_SIGNOFF_RECORD: { advisorName: "Gate Advisor", reference: `GATE-${tag}`, signedOffAt: "2026-12-01" }, CLINICAL_SIGNOFF_REVOKE: { signOffId: "set-below", revokeReason: "Gate revoke" },
+    ORG_SUSPEND: { organizationId: victimOrg.id }, ORG_OFFBOARD: { organizationId: victimOrg2.id },
+    MEMBER_GRANT_PRIVILEGED: { userId: G.userId, role: "PLATFORM_ADMIN" }, MEMBER_REMOVE_PRIVILEGED: { memberId: "set-below" },
+    FACILITY_TIME_ZONE: { requestId: tzId ?? "missing", decision: "REJECT" },
+  };
+  const effect: Record<DangerousKind, () => Promise<boolean>> = {
+    REAL_DATA_ON: () => switchOn("REAL_DATA"), PHI_ANTHROPIC_ON: () => switchOn("PHI_ANTHROPIC"), PHI_VOYAGE_ON: () => switchOn("PHI_VOYAGE"),
+    AI_RESUME: async () => !(await switchOn("AI_PAUSED")),
+    EXTERNAL_KNOWLEDGE_ON: async () => (await prisma.configurationOverride.count({ where: { key: "ai.knowledge.external_providers", organizationId: org, status: "PUBLISHED", value: "true" } })) > 0,
+    LANGUAGE_ON: () => aiLanguageEnabled("ta"),
+    CLINICAL_SIGNOFF_RECORD: async () => !!(await activeSignOff()),
+    CLINICAL_SIGNOFF_REVOKE: async () => !(await activeSignOff()),
+    ORG_SUSPEND: async () => (await prisma.organization.findUniqueOrThrow({ where: { id: victimOrg.id } })).status === "SUSPENDED",
+    ORG_OFFBOARD: async () => (await prisma.organization.findUniqueOrThrow({ where: { id: victimOrg2.id } })).status === "DEACTIVATED",
+    MEMBER_GRANT_PRIVILEGED: async () => (await prisma.platformMember.findUnique({ where: { userId: G.userId } }))?.role === "PLATFORM_ADMIN",
+    MEMBER_REMOVE_PRIVILEGED: async () => !!(await prisma.platformMember.findUnique({ where: { userId: G.userId } }))?.removedAt,
+    FACILITY_TIME_ZONE: async () => (await prisma.facilityTimeZoneChange.findUnique({ where: { id: tzId ?? "missing" } }))?.status === "REJECTED",
+  };
+  const order: DangerousKind[] = ["REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON", "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "FACILITY_TIME_ZONE", "AI_RESUME"];
+  const c5: string[] = [];
+  for (const kind of order) {
+    if (kind === "CLINICAL_SIGNOFF_REVOKE") params[kind].signOffId = (await activeSignOff())?.id ?? "none";
+    if (kind === "MEMBER_REMOVE_PRIVILEGED") params[kind].memberId = (await prisma.platformMember.findUnique({ where: { userId: G.userId } }))?.id ?? "none";
+    const beforeEffect = await effect[kind]();
+    const bySupport = await refused(requestDangerous(D, kind, params[kind], "Gate: support may not request", await code(D)));
+    const byViewer = await refused(requestDangerous(E, kind, params[kind], "Gate: a viewer may not request", await code(E)));
+    const noCode = await refused(requestDangerous(A, kind, params[kind], "Gate: no fresh code", "000000"));
+    const req = await requestDangerous(A, kind, params[kind], `Gate: two people for ${kind}`, await code(A));
+    const unchanged = (await effect[kind]()) === beforeEffect;
+    const self = await refused(approveDangerous(A, req.id, await code(A)));
+    const approver = kind === "MEMBER_GRANT_PRIVILEGED" || kind === "MEMBER_REMOVE_PRIVILEGED" ? B : C;
+    const ok = await refused(approveDangerous(approver, req.id, await code(approver)));
+    const done = await effect[kind]();
+    if (!(bySupport === "ROLE" && byViewer === "ROLE" && noCode === "REAUTH" && req.executeAfter === null && unchanged && self === "SAME_PERSON" && ok === null && done)) c5.push(`${kind}: support ${bySupport}, viewer ${byViewer}, no code ${noCode}, unchanged ${unchanged}, self ${self}, approve ${ok}, effect ${done}`);
+  }
+  report(`C5: two people for every dangerous kind (${DANGEROUS_KINDS.length}): requester can't approve, support and viewer can't request, a fresh code each time, the change only on approval`, c5.length === 0 && order.length === DANGEROUS_KINDS.length, c5.join(" | ") || `${order.length} kinds`);
+
+  // ── C7 (part 2): resumed by AI_RESUME above. ──
+  const resumed = await refused(askOps(staffActor, { question: "How many beds are free?" }));
+  report("C7: the kill switch refuses the next request on every AI path (record, knowledge, operations, assistant); resuming brings it back",
+    paused.every((x) => x === "AI_PAUSED") && resumed !== "AI_PAUSED", `paused ${paused.join(", ")}; after resume ${resumed ?? "answered"}`);
+  // Switch the data keys back off (the rest of verify:all expects them off).
+  for (const k of ["REAL_DATA", "PHI_ANTHROPIC", "PHI_VOYAGE"] as const) await switchOff(A, k, "Gate: back off");
+
+  // ── C4 ──
+  const sqlRefused = await Promise.all([
+    refused(prisma.$executeRawUnsafe(`UPDATE "PlatformAuditLog" SET "outcome" = 'DONE'`)),
+    refused(prisma.$executeRawUnsafe(`DELETE FROM "PlatformAuditLog"`)),
+    refused(prisma.$executeRawUnsafe(`TRUNCATE "PlatformAuditLog"`)),
+  ]);
+  report("C4: the platform audit log refuses update, delete and truncate, even in SQL", sqlRefused.every((x) => x !== null), sqlRefused.join(", "));
+
+  // ── C2 (database part) ──
+  const hospitalRole = await refused(prisma.platformMember.create({ data: { userId: hospAdmin.id, role: "PLATFORM_VIEWER" } }));
+
+  // ── C8 fixtures: a synthetic patient with clinical canaries. ──
+  const reg = await registerPatientAccount({ facilityId: PUNE, fullName: CANARY.name, email: `console-canary-${tag}@verify.aarogya`, passwordHash: "x", sex: "F", phone: CANARY.phone, dob: new Date("1980-02-02") });
+  const personId = reg.status === "LINKED_NEW" ? (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId : null;
+  if (personId) {
+    await prisma.person.update({ where: { id: personId }, data: { dataClassification: "SYNTHETIC" } });
+    const link = await prisma.personPatientLink.findFirstOrThrow({ where: { personId }, select: { patientId: true } });
+    await prisma.problem.create({ data: { patientId: link.patientId, diagnosis: CANARY.diagnosis, status: "ACTIVE" } });
+    await prisma.allergy.create({ data: { patientId: link.patientId, substance: CANARY.allergy, severity: "MODERATE", reaction: CANARY.allergy } }).catch(() => undefined);
+  }
+
+  // ── HTTP ──
+  const { base, child } = await startServer({ ADMIN_HOST: "127.0.0.1", CRON_SECRET: CANARY.secret });
+  const consoleBase = base; // http://127.0.0.1:<port>
+  const publicBase = base.replace("127.0.0.1", "localhost");
+  let n = 0;
+  const xff = () => `10.233.${Math.floor(++n / 250)}.${n % 250}`;
+  const signIn = async (m: { email: string; secret?: Buffer; userId: string }, password = PW) => {
+    const r = await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: m.email, password }) });
+    const body = await r.json().catch(() => ({}));
+    let cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    if (body?.mfaRequired && m.secret?.length) {
+      await prisma.user.update({ where: { id: m.userId }, data: { mfaLastStep: null } });
+      const r2 = await fetch(`${consoleBase}/api/scholar-auth/mfa`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-forwarded-for": xff() }, body: JSON.stringify({ code: hotp(m.secret, stepAt(Date.now())) }) });
+      cookie = r2.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+      return { status: r2.status, cookie, mfaRequired: true };
+    }
+    return { status: r.status, cookie, mfaRequired: !!body?.mfaRequired };
+  };
+  const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents"];
+  const VIEWS = ["overview", "hospitals", "doctors", "people", "switches", "ai", "health", "security", "compliance", "integrations", "incidents", "pending"];
+  try {
+    // C1
+    const pub = await Promise.all([...PAGES.slice(0, 3), "/api/console/view/overview", "/console/login"].map((p) => fetch(publicBase + p, { redirect: "manual" }).then((r) => r.status)));
+    const consoleOnlyServes = await Promise.all(["/", "/patient/login", "/hospital-os", "/api/hospital/patients", "/platform/doctors"].map((p) => fetch(consoleBase + p, { redirect: "manual" }).then((r) => r.status)));
+    const login = await fetch(consoleBase + "/console/login");
+    const csp = login.headers.get("content-security-policy") ?? "";
+    report("C1: the console is 404 on another host; the console host serves nothing else; noindex and the console's own CSP",
+      pub.every((s) => s === 404) && consoleOnlyServes.every((s) => s === 404) && login.status === 200 && /noindex/.test(login.headers.get("x-robots-tag") ?? "") && /frame-ancestors 'none'/.test(csp) && !/razorpay|googleapis|unsplash|cloudfront/.test(csp),
+      `public host ${pub.join("/")}; console host other paths ${consoleOnlyServes.join("/")}`);
+
+    // C2 / C9 sign-ins
+    const sA = await signIn(A), sE = await signIn(E), sD = await signIn(D), sF = await signIn(F), sOut = await signIn(outsider);
+    const hosp = await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: "admin@amc-demo.aarogya", password: "Hospital@123" }) });
+    const hospCookie = hosp.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const view = (cookie: string) => fetch(`${consoleBase}/api/console/view/overview`, { headers: { cookie } }).then(async (r) => `${r.status}:${(await r.json().catch(() => ({}))).code ?? ""}`);
+    const [vA, vF, vOut, vHosp] = await Promise.all([view(sA.cookie), view(sF.cookie), view(sOut.cookie), view(hospCookie)]);
+    report("C2: a member signs in with password then code; without an authenticator, not a member, or a hospital admin: refused; no console role on a hospital account",
+      sA.mfaRequired && sA.status === 200 && vA.startsWith("200") && vF === "403:MFA_REQUIRED" && vOut === "403:NOT_A_CONSOLE_MEMBER" && vHosp === "403:NOT_A_CONSOLE_MEMBER" && hospitalRole !== null,
+      `member ${vA}; no authenticator ${vF}; not a member ${vOut}; hospital admin ${vHosp}; database ${hospitalRole}`);
+
+    // C3 viewer: every op
+    const OPS = ["dangerous.request", "dangerous.approve", "dangerous.cancel", "ai.pause", "maintenance", "switch.off", "member.add", "member.remove", "session.revoke", "hospitalAdmin.lock", "hospitalAdmin.mfaReset", "patient.lookup", "patient.lock", "patient.closure", "doctor.decide", "hospital.onboard", "incident.declare", "incident.entry"];
+    const viewerOps = await Promise.all(OPS.map((op) => fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sE.cookie }, body: JSON.stringify({ op, kind: "REAL_DATA_ON", reason: "viewer tries", code: "000000", id: "x", key: "REAL_DATA", on: true, email: E.email, role: "PLATFORM_VIEWER", memberId: "x", userId: "x", personId: "x", phone: CANARY.phone, decision: "CANCEL", caseId: "x", title: "viewer incident", severity: "SEV3", incidentId: "x", text: "x" }) }).then((r) => r.status)));
+    report("C3: a viewer is refused every console action", viewerOps.every((s) => s === 403), OPS.map((o, i) => `${o} ${viewerOps[i]}`).filter((x) => !x.endsWith("403")).join(", ") || `${OPS.length} actions, all 403`);
+
+    // C8 canary crawl, as support (who may look patients up)
+    const lookup = await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", phone: CANARY.phone, reason: "Gate: canary lookup" }) });
+    const lookupText = await lookup.text();
+    const partial = await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", phone: CANARY.phone.slice(-6), reason: "Gate: partial lookup" }) });
+    const crawled: string[] = [];
+    for (const p of PAGES) crawled.push(await (await fetch(consoleBase + p, { headers: { cookie: sA.cookie } })).text());
+    for (const v of VIEWS) crawled.push(await (await fetch(`${consoleBase}/api/console/view/${v}`, { headers: { cookie: sA.cookie } })).text());
+    crawled.push(lookupText);
+    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1]];
+    const leaks = needles.filter((x) => crawled.some((t) => t.includes(x)));
+    const audited = await prisma.platformAuditLog.count({ where: { action: "patient.lookup", targetId: personId ?? undefined } });
+    report("C8: no clinical canary, name, full phone or secret in any console page or API response; a lookup shows the masked phone, needs the exact number, and is audited",
+      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + 1,
+      leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
+
+    // C9 lockout
+    for (let i = 0; i < 10; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: F.email, password: "wrong password here" }) });
+    const locked = await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: F.email, password: PW }) });
+    report("C9: 10 failed console sign-ins lock the account, even for the right password", locked.status === 423, `${locked.status}`);
+
+    // C7 over HTTP: pause, then the AI route answers 503.
+    await pauseAi(A, "Gate: HTTP kill switch");
+    const doctorLogin = await fetch(`${publicBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: "doctor1@amc-demo.aarogya", password: "Hospital@123" }) });
+    const dc = doctorLogin.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const ai = await fetch(`${publicBase}/api/ai/ask`, { method: "POST", headers: { "content-type": "application/json", cookie: dc, "x-forwarded-for": xff() }, body: JSON.stringify({ mode: "CHART_QA", patientId: patient.id, question: "Any allergies?" }) });
+    report("C7b: over HTTP, the AI route answers 503 AI_PAUSED the moment the switch is on", ai.status === 503, `${ai.status}`);
+    await prisma.platformSwitch.update({ where: { key: "AI_PAUSED" }, data: { enabled: false } }); // gate cleanup (resume itself is C5)
+  } finally { child.kill(); }
+
+  // ── C10 ──
+  const [rows, events] = await Promise.all([prisma.platformAuditLog.count(), prisma.domainEventOutbox.count({ where: { eventType: "PlatformActionRecorded" } })]);
+  report("C10: every console action is one audit row and one PlatformActionRecorded event", rows > 40 && rows === events, `${rows} audit rows, ${events} events`);
+
+  await prisma.$disconnect();
+  console.log(`\n${pass} passed, ${fail} failed.`);
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch(async (err) => { console.error(err); await prisma.$disconnect(); process.exit(1); });

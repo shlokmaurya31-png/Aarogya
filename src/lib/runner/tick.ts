@@ -25,6 +25,7 @@ import { sweepKnowledgeSchedule } from "@/lib/knowledge/publish";
 import { backfillShadowText } from "@/lib/rag/shadow";
 import { sweepRetrievalCache } from "@/lib/rag/retrievalCache";
 import { sweepEndedSessions } from "@/lib/auth/sessions";
+import { runDueActions } from "@/lib/platform/actions";
 
 /**
  * Workflow spine §3.1 — one bounded unit of background work, used by the local
@@ -87,6 +88,8 @@ export interface RunTickResult {
   retrievalCacheSwept: number;
   /** RAG Phase 7b (ASVS V3.3): session rows ended more than 30 days ago. */
   sessionsSwept: number;
+  /** Platform console: dangerous actions past their 24-hour wait (one owner, no second approver). */
+  consoleActionsRun: number;
   durationMs: number;
   /** True when a batch limit was hit, i.e. there may be more work now. */
   moreWork: boolean;
@@ -142,6 +145,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   // RAG Phase 4: expired knowledge retrieval cache rows (a live row is never used past its expiry anyway).
   const retrievalCacheSwept = Date.now() - started < budgetMs ? await sweepRetrievalCache(opts.now ?? new Date()) : 0;
   const sessionsSwept = Date.now() - started < budgetMs ? await sweepEndedSessions(opts.now ?? new Date()) : 0;
+  const consoleActionsRun = Date.now() - started < budgetMs ? await runDueActions(opts.now ?? new Date()) : 0;
 
   return {
     consumers,
@@ -163,6 +167,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     shadowText,
     retrievalCacheSwept,
     sessionsSwept,
+    consoleActionsRun,
     durationMs: Date.now() - started,
     moreWork: events.claimed >= eventBatchSize || workflows.timersFired >= workflowBatchSize || workflows.instancesRun >= workflowBatchSize || mar.missed >= marBatchSize,
   };
