@@ -62,6 +62,8 @@ export const PERMISSIONS = [
   "platform:facility:time-zone",
   // Flagship 4e — recording (or revoking) the clinical advisor's sign-off of the offline rules: platform staff only.
   "platform:clinical-sign-off:record",
+  // RAG Phase 7 (3b) — recording a language's AI evaluation and switching its AI Q&A on or off: platform staff only.
+  "platform:ai-language:manage",
   "medication:verify",
   "lab:result:enter",
   "lab:result:release",
@@ -1228,6 +1230,8 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
     "platform:facility:time-zone",
     // Flagship 4e — the clinical advisor's sign-off of the offline rules is recorded by platform staff.
     "platform:clinical-sign-off:record",
+    // RAG Phase 7 (3b) — the per-language AI switches, each turned on only with a recorded evaluation.
+    "platform:ai-language:manage",
     // Phase D6 — the platform operates the domain-event stream: inspect metrics,
     // dead letters, and perform controlled replay / dead-letter retry.
     "platform:events:operate",

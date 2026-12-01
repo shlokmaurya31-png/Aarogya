@@ -1,3 +1,4 @@
+import { limitRoute, AI_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession, UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from "@/lib/auth/rbac";
 import { requireFacilityStaff } from "@/lib/auth/hospitalRbac";
@@ -42,6 +43,9 @@ function errorResponse(err: unknown): NextResponse {
 }
 
 export async function POST(req: NextRequest) {
+  // RAG Phase 7: rate-limited per client address and per user at the door (src/lib/auth/routeLimit.ts).
+  const limited = await limitRoute("chat", AI_ROUTE_LIMITS);
+  if (limited) return limited;
   try {
     const session = await requireSession();
     const raw = await req.text();

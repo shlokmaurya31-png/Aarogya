@@ -97,7 +97,14 @@ async function gate(actor: ChatActor): Promise<{ real: boolean; personId: string
       throw new AskError(403, "AI_CONSENT_REQUIRED");
     }
     const g = await mayUseAiOver({ personId }, process.env, { explicitConsent: true });
-    if (!g.allowed) throw new AskError(403, `AI_${g.reason}`);
+    if (!g.allowed) {
+      // RAG Phase 7 (3c): the person's own AI turned off: 403 with, in their language, how to turn it back on.
+      if (g.reason === "AI_DECLINED") {
+        const lang = (await prisma.person.findUnique({ where: { id: personId }, select: { preferredLanguage: true } }))?.preferredLanguage ?? "en";
+        throw new AskError(403, "AI_AI_DECLINED", phrase(lang, "consentOff"));
+      }
+      throw new AskError(403, `AI_${g.reason}`);
+    }
     const language = (await prisma.person.findUnique({ where: { id: personId }, select: { preferredLanguage: true } }))?.preferredLanguage ?? "en";
     return { real: g.real, personId, organizationId: null, facilityId: null, language };
   }

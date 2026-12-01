@@ -155,6 +155,22 @@ export async function purgeClosedPersons(opts: { now?: Date; batchSize?: number 
       await tx.householdMember.updateMany({ where: { personId, status: { in: ["ACTIVE", "INVITED", "PENDING_CONSENT", "AWAITING_CLAIM"] } }, data: { status: "LEFT", leftAt: now } });
       await tx.memberClaim.deleteMany({ where: { personId } });
       await tx.personAccessLogEntry.deleteMany({ where: { personId } });
+      // RAG Phase 7, step 7.5: the AI follows the closure. The person's own AI index (their uploads, PERSON-owned) and
+      // their own AI interactions go (sources cascade; read logs explicitly); others' interactions about them keep only
+      // metadata, with no text and no link to the person; facility records' index rows stay (records retention) without
+      // the link; their retrieval-cache rows go.
+      const userIds = (await tx.personAccount.findMany({ where: { personId }, select: { userId: true } })).map((a) => a.userId);
+      await tx.ragEmbedding.deleteMany({ where: { personId, ownerType: "PERSON" } });
+      await tx.ragChunk.deleteMany({ where: { personId, ownerType: "PERSON" } });
+      await tx.ragDocument.deleteMany({ where: { personId, ownerType: "PERSON" } });
+      await tx.ragEmbedding.updateMany({ where: { personId }, data: { personId: null } });
+      await tx.ragChunk.updateMany({ where: { personId }, data: { personId: null } });
+      await tx.ragDocument.updateMany({ where: { personId }, data: { personId: null } });
+      const own = (await tx.aiInteraction.findMany({ where: { userId: { in: userIds } }, select: { id: true } })).map((i) => i.id);
+      await tx.aiTextReadLog.deleteMany({ where: { interactionId: { in: own } } });
+      await tx.aiInteraction.deleteMany({ where: { id: { in: own } } });
+      await tx.aiInteraction.updateMany({ where: { personId }, data: { personId: null, questionCiphertext: null, answerCiphertext: null } });
+      await tx.aiRetrievalCache.deleteMany({ where: { userId: { in: userIds } } });
       await tx.personAccount.updateMany({ where: { personId, endedAt: null }, data: { endedAt: now } });
       await tx.person.update({ where: { id: personId }, data: { purgedAt: now, displayName: "Closed account", dateOfBirth: null, dobPrecision: null, sex: null, version: { increment: 1 } } });
       await emitDomainEvent(tx, {

@@ -168,7 +168,7 @@ export function WardApp() {
         <div className="flex gap-2">
           <button disabled={!online || busy} onClick={() => void sync()} className="rounded-md border border-hairline px-3 py-1.5 text-[12px] disabled:opacity-50">{pack ? "Sync now" : "Download my list"}</button>
           <button disabled={pending.length > 0} title={pending.length ? "Sync first: records are waiting" : undefined}
-            onClick={async () => { setNurseName(null); setPack(null); await wipe(); await fetch("/api/scholar-auth/logout", { method: "POST" }).catch(() => undefined); location.href = "/hospital-os/login"; }}
+            onClick={async () => { setNurseName(null); setPack(null); await wipe(); await fetch("/api/scholar-auth/logout", { method: "POST" }).catch(() => undefined); window.location.replace("/hospital-os/login"); /* a full reload: the shared tablet keeps nothing */ }}
             className="rounded-md border border-hairline px-3 py-1.5 text-[12px] disabled:opacity-50">Hand back the tablet</button>
         </div>
       </header>

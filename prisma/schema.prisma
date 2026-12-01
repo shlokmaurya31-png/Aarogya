@@ -11317,6 +11317,8 @@ enum AiInteractionOutcome {
   CITATION_INVALID
   RATE_LIMITED
   ERROR
+  /// RAG Phase 7 (3b): AI Q&A in a language that isn't switched on yet; the person was offered English.
+  LANGUAGE_UNAVAILABLE
 }
 
 /// Why retained text was kept, and so who may ever read it (§4.3).
@@ -13237,4 +13239,32 @@ model UploadChunk {
   bytes     Bytes
 
   @@unique([sessionId, offset])
+}
+
+/// RAG Phase 7 (3b): a recorded evaluation of AI Q&A in one app language (platform staff; audited). A language's AI
+/// switch may be turned on only with one of these. Metrics only; never question or answer text.
+model AiLanguageEvaluation {
+  id               String   @id @default(cuid())
+  language         String
+  /// Where the evaluation's report is kept (a link or a repository path), not the report itself.
+  link             String
+  /// Its headline figures (Recall@8, MRR, correct with citations, confidently wrong), as recorded.
+  summary          Json
+  recordedByUserId String
+  recordedAt       DateTime @default(now())
+  switches         AiLanguageSwitch[]
+
+  @@index([language, recordedAt])
+}
+
+/// RAG Phase 7 (3b): the platform's AI Q&A switch for one app language. No row: off (English: on). On only with an
+/// evaluation of that language; every change audited and emitted.
+model AiLanguageSwitch {
+  language        String                @id
+  enabled         Boolean
+  evaluation      AiLanguageEvaluation? @relation(fields: [evaluationId], references: [id], onDelete: Restrict)
+  evaluationId    String?
+  reason          String
+  changedByUserId String
+  changedAt       DateTime              @default(now())
 }

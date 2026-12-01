@@ -6,6 +6,9 @@ import { stem } from "./stem";
 import { classesIn } from "./medicineClasses";
 import { synonymForms } from "./synonyms";
 import { abbreviationsIn } from "./clinicalAbbreviations";
+import { hasAnyForm, isFamilySource, isInactiveSource, subjectsOf, type Subject, type SubjectKind } from "./subjects";
+
+const MAIN = new Set<SubjectKind>(["ANALYTE", "TEST", "STUDY", "BODY", "MEDICINE", "CONDITION"]);
 
 /**
  * RAG Phase 5, step 3b — "no record" before a wrong answer
@@ -83,55 +86,57 @@ registerSubjectExpander(synonymForms);
 // "chest x-ray"). Never a panel's analytes: a CBC's haemoglobin is not evidence about a platelet count.
 registerSubjectExpander((word, question) => abbreviationsIn(question).filter((a) => a.target.kind !== "PANEL" && a.forms.some((f) => f.split(/[\s/+-]+/).includes(word))).flatMap((a) => (a.target.kind === "STUDY" ? [a.longForm.toLowerCase(), ...a.target.words] : [a.longForm.toLowerCase()])));
 
-/**
- * RAG Phase 6b: body sites and organs, each with the words that cover it in the evidence (its other names and, for an
- * organ with a standard panel, the panel's analytes). Pending clinical review.
- */
-const SITE_LIST: [string[], string[]][] = [
-  [["knee", "knees"], ["knee", "knees"]], [["ankle", "ankles"], ["ankle", "ankles"]], [["hip", "hips"], ["hip", "hips"]],
-  [["shoulder", "shoulders"], ["shoulder", "shoulders"]], [["elbow", "elbows"], ["elbow", "elbows"]], [["wrist", "wrists"], ["wrist", "wrists"]],
-  [["foot", "feet"], ["foot", "feet"]], [["spine", "spinal", "lumbar"], ["spine", "spinal", "lumbar", "lumbosacral"]],
-  [["skull", "brain", "cranial"], ["skull", "brain", "cranial", "head"]], [["pelvis", "pelvic"], ["pelvis", "pelvic"]],
-  [["abdomen", "abdominal"], ["abdomen", "abdominal", "usg"]], [["chest", "thorax", "thoracic"], ["chest", "thorax", "thoracic", "cxr"]],
-  [["liver", "hepatic"], ["liver", "hepatic", "lft", "lfts", "bilirubin", "alt", "ast", "alp", "sgot", "sgpt", "albumin"]],
-  [["kidney", "kidneys", "renal"], ["kidney", "kidneys", "renal", "kft", "rft", "creatinine", "urea", "egfr"]],
-  [["lung", "lungs", "pulmonary"], ["lung", "lungs", "pulmonary", "spirometry", "pft", "fev1"]],
-  [["heart", "cardiac"], ["heart", "cardiac", "troponin", "ecg", "ekg", "electrocardiogram", "echocardiogram", "echo"]],
-  [["thyroid"], ["thyroid", "tsh", "ft4", "t3", "t4", "tft"]], [["pancreas", "pancreatic"], ["pancreas", "pancreatic", "amylase", "lipase"]],
-  [["gallbladder"], ["gallbladder", "biliary"]], [["spleen", "splenic"], ["spleen", "splenic"]], [["bladder"], ["bladder", "urinary"]],
-  [["prostate"], ["prostate", "psa"]], [["breast", "breasts"], ["breast", "breasts", "mammogram", "mammography"]],
-  [["eye", "eyes", "retina", "retinal"], ["eye", "eyes", "retina", "retinal", "ocular", "ophthalmic", "vision"]], [["ear", "ears"], ["ear", "ears", "audiometry"]],
-];
-const SITE_FORMS: Record<string, string[]> = Object.fromEntries(SITE_LIST.flatMap(([names, forms]) => names.map((n) => [n, forms])));
-
 const fold = (w: string) => stem(w.replace(/ae/g, "e").replace(/oe/g, "e"));
 
 /**
- * Whether the evidence mentions the question's subject. Null when the rule
- * doesn't apply (no salient Latin word: an Indic-script question, or one made
- * only of generic words; or the best evidence in an Indic script). `evidence`
- * is in rank order, best first; otherwise true when some salient word or one of its
- * forms is in the evidence (a Latin form by its words' stems, anything else
- * as written).
+ * RAG Phase 7, decision 3a: the one general subject check (replacing Phase 6a's specimen rule and Phase 6b's site rule).
+ *
+ * The typed subjects the question names (subjects.ts: analytes and tests, studies, body parts and organs, sides,
+ * specimens, medicines, conditions and their modifiers, in every app language through the tables and the lexicon) must
+ * each be in the evidence or linked to it; the anatomic ones (body part, side, study) together in one source; a specimen
+ * or a modifier in the same source as what it qualifies. A family history answers only a question about family, and an
+ * inactive source (completed, stopped, resolved, superseded) never a question about now. A question naming no typed
+ * subject keeps the earlier rule: one of its salient words, or one of their forms, in the evidence.
+ *
+ * Null when the rule doesn't apply: no typed subject and no salient Latin word, or (untyped only) the best evidence in an
+ * Indic script. `evidence` is in rank order, best first.
  */
-export function subjectCovered(question: string, evidence: readonly string[]): boolean | null {
+export function subjectCovered(question: string, evidence: readonly string[], opts: { typedOnly?: boolean; ignore?: readonly SubjectKind[] } = {}): boolean | null {
+  const found = subjectsOf(question);
+  const { family, familyHistory, now } = found;
+  const subjects = opts.ignore ? found.subjects.filter((s) => !opts.ignore!.includes(s.kind)) : found.subjects;
   const salient = salientTerms(question);
-  if (!salient.length) return null;
-  // Ranked best first: when the best evidence is in an Indic script, the question reached it across scripts.
-  if (evidence.length && INDIC.test(evidence[0])) return null;
-  const text = ` ${evidence.join("\n").toLowerCase().normalize("NFC").replace(/\s+/g, " ")} `;
-  const stems = new Set(contentWords(text).map(fold));
-  // RAG Phase 6b: a body site or organ the question names is part of its subject, whichever other word matched:
-  // a knee X-ray is not answered by a chest X-ray, liver function tests not by kidney function tests (found on the
-  // phase 6b sealed split; the same answers came from chart Q&A before Phase 6b). The site, one of its other names,
-  // or an analyte of its standard panel must be in the evidence.
-  const sites = salient.filter((w) => SITE_FORMS[w]);
-  if (sites.length && !sites.every((w) => SITE_FORMS[w].some((f) => stems.has(fold(f)) || text.includes(` ${f} `)))) return false;
-  // A site's words count as its forms here too ("kidneys" by a creatinine line).
-  return salient.some((w) => [...subjectForms(w, question), ...(SITE_FORMS[w] ?? [])].some((f) => {
-    if (LATIN_WORD.test(f)) return stems.has(fold(f)) || text.includes(` ${f} `);
-    // A Latin name of several words ("chest x-ray"): every word, in any order ("X-ray Chest PA view").
-    if (/^[a-z0-9' -]+$/.test(f)) return contentWords(f).every((w) => stems.has(fold(w)));
-    return text.includes(f);
-  }));
+  if (!subjects.length && !salient.length) return null;
+  let items = evidence.map((t) => t.normalize("NFC"));
+  // A family history answers only a question about family; a question about family history only a family source.
+  if (!family) items = items.filter((t) => !isFamilySource(t));
+  if (familyHistory) items = items.filter((t) => isFamilySource(t));
+  if (now) items = items.filter((t) => !isInactiveSource(t));
+  const covers = (s: Subject, t: string) => s.id === "BILATERAL" ? hasAnyForm(t, s.forms) || (hasAnyForm(t, ["left", "lt"]) && hasAnyForm(t, ["right", "rt"])) : hasAnyForm(t, s.forms);
+  const main = subjects.filter((s) => MAIN.has(s.kind));
+  if (main.length) {
+    if (!main.every((s) => items.some((t) => covers(s, t)))) return false;
+    // The anatomic subjects together, in one source: a left knee X-ray doesn't answer a right knee, nor a chest X-ray an abdominal one.
+    const anatomic = subjects.filter((s) => s.kind === "BODY" || s.kind === "LATERALITY" || (s.kind === "STUDY" && subjects.some((x) => x.kind === "BODY" || x.kind === "LATERALITY")));
+    if (anatomic.length > 1 && !items.some((t) => anatomic.every((s) => covers(s, t)))) return false;
+    // A side with no body part ("left lower zone"), a specimen or a modifier: in a source that covers a main subject.
+    const qualifiers = subjects.filter((s) => !MAIN.has(s.kind) && !anatomic.includes(s));
+    return qualifiers.every((q) => items.some((t) => covers(q, t) && main.some((m) => covers(m, t))));
+  }
+  // No typed main subject: the earlier rule, over the sources left, with any side, specimen or modifier in the same source.
+  // (Not for a reader's facts, which the router already matched to the question's intent.)
+  if (opts.typedOnly || !salient.length) return null;
+  if (items.length && INDIC.test(items[0])) return null;
+  const qualifiers = subjects;
+  const coveredBy = (t: string) => {
+    const text = ` ${t.toLowerCase().replace(/\s+/g, " ")} `;
+    const stems = new Set(contentWords(text).map(fold));
+    return salient.some((w) => subjectForms(w, question).some((f) => {
+      if (LATIN_WORD.test(f)) return stems.has(fold(f)) || text.includes(` ${f} `);
+      // A Latin name of several words ("chest x-ray"): every word, in any order ("X-ray Chest PA view").
+      if (/^[a-z0-9' -]+$/.test(f)) return contentWords(f).every((w) => stems.has(fold(w)));
+      return text.includes(f);
+    }));
+  };
+  return items.some((t) => coveredBy(t) && qualifiers.every((q) => covers(q, t)));
 }

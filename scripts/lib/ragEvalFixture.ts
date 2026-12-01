@@ -4,6 +4,7 @@
  * Built through the services and the events the indexer consumes, so the
  * index is the one production would build. Every name and value is invented.
  */
+import { enableAiLanguagesForTests } from "./aiLanguages";
 import { prisma } from "../../src/lib/db";
 import { registerPatientAccount } from "../../src/lib/patient/selfRegistration";
 import { dispatchPendingDomainEvents } from "../../src/lib/events/dispatcher";
@@ -85,6 +86,8 @@ export async function drainEvents() {
 }
 
 export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
+  // RAG Phase 7 (3b): the evaluation asks in every app language: switched on, as platform staff would, for the test.
+  await enableAiLanguagesForTests();
   const scope = await provisionEvalScope(tag);
   const F = scope.facilityId;
   const dept = await prisma.department.findFirstOrThrow({ where: { facilityId: F }, select: { id: true } });
@@ -168,6 +171,14 @@ export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
   await prisma.labOrder.create({ data: { encounterId: enc.id, patientId, testName: "Lipid profile", category: "Biochemistry", orderedByStaffId: doctor.staffId, status: "ORDERED" } });
   await prisma.imagingOrder.create({ data: { encounterId: enc.id, patientId, modality: "USG", studyDescription: "USG abdomen", orderedByStaffId: doctor.staffId } });
   await prisma.problem.create({ data: { patientId, diagnosis: "Obesity", status: "ACTIVE" } });
+  // RAG Phase 7 (the phase7 sealed split's near-miss neighbours, data only): a study with a side and a limb, a thyroid
+  // hormone beside the TSH, a family history (not her own condition), a past medicine (completed, not current).
+  const knee = await prisma.imagingOrder.create({ data: { encounterId: enc.id, patientId, modality: "XRAY", studyDescription: "Left knee AP and lateral views", orderedByStaffId: doctor.staffId } });
+  const kr = await prisma.imagingReport.create({ data: { imagingOrderId: knee.id, findings: "Mild medial joint space narrowing in the left knee.", impression: "Early osteoarthritis of the left knee.", reportedByStaffId: doctor.staffId, status: "VERIFIED", reportedAt: new Date("2026-09-15T10:00:00Z") } });
+  await prisma.$transaction((tx) => emitFacilityEvent(tx, { type: "ImagingReportReleased", aggregateId: kr.id, facilityId: F, payload: { reportId: kr.id, patientId } }));
+  await lab("Free T4", "0.7", "ng/dL", "0.8 - 1.8", "LOW", "2026-09-20T08:00:00Z");
+  await prisma.problem.create({ data: { patientId, diagnosis: "Family history of breast cancer (mother)", status: "ACTIVE", codeSystem: "ICD-10", code: "Z80.3" } });
+  await prisma.medicationOrder.create({ data: { encounterId: enc.id, patientId, drugName: "Amoxicillin", dose: "500 mg", route: "ORAL", frequency: "TDS", orderedByStaffId: doctor.staffId, status: "COMPLETED" } });
   await prisma.medicationOrder.create({ data: { encounterId: enc.id, patientId, drugName: "Atorvastatin", dose: "10 mg", route: "ORAL", frequency: "HS", orderedByStaffId: doctor.staffId, status: "ACTIVE" } });
   await prisma.medicationOrder.create({ data: { encounterId: enc.id, patientId, drugName: "Salbutamol inhaler", genericName: "Salbutamol", dose: "100 mcg", route: "INHALATION", frequency: "SOS", orderedByStaffId: doctor.staffId, status: "ACTIVE" } });
   const ipd = await prisma.encounter.create({ data: { patientId, facilityId: F, type: "IPD", status: "ADMITTED", chiefComplaint: "Breathlessness" } });

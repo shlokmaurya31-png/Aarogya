@@ -1,3 +1,4 @@
+import { logError } from "@/lib/safeLog";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { assertEmailProviderAllowed } from "./guard";
@@ -36,7 +37,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
       await appendFile(EMAIL_OUTBOX_FILE, JSON.stringify({ ...message, at: new Date().toISOString() }) + "\n");
       return { delivered: true };
     } catch (err) {
-      console.error("Email outbox write failed.", err);
+      logError("email.outbox", err);
       return { delivered: false, reason: "failed" };
     }
   }
@@ -46,7 +47,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
         `\n── Dev outbox (RESEND_API_KEY/EMAIL_FROM unset) ──\nTo: ${message.to}\nSubject: ${message.subject}\n\n${message.text}\n──────────────────────────────────────────────\n`
       );
     } else {
-      console.error(`Email not sent (no provider configured): "${message.subject}".`);
+      console.error("Email not sent: no provider is configured.");
     }
     return { delivered: false, reason: "unconfigured" };
   }
@@ -62,12 +63,12 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
-      console.error(`Resend rejected email "${message.subject}": HTTP ${res.status} ${await res.text()}`);
+      console.error(`Email provider rejected a message: HTTP ${res.status}`);
       return { delivered: false, reason: "failed" };
     }
     return { delivered: true };
   } catch (err) {
-    console.error(`Resend request failed for "${message.subject}".`, err);
+    logError("email.send", err);
     return { delivered: false, reason: "failed" };
   }
 }

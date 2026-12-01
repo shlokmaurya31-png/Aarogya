@@ -1,3 +1,4 @@
+import { limitRoute, AI_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
 import { NextRequest } from "next/server";
 import { facilityTimeZone, startOfZonedDay } from "@/lib/time/zone";
 import { prisma } from "@/lib/db";
@@ -19,6 +20,9 @@ import { proxyGrantFor } from "@/lib/household/grants";
 const STAFF_MODES: Record<string, string[]> = { DOCTOR: ["VISIT_BRIEF", "CHART_QA", "HEALTH_TIMELINE"], NURSE: ["CHART_QA", "NURSE_HANDOFF"], PHARMACIST: ["CHART_QA"] };
 
 export async function GET(req: NextRequest) {
+  // RAG Phase 7: rate-limited per client address and per user at the door (src/lib/auth/routeLimit.ts).
+  const limited = await limitRoute("ai.me", AI_ROUTE_LIMITS);
+  if (limited) return limited;
   return withApiErrors(async () => {
     const session = await requireSession();
     if (session.role === "PATIENT") {

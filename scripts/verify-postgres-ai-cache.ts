@@ -16,6 +16,8 @@
  *       misses; so do a withdrawal (the passage is gone), an expired row, and
  *       a row tampered to name another organisation's passage (dropped, never
  *       returned)
+ *   C7  (RAG Phase 7, 7.3) publishing a document in scope changes the key, and so does withdrawing it; a stale row
+ *       planted under the current key, naming a withdrawn passage, is dropped and never served
  *
  * Usage: through `npm run verify:all`.
  */
@@ -172,6 +174,39 @@ async function main() {
   const gone = await ask(doctor, question);
   const n9 = await counts();
   report("C6: after a withdrawal the cached retrieval is not used and the withdrawn passage never appears", n9.hits === n8.hits && !JSON.stringify(gone.sentences).includes(canary("pharm")), `${gone.outcome}, hits ${n8.hits}→${n9.hits}`);
+
+  // ── C7 (RAG Phase 7, 7.3): publishing or withdrawing a document changes the key; a stale entry is never served. ──
+  const keysOf = async () => new Set((await prisma.aiRetrievalCache.findMany({ where: { userId: doctor.userId }, select: { keyHash: true } })).map((r) => r.keyHash));
+  const hitsOf = async () => (await prisma.aiRetrievalCache.aggregate({ where: { userId: doctor.userId }, _sum: { hits: true } }))._sum.hits ?? 0;
+  await ask(doctor, question);
+  const k0 = await keysOf(), h0 = await hitsOf();
+  const fresh = await publish(admin, superintendent, "Insulin pens travel", `# Insulin pens when travelling\n\nHow should unopened insulin pens be stored on a journey? Keep them cool, never frozen. ${canary("fresh")}.\n`, { accessClass: "PHARMACY", scope: "ORGANIZATION" });
+  await drain();
+  await ask(doctor, question);
+  const k1 = await keysOf(), h1 = await hitsOf();
+  const newKeys = [...k1].filter((k) => !k0.has(k));
+  report("C7: publishing a document in scope changes the key (a new row, no hit on the old one)", newKeys.length === 1 && h1 === h0, `${newKeys.length} new key(s), hits ${h0}→${h1}`);
+  const publishedKey = newKeys[0];
+  const publishedHits = async () => (await prisma.aiRetrievalCache.findUnique({ where: { keyHash: publishedKey }, select: { hits: true } }))?.hits ?? 0;
+  const ph0 = await publishedHits();
+  // The document's passages, before it is withdrawn (the withdrawal removes them from the index).
+  const withdrawnChunks = (await prisma.ragChunk.findMany({ where: { text: { contains: canary("fresh") } }, select: { id: true } })).map((c) => c.id);
+  await withdrawKnowledgeVersion(admin, fresh.versionId, "cache gate C7");
+  await ask(doctor, question);
+  // Withdrawing restores the earlier set in force, so the key is the earlier one again (a row computed for that same
+  // set is not stale); the key used while the document was published is never served again.
+  report("C7: withdrawing it changes the key: the published-period row is never served again", (await publishedHits()) === ph0, `published-period hits ${ph0}→${await publishedHits()}`);
+  // A stale row: the row this question now hits (found by its hit count), tampered to name the withdrawn passage.
+  const hitsBefore = new Map((await prisma.aiRetrievalCache.findMany({ where: { userId: doctor.userId }, select: { keyHash: true, hits: true } })).map((r) => [r.keyHash, r.hits]));
+  await ask(doctor, question);
+  const after0 = await prisma.aiRetrievalCache.findMany({ where: { userId: doctor.userId }, select: { keyHash: true, hits: true } });
+  const inUse = after0.find((r) => (hitsBefore.get(r.keyHash) ?? 0) < r.hits)?.keyHash ?? after0.find((r) => !hitsBefore.has(r.keyHash))?.keyHash;
+  if (inUse) await prisma.aiRetrievalCache.update({ where: { keyHash: inUse }, data: { chunkIds: [...withdrawnChunks, "rc_missing"], scores: [...withdrawnChunks.map(() => 0.99), 0.99], topScore: 0.99 } });
+  const stale = await ask(doctor, question);
+  const row = inUse ? await prisma.aiRetrievalCache.findUnique({ where: { keyHash: inUse }, select: { chunkIds: true } }) : null;
+  report("C7: a stale entry naming a withdrawn passage is never served (dropped, retrieved afresh)",
+    !!inUse && withdrawnChunks.length > 0 && !JSON.stringify(stale).includes(canary("fresh")) && !(row?.chunkIds ?? []).some((c) => withdrawnChunks.includes(c)),
+    `${stale.outcome}; ${withdrawnChunks.length} withdrawn chunk(s); the row ${row ? "rewritten" : "dropped"}`);
 
   console.log(`\n${pass} passed, ${fail} failed.`);
   await prisma.$disconnect();

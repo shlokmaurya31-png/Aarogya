@@ -36,6 +36,7 @@ import { getRecordAnswerProvider, setRecordAnswerProviderForTest, type RecordAns
 import { setOverride, publishOverride, resetOverride } from "../src/lib/config/overrides";
 import { loadActorMemberships } from "../src/lib/auth/tenantContext";
 import { reindexPerson } from "../src/lib/rag/indexer";
+import { enableAiLanguagesForTests } from "./lib/aiLanguages";
 import { DEFAULT_PERSON_DAILY_TOKEN_BUDGET, PERSON_TOKEN_BUDGET_KEY, PERSON_TOKEN_BUDGET_MESSAGES, personTokenBudget, personTokensUsed } from "../src/lib/rag/personTokenBudget";
 import { PUNE, drain, lab, reporter, sharer, staff, tag } from "./lib/shareFixture";
 import { child, guardianAiConsent, manager } from "./lib/householdFixture";
@@ -93,6 +94,8 @@ async function main() {
   await guardianAiConsent(G, C.childPersonId);
   await drain();
   for (const p of [P.personId, Q.personId, G.personId, C.childPersonId]) await reindexPerson(p);
+  // RAG Phase 7 (3b): Hindi is off until platform staff switch it on; P asks in Hindi (test setup, as ai-ask does).
+  await enableAiLanguagesForTests(["hi"]);
 
   const timeline = (userId: string, patientId: string, language?: string) => askAi({ kind: "PATIENT", userId }, { mode: "HEALTH_TIMELINE", patientId, ...(language ? { language } : {}) });
   const docActor = { kind: "STAFF" as const, userId: doctor.userId, role: "DOCTOR" as const, facilityId: PUNE };

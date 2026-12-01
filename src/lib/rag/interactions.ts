@@ -31,7 +31,7 @@ export type LoggedAccess = Pick<AiAccess, "callerOrganizationId" | "callerFacili
 export interface LogInput {
   id: string; actor: AiActor; access: LoggedAccess; mode: AiMode; language: string; question: string | null; answerText: string;
   space: { model: string; version: number }; started: number;
-  outcome: "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "CITATION_INVALID" | "RATE_LIMITED" | "ERROR";
+  outcome: "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "CITATION_INVALID" | "RATE_LIMITED" | "ERROR" | "LANGUAGE_UNAVAILABLE";
   retrievedChunkIds: string[]; citedChunkIds: string[]; topScore: number | null; threshold: number | null; model: string; inputTokens: number; outputTokens: number;
   /** RAG Phase 1: the sources given to the model (AiInteractionSource rows; no text). */
   sources?: LoggedSource[];

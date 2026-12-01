@@ -1,3 +1,4 @@
+import { cleanAnswerText } from "./sanitize";
 import { prisma } from "@/lib/db";
 import { resolveEffectiveInternal } from "@/lib/config/resolver";
 import { RecordAiUnavailableError, type AnswerSentence, type RecordSource } from "@/lib/ai/record";
@@ -7,6 +8,7 @@ import { EmbeddingUnavailableError } from "@/lib/ai/embeddings";
 import { AiAccessError, resolveAiAccess, type AiAccess, type AiActor } from "./access";
 import { logRecordAccess } from "@/lib/sharing/accessLog";
 import { ADVISORY_LABEL, MODES, type AiMode } from "./modes";
+import { aiLanguageEnabled, languageOfAsk } from "@/lib/ai/languages";
 import { phrase } from "./phrases";
 import { retrieve, type LiveFact, type RetrievedChunk } from "./retrieve";
 import { patientSafety } from "./safety";
@@ -63,7 +65,7 @@ export function compactContextText(ctx: unknown): string | null {
   return text || null;
 }
 
-export type Outcome = "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "CITATION_INVALID" | "RATE_LIMITED" | "ERROR";
+export type Outcome = "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "CITATION_INVALID" | "RATE_LIMITED" | "ERROR" | "LANGUAGE_UNAVAILABLE";
 export type Label = "verified" | "patient-provided" | "imported" | "confirmed by proxy" | "translated" | "handwritten" | "not yet confirmed by you" | "approved document" | "pending clinical sign-off";
 
 export interface Citation {
@@ -232,6 +234,20 @@ export async function askAi(actor: AiActor, req: AskRequest, hooks: AskHooks = {
   }
 }
 
+/**
+ * RAG Phase 7 (3c): a person's AI consent turned off. Staff get 404, as for a patient they can't see (nothing tells them
+ * a choice was made); the person's own request gets 403 with, in their language, how to turn it back on. A proxy acting
+ * for them gets the plain 403 (only the person can turn it back on).
+ */
+async function consentOffRefusal(actor: AiActor, req: AskRequest, err: AiAccessError): Promise<AskError> {
+  if (err.code !== "AI_AI_DECLINED") return new AskError(err.status, err.code);
+  if (actor.kind === "STAFF") return new AskError(404, "NOT_FOUND");
+  const own = await prisma.personPatientLink.findFirst({ where: { patientId: req.patientId, status: "ACTIVE", person: { accounts: { some: { userId: actor.userId } } } }, select: { person: { select: { preferredLanguage: true } } } });
+  if (!own) return new AskError(403, err.code);
+  const language = req.language && /^[a-z]{2}$/.test(req.language) ? req.language : own.person.preferredLanguage ?? "en";
+  return new AskError(403, err.code, phrase(language, "consentOff"));
+}
+
 async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: number): Promise<AskResult> {
   const spec = MODES[req.mode];
   // ── Step 3: the access scope. ──
@@ -239,7 +255,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   try {
     access = await resolveAiAccess(actor, { mode: req.mode, patientId: req.patientId, shareId: req.shareId, documentId: req.documentId, period: req.period ? { from: req.period.from ? new Date(req.period.from) : undefined, to: req.period.to ? new Date(req.period.to) : undefined } : undefined });
   } catch (err) {
-    if (err instanceof AiAccessError) throw new AskError(err.status, err.code);
+    if (err instanceof AiAccessError) throw await consentOffRefusal(actor, req, err);
     throw err;
   }
   if ((req.mode === "CHART_QA" || req.mode === "PATIENT_QA") && !req.question) throw new AskError(400, "QUESTION_REQUIRED");
@@ -327,6 +343,13 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
     if (v !== "OK") return finish("REFUSED_SAFETY", [guidance("askCareTeam")], []);
   }
 
+  // ── Step 4b (RAG Phase 7, 3b): AI Q&A in a language not yet switched on says so, in that language, and offers English. ──
+  const askLanguage = languageOfAsk(language, req.question);
+  if (!(await aiLanguageEnabled(askLanguage))) {
+    // The sentence itself offers English; the outcome tells a screen to show "Ask in English".
+    return finish("LANGUAGE_UNAVAILABLE", [{ text: phrase(askLanguage, "languageUnavailable"), citations: [], labels: [], kind: "GUIDANCE" }], []);
+  }
+
   // ── Step 5: retrieval (the router's plan, the readers, the search; "no record" without a model). ──
   let sources: Source[] = [];
   const upload = req.mode === "EXPLAIN_REPORT" && req.documentId ? await unconfirmedUpload(access, req.documentId) : null;
@@ -373,7 +396,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   // (GUIDANCE, no fact), then the facts as recorded (values exactly as in the source, labelled translated).
   if (tokenEconomy() && retrieval?.answeredByReader && spec.audience === "STAFF" && !conversation) {
     const facts = masked.filter((m) => m.structured);
-    const lines: OutSentence[] = facts.map((f) => ({ text: f.text.replace(/\s*\n\s*/g, "; "), citations: [f.n], kind: "FACT", labels: labelsFor([srcOf.get(f.n)!], language) }));
+    const lines: OutSentence[] = facts.map((f) => ({ text: cleanAnswerText(f.text.replace(/\s*\n\s*/g, "; ")), citations: [f.n], kind: "FACT", labels: labelsFor([srcOf.get(f.n)!], language) }));
     if (lines.length && language !== "en") lines.unshift(guidance("fromRecords"));
     const byN0 = new Map(facts.map((f) => [f.n, { n: f.n, text: f.text, context: f.context } as SourceText]));
     if (lines.length && lines.every((l) => checkSentence({ text: l.text, citations: l.citations, kind: l.kind }, byN0).ok)) {
@@ -456,7 +479,9 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   const srcByN = new Map(sources.map((s) => [s.n, s]));
   const released: OutSentence[] = [];
   const out: OutSentence[] = upload ? [guidance("unconfirmed")] : [];
-  for (const s of answer.sentences as AnswerSentence[]) {
+  for (const raw of answer.sentences as AnswerSentence[]) {
+    // RAG Phase 7 (7.2): no link, citation marker or hidden character in an answer's text, whatever a source said.
+    const s = { ...raw, text: cleanAnswerText(raw.text) };
     const check = checkSentence(s, byN);
     if (!check.ok) {
       if (spec.audience === "PATIENT") return finish("CITATION_INVALID", [], sources, extra);

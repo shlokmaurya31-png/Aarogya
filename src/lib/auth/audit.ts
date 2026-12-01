@@ -46,6 +46,8 @@ export type AuditEventType =
   | "hospital.scan-share.queued"
   // Flagship 4e — the clinical sign-off (platform staff) and each ward's offline mode (hospital admin).
   | "platform.clinical-sign-off.recorded"
+  | "platform.ai-language.evaluation-recorded"
+  | "platform.ai-language.switch-changed"
   | "platform.clinical-sign-off.revoked"
   | "hospital.offline.ward-mode.changed"
   // Flagship 4b — the charge nurse's queue: each resolution and confirmation with its reason.

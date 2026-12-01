@@ -72,11 +72,11 @@ export function PatientRecordAi({ patientId, modes, documentId, appointmentId, d
   const lid = useId();
   const t = (k: string) => translate(k, ui);
 
-  async function ask() {
+  async function ask(answerLanguage?: string) {
     if (NEEDS_QUESTION.includes(mode) && !question.trim()) return;
     setBusy(true); setError(null); setSentences([]); setCitations([]); setOutcome(null); setLabel(null);
     const body = {
-      mode, patientId, language,
+      mode, patientId, language: answerLanguage ?? language,
       ...(mode === "EXPLAIN_REPORT" && documentId ? { documentId } : {}),
       ...(mode === "PREVISIT_QUESTIONS" && appointmentId ? { appointmentId } : {}),
       ...((mode === "PATIENT_QA" || mode === "EXPLAIN_REPORT") && question.trim() ? { question: question.trim() } : {}),
@@ -142,7 +142,7 @@ export function PatientRecordAi({ patientId, modes, documentId, appointmentId, d
         <select id={lid} value={language} onChange={(e) => setLanguage(e.target.value)} className="rounded-md border border-hairline bg-transparent px-2 py-2 text-[12.5px]">
           {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.nativeLabel}</option>)}
         </select>
-        <button type="button" onClick={ask} disabled={busy || (mode === "EXPLAIN_REPORT" && !documentId)} className="rounded-md bg-cyan px-4 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">
+        <button type="button" onClick={() => void ask()} disabled={busy || (mode === "EXPLAIN_REPORT" && !documentId)} className="rounded-md bg-cyan px-4 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">
           {busy ? t("ai.working") : NEEDS_QUESTION.includes(mode) ? t("ai.ask") : t("ai.generate")}
         </button>
       </div>
@@ -162,6 +162,11 @@ export function PatientRecordAi({ patientId, modes, documentId, appointmentId, d
           </ol>
           {outcome === "REFUSED_SAFETY" && sentences.length === 0 && <p className="mt-2 text-[12px] text-text-secondary">{t("ai.refused")}</p>}
           {outcome === "CITATION_INVALID" && <p className="mt-2 text-[12px] text-text-secondary">{t("ai.stopped")}</p>}
+          {/* RAG Phase 7 (3b): not available in this language yet: English is offered (a question typed in another script is retyped). */}
+          {outcome === "LANGUAGE_UNAVAILABLE" && (
+            <button type="button" className="mt-2 min-h-10 rounded-lg border border-hairline px-3 py-2 text-[12.5px] font-medium"
+              onClick={() => { setLanguage("en"); if (/^[\x00-\x7F]*$/.test(question)) void ask("en"); }}>{t("ai.askInEnglish")}</button>
+          )}
           {citations.length > 0 && (
             <div className="mt-3 border-t border-hairline pt-2" dir={ui === "ur" ? "rtl" : "ltr"}>
               <p className="text-[11.5px] font-medium text-text-secondary">{t("ai.sources")}</p>

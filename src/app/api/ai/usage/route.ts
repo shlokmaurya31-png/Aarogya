@@ -1,3 +1,4 @@
+import { limitRoute, AI_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
 import { NextRequest } from "next/server";
 import { requirePermission, withApiErrors } from "@/lib/auth/rbac";
 import { aiUsageReport } from "@/lib/rag/usage";
@@ -9,6 +10,9 @@ import { aiUsageReport } from "@/lib/rag/usage";
  * administrator). Metadata only; no patient data.
  */
 export async function GET(req: NextRequest) {
+  // RAG Phase 7: rate-limited per client address and per user at the door (src/lib/auth/routeLimit.ts).
+  const limited = await limitRoute("ai.usage", AI_ROUTE_LIMITS);
+  if (limited) return limited;
   return withApiErrors(async () => {
     const session = await requirePermission("ai:usage:read");
     const p = new URL(req.url).searchParams;

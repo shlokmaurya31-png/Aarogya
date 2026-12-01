@@ -1,3 +1,4 @@
+import { stripHidden } from "@/lib/rag/sanitize";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -83,7 +84,8 @@ export async function ingestKnowledgeVersion(versionId: string, opts: { eventId?
   }
   // Checked at upload; checked again here, so no path indexes an identifier-bearing file.
   if (scanIdentifiers(documentText(parsed)).refused.length) return fail(v.id, "CONTAINS_IDENTIFIERS");
-  const chunks = chunkKnowledge(parsed);
+  // RAG Phase 7 (7.2): no hidden characters in an approved document's searchable text (or its headings).
+  const chunks = chunkKnowledge(parsed).map((c) => ({ ...c, text: stripHidden(c.text), ...(c.heading ? { heading: stripHidden(c.heading) } : {}) }));
   if (!chunks.length) return fail(v.id, "NO_TEXT");
   // The shadow text (romanised words, canonical medicine names) is computed before any transaction.
   const shadows = chunks.map((c) => shadowTextFor(c));

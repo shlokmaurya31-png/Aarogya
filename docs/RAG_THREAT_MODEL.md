@@ -271,23 +271,41 @@ Severity is the harm if the mitigation fails: **Critical** (patient data to the 
 | T-R04 | Real data to an unapproved provider | Critical | **Yes, since Phase 1** (per-provider flags, default off) | `dataPolicy.test.ts`, `verify-postgres-ai-assistant` |
 | T-R05 | AI without consent | Critical | Yes, except `/api/chat` | Leak gate; 1 |
 | T-R06 | Share, proxy, consent limits | Critical | Yes | Leak gate §13; 3 |
-| T-R07 | Prompt injection | Critical | Partly; **a knowledge document's instructions are stored and searched as plain text, change nothing, and HTML scripts are dropped (Phase 2)** | `verify-postgres-knowledge-ingest`; 5, 7 |
+| T-R07 | Prompt injection | Critical | **Yes with the mocks, since Phase 7**; the real model pending keys | `verify-postgres-ai-injection` J1–J8 (Phase 7: instructions, fake citations, links, hidden text, tag characters, other patients, tools; hidden characters stripped before indexing, no links or citation markers in answers); `verify-postgres-knowledge-ingest` |
 | T-R08 | Harmful knowledge document | High | **Yes, since Phase 2** (two people publish: the approver is never the uploader, in the service and a CHECK; withdraw; no scanner, stated) | `verify-postgres-knowledge-access`, `verify-postgres-knowledge-ingest` |
 | T-R09 | Stale document outranks current | High | **Yes, since Phase 2** (a superseded, expired or withdrawn version leaves the index in the publishing transaction; the search admits only a version in force, checked in SQL) | `verify-postgres-knowledge-ingest`; 3 |
 | T-R10 | Patient data in a knowledge document | High | **Yes, since Phase 2; rules revised before Phase 3** (§13.4 C): ABHA numbers and addresses, checksum-valid Aadhaar numbers, UHID/MRN patterns and names with ages refuse the upload before anything is stored (checked again at ingestion); any other 12-digit number and any mobile not on the facility's published contact list is highlighted, masked, and the approver must acknowledge each before approving (recorded; a CHECK refuses an approval without it) | `identifiers.test.ts`, `verify-postgres-knowledge-identifier-rules`, both knowledge gates, e2e |
-| T-R11 | Cache after an access change | Critical | Yes (knowledge-only caches keyed by access scope; none for patient data) | `verify-postgres-ai-cache`; 7 |
+| T-R11 | Cache after an access change | Critical | Yes (knowledge-only caches keyed by access scope; none for patient data) | `verify-postgres-ai-cache` C1–C7 (Phase 7: publishing or withdrawing a document changes the key; a stale row is dropped, never served) |
 | T-R12 | Embedding leakage | Medium | Yes | 1 |
-| T-R13 | Text in logs and errors | High | Yes, except `/api/chat` | 5, 7 |
+| T-R13 | Text in logs and errors | High | **Yes, since Phase 7** (errors logged by kind only) | `verify-postgres-phi-logs` P1–P3 and the CI canary scan of the whole run (`scripts/scan-phi-canaries.ts`); `src/lib/safeLog.ts` |
 | T-R14 | Imported or patient-provided shown as verified | Critical | Yes for patient-provided; **for imported since Phase 3** (indexed IMPORTED, STAFF_ONLY; read by the treating team only; always labelled; never the latest when a verified value exists; a disagreement stated) | `verify-postgres-ai-ask` (imported), `verify-postgres-rag-readers` |
-| T-R15 | Unsafe clinical statement | Critical | Partly; advisor pending | 5, 8 |
-| T-R16 | Scholar isolation | Critical | Yes | 7 |
+| T-R15 | Unsafe clinical statement | Critical | Partly; the near-miss class closed in Phase 7; advisor pending | The general subject check (Phase 7, 3a): `verify-postgres-rag-nearmiss` (0 confidently wrong, 0 laterality errors); the sealed splits; clinical advisor pending |
+| T-R16 | Scholar isolation | Critical | **Yes, gated both ways since Phase 7** | `src/lib/scholarIsolation.test.ts` (Scholar's tables, both import closures) and `verify-postgres-scholar-isolation` S1–S4 |
 | T-R17 | Cost and availability | Medium | Partly | 4 |
 | T-R18 | Wrong embedding space | Medium | Yes | Re-embed gate |
 | T-R19 | Partial ingestion searchable | High | **Yes, since Phase 2** (chunks, embeddings and INDEXED written in one transaction, PENDING until published) | `verify-postgres-knowledge-ingest` |
 | T-R20 | Operational answers reveal patients | High | Not applicable yet: the router recognises operational questions and Phase 3 answers them "not in the record" with no source (operational readers come later) | Router tests; the evaluation's OPERATIONAL group; 5 |
 | T-R21 | Forged conversation context | High | **Yes, since Phase 4** | `verify-postgres-ai-ask` K1–K6; 7 |
-| T-R22 | Secrets in responses | High | Yes | Route tests; 7 |
+| T-R22 | Secrets in responses | High | Yes | `npm run security:secrets` in CI (the tree and its whole history); route tests |
 | T-R23 | Malware in uploads | Medium | **No** | Deferred, stated |
+
+### Since Phase 0: threats from what Phases 1–7 built
+
+| # | Threat | Severity | Mitigation | Gate |
+|---|---|---|---|---|
+| T-R24 | A close neighbour answered for what was asked (knee vs chest X-ray, liver vs kidney tests, left vs right, family vs own history, a past medicine as current) | Critical | One general subject check: every typed subject named must be in the evidence, the anatomic ones together in one source (Phase 7, 3a) | `verify-postgres-rag-nearmiss`, `src/lib/rag/subjects.test.ts`, the phase7 sealed split |
+| T-R25 | A patient or proxy asks about another person, or a proxy exceeds the grant | Critical | OWN and PROXY paths in the resolver; the grant's categories in SQL; sensitive categories only if given; a minor as the household design (Phase 6b) | `verify-postgres-ai-patient-surfaces`, `verify-postgres-proxy-leaks` |
+| T-R26 | AI used over a person's record without their consent, or after they turned it off | Critical | AI consent off until turned on; off stops it at once; staff get 404 (Phase 7, 3c) | `verify-postgres-ai-consent-off`, `verify-postgres-ai-patient-surfaces` A1 |
+| T-R27 | AI answers in a language never evaluated | High | Per-language switches, off but English, on only with a recorded evaluation, audited (Phase 7, 3b) | `verify-postgres-ai-languages` |
+| T-R28 | A pharmacist reads beyond dispensing | High | The PHARMACY path: own facility, open order, 7 days after the last dispense, medicines only, every access logged (Phase 6a) | `verify-postgres-ai-pharmacy-access` |
+| T-R29 | A stale copy of live state (stock, a pending order) shown as current | Medium | Live citations read again, with their time, linked only with the screen's permission (Phase 6a) | `verify-postgres-ai-live-citations` |
+| T-R30 | AI data survives a person's account closure | High | The purge after the 30-day grace removes their AI index, interactions, read logs and cache rows, and unlinks the rest (Phase 7, 7.5) | `verify-postgres-ai-retention` R1–R8 (every AI and RAG column searched) |
+| T-R31 | An access filter is removed by a change and nothing notices | Critical | Mutation checks: each of 17 filters broken in turn; a leak gate must fail with a failing check (not a crash). Score 16/16, one equivalent (the owner-type filter, made redundant by `RagChunk_owner_check`) | `scripts/mutation-leak-gate.ts`, `scripts/verify-postgres-rag-filters.ts`, `docs/MUTATION_REPORT.md` |
+| T-R32 | Cross-site scripting, clickjacking or a downgrade | High | Nonce CSP with 'strict-dynamic' on every page, no inline scripts without the nonce, frame-ancestors 'none', HSTS (Phase 7) | `verify-postgres-http-security-headers` |
+| T-R33 | Abuse of AI or sign-in routes from one address or across accounts | Medium | Rate limits at the door, per address and per user, on every AI and sign-in route (Phase 7) | `verify-postgres-route-rate-limits`, `src/lib/auth/routeLimit.test.ts` |
+| T-R34 | A known-vulnerable dependency | High | Dependency audit in CI: a high or critical advisory needs a fix or a dated waiver with an owner (Phase 7: Next.js 16.4.6, pdf.js 6, sharp 0.35) | `npm run security:audit` (CI) |
+
+The remaining gaps, with owners and dates, are in [`SECURITY_CHECKLIST.md`](SECURITY_CHECKLIST.md) (OWASP ASVS level 2).
 
 ## 6. What blocks real data
 

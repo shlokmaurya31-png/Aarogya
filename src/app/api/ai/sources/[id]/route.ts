@@ -1,3 +1,4 @@
+import { limitRoute, AI_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSession, UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from "@/lib/auth/rbac";
 import { requireFacilityStaff } from "@/lib/auth/hospitalRbac";
@@ -25,6 +26,9 @@ function errorResponse(err: unknown): NextResponse {
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  // RAG Phase 7: rate-limited per client address and per user at the door (src/lib/auth/routeLimit.ts).
+  const limited = await limitRoute("ai.sources.id", AI_ROUTE_LIMITS);
+  if (limited) return limited;
   try {
     const { id } = await params;
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new AskError(404, "NOT_FOUND");

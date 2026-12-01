@@ -1,3 +1,4 @@
+import { limitRoute, AI_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireSession, UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from "@/lib/auth/rbac";
@@ -60,6 +61,9 @@ async function actorFor(): Promise<AiActor> {
 }
 
 export async function POST(req: NextRequest) {
+  // RAG Phase 7: rate-limited per client address and per user at the door (src/lib/auth/routeLimit.ts).
+  const limited = await limitRoute("ai.ask", AI_ROUTE_LIMITS);
+  if (limited) return limited;
   let actor: AiActor;
   let body: AskRequest;
   try {

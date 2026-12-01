@@ -25,6 +25,7 @@
  * Usage: DATABASE_URL=postgresql://... npx tsx scripts/verify-postgres-ai-ask.ts [--no-build]
  */
 import "./lib/gateBootstrap";
+import { enableAiLanguagesForTests } from "./lib/aiLanguages";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
@@ -118,6 +119,8 @@ const gateStarted = new Date();
 const MODEL_Q = "What was the hemoglobin, and what does the progress note say about it?";
 
 async function main() {
+  // RAG Phase 7 (3b): this gate asks in every app language: switched on, as platform staff would, for the test.
+  await enableAiLanguagesForTests();
   registerAllConsumers();
   setDocumentProvidersForTest(null);
   const doctor = await staff("DOCTOR");

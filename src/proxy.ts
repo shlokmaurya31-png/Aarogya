@@ -1,0 +1,58 @@
+import { SESSION_COOKIE } from "@/lib/auth/sessionCookie";
+import { NextResponse, type NextRequest } from "next/server";
+
+/**
+ * RAG Phase 7 (app-wide) — a strict Content-Security-Policy on every page, with a fresh nonce per request
+ * (node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md). Scripts run only with the nonce, or when
+ * loaded by a script that has it ('strict-dynamic': Razorpay's checkout, inserted by the insurance page); no
+ * 'unsafe-inline' for scripts (no 'unsafe-eval' outside development). Styles keep 'unsafe-inline': React and the
+ * animation library set inline style attributes, which a nonce can't cover. API routes get their own lock-down policy
+ * (next.config.ts). The other security headers are in next.config.ts.
+ */
+export function cspFor(nonce: string, opts: { dev: boolean; https: boolean }): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "img-src 'self' data: blob: https://images.unsplash.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "media-src 'self' blob: https://d8j0ntlcm91z4.cloudfront.net",
+    "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com",
+    "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    ...(opts.https ? ["upgrade-insecure-requests"] : []),
+  ].join("; ");
+}
+
+export function proxy(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = cspFor(nonce, { dev: process.env.NODE_ENV === "development", https: request.nextUrl.protocol === "https:" });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
+  // A nonce makes every page render per request, which Next marks private. With no session the page holds nothing
+  // private: "no-cache" fetches it fresh (a new nonce) on every visit, and the service worker may keep a copy for
+  // offline use. A signed-in request keeps "private, no-store" (next.config.ts).
+  if (!request.cookies.has(SESSION_COOKIE)) response.headers.set("Cache-Control", "public, no-cache");
+  return response;
+}
+
+export const config = {
+  matcher: [
+    {
+      // Every page; not the API (its own policy), static build files, image optimisation, or a link prefetch.
+      source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
+};

@@ -1,3 +1,5 @@
+import { logError } from "@/lib/safeLog";
+
 /**
  * Phase D11 — section error isolation (brief §35).
  *
@@ -16,7 +18,7 @@ export async function safeSection<T>(fn: () => Promise<T>): Promise<SectionState
     return { status: "OK", data: await fn() };
   } catch (err) {
     // Logged for operators (brief §63); never surfaced to the patient.
-    console.error("[patient-experience] section failed:", err);
+    logError("patient-experience.section", err);
     return { status: "UNAVAILABLE" };
   }
 }

@@ -14,6 +14,7 @@
  * A real provider (e.g. MSG91, an Indian DLT-registered sender) slots in here
  * behind the same function.
  */
+import { logError } from "@/lib/safeLog";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
@@ -29,7 +30,7 @@ export async function sendSms(to: string, text: string): Promise<SmsResult> {
       await appendFile(SMS_OUTBOX_FILE, JSON.stringify({ to, text, at: new Date().toISOString() }) + "\n");
       return { delivered: true };
     } catch (err) {
-      console.error("SMS outbox write failed.", err);
+      logError("sms.outbox", err);
       return { delivered: false, reason: "failed" };
     }
   }

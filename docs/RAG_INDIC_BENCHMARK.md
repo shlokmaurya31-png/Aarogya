@@ -252,3 +252,21 @@ The sealed split is not re-run, so its figure above is the one measured before t
 | **Transliterated** | **0/4** |
 
 Every language and transliterated question was answered "no record". On these mocks, an Indic or transliterated patient question doesn't reach the English line of her record. The reranker scores by literal words, which is the cross-script limit this benchmark already reports (CROSS_SCRIPT 0.25). British spellings ("haemoglobin") are another limit, seen in the gates. The trade is still the one every phase chose, no false answer and more refusals, but the eleven-language promise of the patient surfaces is **not demonstrated on mock providers**. It needs the real multilingual models on synthetic data, with a new sealed split, before any launch. The expected answers are the team's, pending clinical advisor sign-off.
+
+## The phase 7 sealed split (RAG Phase 7, sealed 2026-12-01)
+
+Plan §13.5 E, a new file for a new phase. 97 new questions, written and sealed on `rag/phase-7` before any Phase 7 work: this file, the fixture's near-miss neighbours (data only) and the runner's registration are that branch's first commit.
+
+The fixture is rag-eval-v2 plus four Phase 7 neighbours: a left knee X-ray, Free T4, a family history of breast cancer (mother), and a completed amoxicillin course.
+
+What the questions cover:
+- **53 near misses**, where the record holds a close neighbour of what is asked. 17 are laterality, including one in each of the ten Indian languages and one transliterated. The rest cover upper vs lower limb, body part, study, organ, analyte (calcium vs sodium, T3 vs T4, fasting glucose vs HbA1c), specimen, family vs own history, past vs current medicine, a neighbouring medicine or condition, and a neighbouring knowledge document.
+- **28 "no record"** questions with nothing close in the record.
+- **16 answerable controls**: the near misses' neighbours, plus every other mode.
+- Every mode, the eleven languages, and transliteration.
+
+No question repeats one of the development set, the test split or an earlier sealed file (`scripts/lib/sealedSplit.test.ts`). Expected answers are the team's, pending clinical sign-off.
+
+- File: `eval/rag/sealed/phase7.json`
+- sealed split sha-256: `f93346bdad54ca6800adf9542b77da4dc483f479e103402474e2b9d617b233c5`
+- Run: `npm run eval:rag:sealed -- --phase 7 --split <each>`, once, at the end of Phase 7.

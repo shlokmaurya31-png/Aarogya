@@ -159,6 +159,7 @@ export const AGGREGATE_TYPES = [
   "FACILITY_TIME_ZONE_CHANGE",
   // Flagship 4e — the clinical advisor's sign-off of the offline rules.
   "CLINICAL_SIGN_OFF",
+  "AI_LANGUAGE",
   // Flagship 2, step 6 — legacy import.
   "LEGACY_IMPORT_BATCH",
   // Flagship 3d — a re-imported patient's differing details, for review.

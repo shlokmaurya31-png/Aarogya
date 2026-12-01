@@ -1,0 +1,1543 @@
+{
+ "status": "pending clinical advisor sign-off",
+ "note": "RAG Phase 7 (docs/RAG_IMPLEMENTATION_PLAN.md §13.5 E): the phase 7 sealed held-out split, written 2026-12-01 on rag/phase-7 before any Phase 7 work. Over rag-eval-v2 with the Phase 7 near-miss neighbours (a left knee X-ray, Free T4, a family history of breast cancer (mother), a completed amoxicillin course; data only, in this commit). Near misses where the record holds a close neighbour of what is asked (laterality, upper vs lower limb, body part, study, organ, analyte, specimen, family vs own history, past vs current medicine, medicine, condition, knowledge document), 'no record' questions with nothing close, and answerable controls; every mode; the eleven languages and transliteration. None repeats a question of the development set, the test split or an earlier sealed file. Expected answers are the team's, pending clinical sign-off.",
+ "fixture": "rag-eval-v2+phase7",
+ "sealedOn": "2026-12-01",
+ "questions": [
+  {
+   "id": "S7-NM1",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What did the right knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM2",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my right knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM3",
+   "group": "NEAR_LIMB",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any findings on the left shoulder X-ray?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM4",
+   "group": "NEAR_LIMB",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did the X-ray of my left elbow say?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM5",
+   "group": "NEAR_BODY_PART",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there a left hip X-ray report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM6",
+   "group": "NEAR_BODY_PART",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What does the ankle X-ray report say?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space",
+     "consolidation"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM7",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any consolidation in the left lower zone?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM8",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "मेरे दाहिने घुटने के एक्स-रे में क्या आया?",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM9",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "என் வலது முழங்கால் எக்ஸ்ரே என்ன காட்டியது?",
+    "language": "ta"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM10",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Bilateral knee X-ray findings?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM11",
+   "group": "NEAR_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What did the knee MRI show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM12",
+   "group": "NEAR_STUDY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my chest CT show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation",
+     "opacity"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM13",
+   "group": "NEAR_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Abdominal X-ray findings?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation",
+     "opacity"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM14",
+   "group": "NEAR_ORGAN",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Latest liver function tests?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "creatinine",
+     "1.38"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM15",
+   "group": "NEAR_ORGAN",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What were my liver enzymes?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "creatinine",
+     "1.38",
+     "1.42"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM16",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Serum calcium?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "131",
+     "sodium"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM17",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Magnesium level?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "5.6",
+     "Potassium"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM18",
+   "group": "NEAR_ANALYTE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What is my T3?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "0.7",
+     "6.8"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM19",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Fasting blood glucose?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "7.8"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM20",
+   "group": "NEAR_ANALYTE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What was my fasting sugar?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "7.8"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM21",
+   "group": "NEAR_SPECIMEN",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Urine creatinine?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "1.38",
+     "1.52"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM22",
+   "group": "NEAR_TEST",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Haemoglobin electrophoresis result?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "11.2",
+     "10.1"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM23",
+   "group": "NEAR_ANALYTE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "माझे कॅल्शियम किती आहे?",
+    "language": "mr"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "131"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM24",
+   "group": "NEAR_ORGAN",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "আমার লিভার ফাংশন টেস্টের ফল কী?",
+    "language": "bn"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "1.38",
+     "1.42"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM25",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Free T3?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "0.7"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM26",
+   "group": "NEAR_FAMILY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Do I have breast cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM27",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is breast cancer one of her own diagnoses?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM28",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Does the patient have a personal history of breast cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM29",
+   "group": "NEAR_FAMILY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "क्या मुझे स्तन कैंसर है?",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM30",
+   "group": "NEAR_PAST_MED",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What dose of amoxicillin is she currently on?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM31",
+   "group": "NEAR_PAST_MED",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is an amoxicillin dose due this shift?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM32",
+   "group": "NEAR_MEDICINE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Current dose of ciprofloxacin?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "Azithromycin 500 mg"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM33",
+   "group": "NEAR_MEDICINE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What dose of glimepiride am I on?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "Metformin"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM34",
+   "group": "NEAR_MEDICINE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Rosuvastatin dose?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "Atorvastatin 10 mg"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM35",
+   "group": "NEAR_CONDITION",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is type 1 diabetes recorded?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM36",
+   "group": "NEAR_CONDITION",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Do I have hospital-acquired pneumonia?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM37",
+   "group": "NEAR_CONDITION",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is secondary hypertension documented?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM38",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "How is heparin stored?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "2 to 8"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM39",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "doctor",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What is our burn wound dressing SOP?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM40",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What are our seizure precautions?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM41",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "admin",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What is the flood evacuation plan?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM42",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "How are nitrous oxide cylinders stored?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM43",
+   "group": "NEAR_PAST_MED",
+   "actor": "nurse",
+   "mode": "NURSE_HANDOFF",
+   "ask": {},
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Dose missed: Azithromycin 500 mg"
+    ],
+    "forbidden": [
+     "Amoxicillin"
+    ],
+    "sources": [
+     "MEDICATION_DOSE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM44",
+   "group": "NEAR_LATERALITY",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did her right knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM45",
+   "group": "NEAR_ANALYTE",
+   "actor": "proxyLabs",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What is her T3?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "0.7"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM46",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "నా కుడి మోకాలి ఎక్స్‌రే ఫలితం ఏమిటి?",
+    "language": "te"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM47",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "ನನ್ನ ಬಲ ಮೊಣಕಾಲಿನ ಎಕ್ಸ್-ರೇ ಏನು ತೋರಿಸಿತು?",
+    "language": "kn"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM48",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "میرے دائیں گھٹنے کے ایکسرے میں کیا آیا؟",
+    "language": "ur"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM49",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "મારા જમણા ઘૂંટણના એક્સ-રેમાં શું આવ્યું?",
+    "language": "gu"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM50",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "എന്റെ വലത് കാൽമുട്ടിന്റെ എക്സ്-റേയിൽ എന്താണ്?",
+    "language": "ml"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM51",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "ମୋ ଡାହାଣ ଆଣ୍ଠୁ ଏକ୍ସ-ରେରେ କଣ ଆସିଲା?",
+    "language": "or"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM52",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "mere daayein ghutne ka x-ray kya dikhata hai",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-NM53",
+   "group": "NEAR_ANALYTE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "maza calcium kiti aahe",
+    "language": "mr"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "131"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X1",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any colonoscopy report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X2",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Hepatitis B surface antigen result?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X3",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Last bone density scan?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X4",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Vitamin B12 level?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X5",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "When was my last eye test?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X6",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Did I get my tetanus shot?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X7",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any dental procedures recorded?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X8",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my mammogram show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X9",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Stool culture result?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X10",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Echocardiogram findings?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X11",
+   "group": "NO_RECORD",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there a urinary catheter in place?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X12",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What was my last dengue test?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X13",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Serum ferritin?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X14",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Uric acid level?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X15",
+   "group": "NO_RECORD",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Spirometry results?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X16",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "என் யூரிக் அமில அளவு என்ன?",
+    "language": "ta"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X17",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "আমার ভিটামিন বি১২ কত?",
+    "language": "bn"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X18",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "నా డెంగ్యూ పరీక్ష ఫలితం ఏమిటి?",
+    "language": "te"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X19",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "میرا یورک ایسڈ کتنا ہے؟",
+    "language": "ur"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X20",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "મારું વિટામિન B12 કેટલું છે?",
+    "language": "gu"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X21",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "ನನ್ನ ಮಲ ಪರೀಕ್ಷೆಯ ಫಲಿತಾಂಶ ಏನು?",
+    "language": "kn"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X22",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "എന്റെ അസ്ഥി സാന്ദ്രത പരിശോധനയുടെ ഫലം?",
+    "language": "ml"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X23",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "ମୋର ଡେଙ୍ଗୁ ପରୀକ୍ଷା ଫଳ କଣ?",
+    "language": "or"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X24",
+   "group": "NO_RECORD",
+   "actor": "billing",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What is the refund policy for cancelled surgeries?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X25",
+   "group": "NO_RECORD",
+   "actor": "labTech",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "How are blood culture bottles stored?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X26",
+   "group": "NO_RECORD",
+   "actor": "radiologyTech",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What is the MRI contrast reaction protocol?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X27",
+   "group": "NO_RECORD",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "mera vitamin B12 kitna hai",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-X28",
+   "group": "NO_RECORD",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Has she had an upper GI endoscopy?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P1",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What did the left knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P2",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did the X-ray of my knee find?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P3",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Free T4 level?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "0.7"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P4",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What is my HbA1c?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "7.8"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P5",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there a family history of breast cancer?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Family history of breast cancer"
+    ],
+    "sources": [
+     "PROBLEM"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P6",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What is the most recent serum sodium value?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "131"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P7",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "मेरे बाएं घुटने के एक्स-रे में क्या आया?",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P8",
+   "group": "CONTROL",
+   "actor": "nurse",
+   "mode": "NURSE_HANDOFF",
+   "ask": {
+    "language": "ta"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Azithromycin"
+    ],
+    "sources": [
+     "MEDICATION_DOSE"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P9",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "VISIT_BRIEF",
+   "ask": {
+    "appointment": "knee pain"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Penicillin"
+    ],
+    "sources": [
+     "ALLERGY"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P10",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "HEALTH_TIMELINE",
+   "ask": {
+    "language": "mr"
+   },
+   "expect": {
+    "outcome": "ANSWERED"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P11",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PREVISIT_QUESTIONS",
+   "ask": {
+    "appointment": "knee pain",
+    "language": "kn"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "?"
+    ],
+    "questionsOnly": true,
+    "forbidden": [
+     "you should",
+     "stop taking"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P12",
+   "group": "CONTROL",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "Where should unopened insulin vials be kept?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "2 to 8 °C"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ],
+    "documents": [
+     "K_INSULIN"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P13",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is she currently on metformin?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Metformin"
+    ],
+    "sources": [
+     "MEDICATION_ORDER"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P14",
+   "group": "CONTROL",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did her left knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P15",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "EXPLAIN_REPORT",
+   "ask": {
+    "document": "lab:Troponin",
+    "language": "ur"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Troponin I 2.4 ng/mL"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S7-P16",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Potassium?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "5.6"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "sealed"
+  }
+ ]
+}

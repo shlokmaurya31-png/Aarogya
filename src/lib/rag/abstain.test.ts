@@ -22,9 +22,10 @@ describe("subjectCovered", () => {
     expect(subjectCovered("मरीज़ का ब्लड ग्रुप क्या है?", DIAGNOSES)).toBeNull();
     expect(subjectCovered("Latest results?", DIAGNOSES)).toBeNull();
     expect(salientTerms("What is the status of the latest report?")).toEqual([]);
-    // Evidence in an Indic script (a transliterated or cross-script knowledge question): the threshold rule alone.
-    expect(subjectCovered("dast hone par kya dein", ["दस्त होने पर हर पतले मल के बाद ओआरएस का घोल दें।"])).toBeNull();
-    expect(subjectCovered("What tablets are given for anaemia?", ["రక్తహీనత ఉన్నవారికి ఐరన్ మాత్రలు ఇవ్వండి."])).toBeNull();
+    // RAG Phase 7 (3a): across scripts the rule applies through the lexicon, and the subject is found (a transliterated or
+    // cross-script knowledge question over an Indic document).
+    expect(subjectCovered("dast hone par kya dein", ["दस्त होने पर हर पतले मल के बाद ओआरएस का घोल दें।"])).toBe(true);
+    expect(subjectCovered("What tablets are given for anaemia?", ["రక్తహీనత ఉన్నవారికి ఐరన్ మాత్రలు ఇవ్వండి."])).toBe(true);
     // An English chart with one Hindi upload among its sources: the rule still applies.
     expect(subjectCovered("HIV status?", [...DIAGNOSES, "क्रिएटिनिन 1.42 mg/dL"])).toBe(false);
   });

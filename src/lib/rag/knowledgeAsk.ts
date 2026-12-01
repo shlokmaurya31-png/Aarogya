@@ -1,3 +1,4 @@
+import { cleanAnswerText } from "./sanitize";
 import { subjectCovered } from "./abstain";
 import { answerWithFailover, routeAnswer, type AnswerRoute } from "@/lib/ai/record/registry";
 import { assertTokenBudget, checkTokenBudgetAlerts, TOKEN_BUDGET_MESSAGE, TokenBudgetExceededError } from "./tokenBudget";
@@ -12,6 +13,7 @@ import { mockRecordAnswer, contentWords } from "@/lib/ai/record/mock";
 import type { AiActor } from "./access";
 import { AskError, checkLimits, holdSlot, type AskHooks, type AskMeta, type AskResult, type Citation, type Label, type OutSentence, type Outcome } from "./ask";
 import { ADVISORY_LABEL } from "./modes";
+import { aiLanguageEnabled, languageOfAsk } from "@/lib/ai/languages";
 import { phrase } from "./phrases";
 import { activeSpace } from "./embed";
 import { candidateCounts } from "./candidates";
@@ -128,6 +130,11 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
     };
   };
   const guidance = (key: Parameters<typeof phrase>[1]): OutSentence => ({ text: phrase(language, key), citations: [], labels: [], kind: "GUIDANCE" });
+  // RAG Phase 7 (3b): knowledge Q&A in a language not yet switched on says so, in that language, and offers English.
+  const askLanguage = languageOfAsk(language, req.question);
+  if (!(await aiLanguageEnabled(askLanguage))) {
+    return finish("LANGUAGE_UNAVAILABLE", [{ text: phrase(askLanguage, "languageUnavailable"), citations: [], labels: [], kind: "GUIDANCE" }], []);
+  }
 
   // Route: operational questions and questions about a patient aren't answered here.
   const plan = await settle(routeQuestion(question, "KNOWLEDGE_QA"), { question, mode: "KNOWLEDGE_QA" }, permit);
@@ -245,7 +252,9 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
   const byN = new Map([...prepared.originals.values()].filter((p) => givenNs.has(p.n)).map((p) => [p.n, { n: p.n, text: p.text, context: p.context } as SourceText]));
   const labels: Label[] = language === "en" ? ["approved document"] : ["approved document", "translated"];
   const out: OutSentence[] = [];
-  for (const s of answer.sentences as AnswerSentence[]) {
+  for (const raw of answer.sentences as AnswerSentence[]) {
+    // RAG Phase 7 (7.2): no link, citation marker or hidden character in an answer's text, whatever a document said.
+    const s = { ...raw, text: cleanAnswerText(raw.text) };
     if (!checkSentence(s, byN).ok) return finish("CITATION_INVALID", out, sources, extraLog);
     out.push({ text: s.text, citations: s.citations, kind: s.kind, labels: s.kind === "FACT" ? labels : [] });
   }
