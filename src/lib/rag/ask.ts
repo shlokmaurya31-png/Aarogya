@@ -233,6 +233,20 @@ export async function askAi(actor: AiActor, req: AskRequest, hooks: AskHooks = {
   }
 }
 
+/**
+ * RAG Phase 7 (3c): a person's AI consent turned off. Staff get 404, as for a patient they can't see (nothing tells them
+ * a choice was made); the person's own request gets 403 with, in their language, how to turn it back on. A proxy acting
+ * for them gets the plain 403 (only the person can turn it back on).
+ */
+async function consentOffRefusal(actor: AiActor, req: AskRequest, err: AiAccessError): Promise<AskError> {
+  if (err.code !== "AI_AI_DECLINED") return new AskError(err.status, err.code);
+  if (actor.kind === "STAFF") return new AskError(404, "NOT_FOUND");
+  const own = await prisma.personPatientLink.findFirst({ where: { patientId: req.patientId, status: "ACTIVE", person: { accounts: { some: { userId: actor.userId } } } }, select: { person: { select: { preferredLanguage: true } } } });
+  if (!own) return new AskError(403, err.code);
+  const language = req.language && /^[a-z]{2}$/.test(req.language) ? req.language : own.person.preferredLanguage ?? "en";
+  return new AskError(403, err.code, phrase(language, "consentOff"));
+}
+
 async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: number): Promise<AskResult> {
   const spec = MODES[req.mode];
   // ── Step 3: the access scope. ──
@@ -240,7 +254,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   try {
     access = await resolveAiAccess(actor, { mode: req.mode, patientId: req.patientId, shareId: req.shareId, documentId: req.documentId, period: req.period ? { from: req.period.from ? new Date(req.period.from) : undefined, to: req.period.to ? new Date(req.period.to) : undefined } : undefined });
   } catch (err) {
-    if (err instanceof AiAccessError) throw new AskError(err.status, err.code);
+    if (err instanceof AiAccessError) throw await consentOffRefusal(actor, req, err);
     throw err;
   }
   if ((req.mode === "CHART_QA" || req.mode === "PATIENT_QA") && !req.question) throw new AskError(400, "QUESTION_REQUIRED");
