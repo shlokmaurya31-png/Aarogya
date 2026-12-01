@@ -1,3 +1,4 @@
+import { logError } from "@/lib/safeLog";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAbdmConfig } from "@/lib/hospital/interoperability/abdm/config";
@@ -88,10 +89,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ kin
     }
     // Log the message ONLY. The raw error can close over the request body, and
     // a callback body carries clinical content, so it must never reach a log.
-    console.error(
-      "ABDM callback processing failed",
-      error instanceof Error ? error.message : "non-Error thrown"
-    );
+    logError("abdm.callback", error);
     return NextResponse.json({ error: "Callback could not be processed." }, { status: 500 });
   }
 }

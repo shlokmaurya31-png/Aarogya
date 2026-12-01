@@ -144,6 +144,10 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run verify:all -- --group main
 
+      # RAG Phase 7 (7.6): no patient-data canary (planted by verify-postgres-phi-logs) anywhere in the run's output.
+      - name: Patient-data canary scan of the gate output
+        run: npx tsx scripts/scan-phi-canaries.ts
+
       - name: Upload gate report
         if: always()
         uses: actions/upload-artifact@v4

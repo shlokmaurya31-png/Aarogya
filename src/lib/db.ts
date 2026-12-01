@@ -11,7 +11,10 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
  */
 function makeClient() {
   return new PrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    // RAG Phase 7 (7.6): no "error" log here. Prisma's own error log prints the failed query's invocation with its
+    // arguments, which can be patient data (verify-postgres-phi-logs found a name and a diagnosis in it). Errors are
+    // thrown to the caller; the API boundary logs them by kind only (src/lib/safeLog.ts).
+    log: process.env.NODE_ENV === "development" ? ["warn"] : [],
     omit: { user: { passwordHash: true } },
   }) as unknown as PrismaClient;
 }

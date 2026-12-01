@@ -1,3 +1,4 @@
+import { logError } from "@/lib/safeLog";
 import { NextResponse } from "next/server";
 import { getSession, type SessionPayload } from "./session";
 import { roleHasPermission, type Permission } from "./permissions";
@@ -124,7 +125,7 @@ export async function withApiErrors<T>(fn: () => Promise<T>): Promise<NextRespon
     try {
       body = safeResponseJson(result);
     } catch (e) {
-      console.error(e instanceof Error ? e.message : e);
+      logError("api.response", e);
       return NextResponse.json({ error: "Internal error." }, { status: 500 });
     }
     return new NextResponse(body, { status: 200, headers: { "content-type": "application/json" } });
@@ -177,7 +178,7 @@ export async function withApiErrors<T>(fn: () => Promise<T>): Promise<NextRespon
         return NextResponse.json({ error: message }, { status });
       }
     }
-    console.error(err);
+    logError("api", err);
     return NextResponse.json({ error: "Internal error." }, { status: 500 });
   }
 }
