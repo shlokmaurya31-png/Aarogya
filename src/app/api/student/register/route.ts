@@ -1,3 +1,4 @@
+import { limitRoute, SIGN_IN_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
 import { registerStudentAccount } from "@/lib/student/accounts";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -28,6 +29,9 @@ const RegisterSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  // RAG Phase 7: rate-limited per client address and per user at the door (src/lib/auth/routeLimit.ts).
+  const limited = await limitRoute("student.register", SIGN_IN_ROUTE_LIMITS);
+  if (limited) return limited;
   const form = await req.formData();
   const raw = Object.fromEntries(form.entries());
   const parsed = RegisterSchema.safeParse(raw);

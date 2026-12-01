@@ -1,3 +1,4 @@
+import { limitRoute, AI_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { UnauthorizedError, ForbiddenError, NotFoundError, BadRequestError } from "@/lib/auth/rbac";
@@ -28,6 +29,9 @@ function errorResponse(err: unknown): NextResponse {
 }
 
 export async function POST(req: NextRequest) {
+  // RAG Phase 7: rate-limited per client address and per user at the door (src/lib/auth/routeLimit.ts).
+  const limited = await limitRoute("ai.ops.ask", AI_ROUTE_LIMITS);
+  if (limited) return limited;
   try {
     const { session, facilityId } = await requireFacilityStaff("ai:knowledge:ask");
     const raw = await req.text();
