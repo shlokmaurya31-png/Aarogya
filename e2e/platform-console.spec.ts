@@ -68,8 +68,9 @@ test("console: a viewer sees every screen and can change nothing (and each scree
     await expect(page.locator("main form[aria-label]")).toHaveCount(path === "/console/security" ? 0 : 0);
     await axe(page, path);
   }
-  const r = await page.request.post("/api/console/act", { data: { op: "ai.pause", reason: "a viewer tries" } });
-  expect(r.status()).toBe(403);
+  // From the page itself (its session cookie is Secure; the page sends it as the console's own screens do).
+  const status = await page.evaluate(async () => (await fetch("/api/console/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "ai.pause", reason: "a viewer tries" }) })).status);
+  expect(status).toBe(403);
   await context.close();
 });
 
