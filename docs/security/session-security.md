@@ -2,21 +2,24 @@
 
 ## Current architecture
 
-Aarogya sessions are **stateless, HMAC-SHA256-signed cookies**. There is no
-server-side session store.
+Aarogya sessions are **HMAC-SHA256-signed cookies**, each carrying a random
+256-bit session id whose sha-256 is a `UserSession` row (RAG Phase 7b, OWASP
+ASVS V3.3.2 and V3.3.4): the row ends the session when it is idle, old or
+revoked, and lets a person see and end their own sessions.
 
 | Property | State |
 | --- | --- |
 | `httpOnly` | yes |
 | `secure` | yes in production |
 | `sameSite` | `lax` |
-| Expiry | 14 days, enforced on decode |
+| Expiry | 12 hours from sign-in, or 30 minutes with no request (RAG Phase 7b; was 14 days) |
+| Session row | `UserSession`: revoked on sign-out, on "end this session" / "end every other", and on any credential change; `/api/account/sessions` lists one's own |
 | Signature | HMAC-SHA256, compared with `timingSafeEqual` |
 | Role | **re-derived from the database** on every request, never trusted from the cookie |
 | Facility | **never in the cookie**; derived from the staff profile |
 
-That design was reviewed and kept. It is sound, and replacing it would have been
-churn for its own sake.
+The signed cookie was kept; the session row was added in RAG Phase 7b for the
+idle timeout and per-device sign-out (`verify-postgres-auth-asvs` A3, A4).
 
 ## What C4 added
 
@@ -70,7 +73,13 @@ something the actor could never do.
 
 ## MFA
 
-**No MFA provider is configured in this deployment.**
+**Sign-in:** RAG Phase 7b added an authenticator app (TOTP, RFC 6238) as an
+optional second sign-in factor (`src/lib/auth/totp.ts`, `/api/scholar-auth/mfa`,
+`/api/account/mfa`; `verify-postgres-auth-asvs` A5). It is not yet required for
+any role.
+
+**Step-up:** no MFA provider is attached to the step-up abstraction; step-up
+still uses sign-in recency, as below.
 
 `MfaProvider` exists as an abstraction so step-up policy could be written and
 tested now, and a real provider attached later without touching the engine.

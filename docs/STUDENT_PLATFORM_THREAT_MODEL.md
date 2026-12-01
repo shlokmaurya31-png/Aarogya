@@ -98,9 +98,10 @@ exfiltration), `sameSite: lax` (mitigates CSRF for state-changing requests
 originating from third-party sites), and HMAC-signed with `AUTH_SECRET`
 (`src/lib/auth/session.ts`) — a forged cookie without the correct signature
 is rejected by `timingSafeEqual` comparison (not vulnerable to timing
-attacks). `secure` is set in production. Session TTL is 14 days; there is no
-revocation list, so a leaked valid cookie remains valid until expiry or
-`AUTH_SECRET` rotation (which invalidates *all* sessions at once).
+attacks). `secure` is set in production. RAG Phase 7b: a session lasts 12
+hours, or 30 minutes idle, and each is a revocable `UserSession` row (a leaked
+cookie stops working when that session is ended, idle or old;
+`docs/security/session-security.md`).
 
 **Residual risk**: no per-session revocation (e.g. "log out this device").
 Acceptable for a v1 education platform; not acceptable for real clinical
