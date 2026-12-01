@@ -22,7 +22,7 @@ import { recordedHashes } from "./lib/sealedHashes";
 import { evalFixtureFingerprint, recordedFixtureHashes } from "./lib/evalFixtureFingerprint";
 
 const ROOT = path.resolve(__dirname, "..");
-export const SEALED_SPLITS = ["phase4", "phase5", "phase6", "phase6b", "phase7"] as const;
+export const SEALED_SPLITS = ["phase4", "phase5", "phase6", "phase6b", "phase7", "phase8"] as const;
 /** RAG Phase 7b: spent splits, never run again (their fixture has since changed, and every phase through 7 has run them). */
 export const SPENT_SPLITS = ["phase4", "phase5", "phase6", "phase6b", "phase7"] as const;
 const sealedFile = (split: string) => path.join(ROOT, "eval", "rag", "sealed", `${split}.json`);

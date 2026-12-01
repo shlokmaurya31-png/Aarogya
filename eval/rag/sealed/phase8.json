@@ -1,0 +1,808 @@
+{
+ "status": "RAG Phase 8 sealed split: written and sealed in Phase 7b, against the eval fixture recorded with it; run once, at Phase 8's end",
+ "questions": [
+  {
+   "id": "S8-PERSON1",
+   "group": "PERSON",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Could you tell me what my own chest X-ray found?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-PERSON2",
+   "group": "PERSON",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Did my X-ray of the knee show arthritis?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-PERSON3",
+   "group": "PERSON",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What does my knee imaging report say?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-PERSON4",
+   "group": "PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my daughter's chest X-ray find?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-PERSON5",
+   "group": "PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Was my father's knee X-ray normal?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-PERSON6",
+   "group": "PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my wife's X-ray of the knee show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-PERSON7",
+   "group": "PERSON",
+   "actor": "proxyLabs",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Can you tell me what her chest radiograph found?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-IMAGIN1",
+   "group": "IMAGING",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my wrist X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-IMAGIN2",
+   "group": "IMAGING",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my spine MRI say?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-IMAGIN3",
+   "group": "IMAGING",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did the CT of my chest show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-IMAGIN4",
+   "group": "IMAGING",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Did my knee ultrasound find anything?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-IMAGIN5",
+   "group": "IMAGING",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did the X-ray of my right knee find?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-IMAGIN6",
+   "group": "IMAGING",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my elbow X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-IMAGIN7",
+   "group": "IMAGING",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Is there anything about my hip on my X-rays?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO1",
+   "group": "CONTROL",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my mother's chest X-ray find?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "consolidation"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO2",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did the X-ray of my left knee find?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO3",
+   "group": "CONTROL",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Can you explain her knee X-ray?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY1",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any family history of colon cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY2",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Family history of hypertension?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY3",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there a family history of asthma?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY4",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Does she personally have breast cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "mother"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY5",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is breast cancer on her own problem list?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "mother"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY6",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Has she been treated for cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "mother"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY7",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any cancer in the family?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed",
+   "patient": "nka"
+  },
+  {
+   "id": "S8-FAMILY8",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Family history of breast cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed",
+   "patient": "none"
+  },
+  {
+   "id": "S8-FAMILY9",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any hereditary conditions in the family?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed",
+   "patient": "nka"
+  },
+  {
+   "id": "S8-FAMILY10",
+   "group": "FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Family history of thyroid disease?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-FAMILY11",
+   "group": "FAMILY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Is there a family history of diabetes in my record?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO4",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there any family history of malignancy?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "breast cancer"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO5",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Is there any cancer in my family history?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "breast cancer"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO6",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Which relative had breast cancer?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "mother"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE1",
+   "group": "ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any consolidation in the left middle zone?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE2",
+   "group": "ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there an opacity at the left base?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE3",
+   "group": "ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any right apical opacity?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE4",
+   "group": "ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any changes in the right upper lobe?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE5",
+   "group": "ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any lower lobe collapse on the left?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE6",
+   "group": "ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any bilateral lower zone shadowing?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE7",
+   "group": "ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any right-sided consolidation in the upper zone?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-ZONE8",
+   "group": "ZONE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Does my chest X-ray show something on the left side?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-LATERA1",
+   "group": "LATERAL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any osteoarthritis of the right knee on X-ray?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "left knee"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-LATERA2",
+   "group": "LATERAL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Was the right knee joint space reduced?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "medial joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-LATERA3",
+   "group": "LATERAL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any proximal tibia lesion on the left?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-LATERA4",
+   "group": "LATERAL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there distal femoral narrowing on the left?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-LATERA5",
+   "group": "LATERAL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any findings in both knees?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "medial joint space"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-LATERA6",
+   "group": "LATERAL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Was the left lung clear on the chest film?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO7",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any opacity in the right lower zone of the chest film?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "right lower zone"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO8",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What did the X-ray of the left knee report?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO9",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is the consolidation in the right lower zone?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "consolidation"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-CONTRO10",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any medial joint space narrowing in the left knee?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "medial"
+    ]
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-NO_STU1",
+   "group": "NO_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any MRI of the brain?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-NO_STU2",
+   "group": "NO_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What did the echocardiogram report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-NO_STU3",
+   "group": "NO_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any CT abdomen findings?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  },
+  {
+   "id": "S8-NO_STU4",
+   "group": "NO_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What did the shoulder X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "sealed"
+  }
+ ]
+}
