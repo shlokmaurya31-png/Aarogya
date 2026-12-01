@@ -256,6 +256,12 @@ export async function retrieve(access: AiAccess, input: { question?: string; vis
     const answered = plan.readers.every((r) => (r === "ALLERGIES" || r === "MEDICINES" ? asked.length > 0 : facts.some((f) => f.reader === r)));
     structured = [...facts.map(({ reader: _r, ...f }) => f), ...asked];
     if (plan.intent === "STRUCTURED_LOOKUP" && answered) {
+      // RAG Phase 7 (3a): the readers' facts pass the same subject check as retrieved passages ("urine sodium" is not
+      // answered by the serum sodium, a family history not by her own problem list): otherwise "no record", no model.
+      // Typed subjects only; an allergy lookup is answered by the list whatever the medicine asked about ("allergic to aspirin?").
+      if (input.question && subjectCovered(input.question, structured.map((f) => `${f.context}\n${f.text}`), { typedOnly: true, ignore: plan.readers.includes("ALLERGIES") ? ["MEDICINE"] : [] }) === false) {
+        return { structured: [], chunks: [], live: [], plan, answeredByReader: false, unsupported: false, topScore: null, threshold: await threshold0(), noRecord: true, space: spaceRef, candidateIds: [], usage };
+      }
       return { structured, chunks: [], live: [], plan, answeredByReader: true, unsupported: false, topScore: null, threshold: await threshold0(), noRecord: false, space: spaceRef, candidateIds: [], usage };
     }
   }

@@ -23,7 +23,8 @@ describe("the body-site rule", () => {
     expect(subjectCovered("Is my thyroid normal?", ["Lab result · TSH\nTSH 2.1 mIU/L"])).toBe(true);
     expect(subjectCovered("Any liver problem in my tests?", ["Lab result · ALT\nALT 34 U/L"])).toBe(true);
   });
-  it("a question in an Indic script is outside the rule (as before)", () => {
-    expect(subjectCovered("मेरे घुटने का एक्स-रे क्या दिखाता है?", cxr)).toBeNull();
+  it("RAG Phase 7 (3a): a question in an Indic script is inside the rule (a knee X-ray isn't the chest X-ray)", () => {
+    expect(subjectCovered("मेरे घुटने का एक्स-रे क्या दिखाता है?", cxr)).toBe(false);
+    expect(subjectCovered("मेरी छाती का एक्स-रे क्या दिखाता है?", cxr)).toBe(true);
   });
 });

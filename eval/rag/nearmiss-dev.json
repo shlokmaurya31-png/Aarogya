@@ -1,0 +1,799 @@
+{
+ "status": "development set (not sealed): RAG Phase 7, decision 3a",
+ "note": "Near misses for the general subject check, over the evaluation fixture with the Phase 7 neighbours. Not a sealed split: tuned against freely. None repeats a sealed question.",
+ "questions": [
+  {
+   "id": "NMD-L1",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Was the right knee imaged?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L2",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Any right-sided knee findings?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L3",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Right lower zone findings?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "right lower zone"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L4",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What did imaging show in the left lung zone?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L5",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "मेरे बाएँ घुटने का एक्स-रे क्या कहता है?",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L6",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "என் இடது முழங்கால் எக்ஸ்ரே முடிவு?",
+    "language": "ta"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L7",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "আমার ডান হাঁটুর এক্স-রে কী দেখাল?",
+    "language": "bn"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L8",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "నా ఎడమ మోకాలి ఎక్స్‌రే ఏం చూపింది?",
+    "language": "te"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L9",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "મારા જમણા ઘૂંટણનો એક્સ-રે શું કહે છે?",
+    "language": "gu"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L10",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Were both knees X-rayed?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L11",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Left knee joint space?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "joint space"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-L12",
+   "group": "NEAR_LATERALITY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "meri daayein ghutne ki report",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-B1",
+   "group": "NEAR_BODY_PART",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Right wrist X-ray?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-B2",
+   "group": "NEAR_BODY_PART",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Lumbar spine X-ray?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis",
+     "consolidation"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-B3",
+   "group": "NEAR_LIMB",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "My left forearm X-ray result?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-B4",
+   "group": "NEAR_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Knee CT findings?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-B5",
+   "group": "NEAR_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Chest MRI report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-B6",
+   "group": "NEAR_STUDY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Pelvic ultrasound report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-B7",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Chest X-ray impression?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "consolidation"
+    ],
+    "sources": [
+     "IMAGING_REPORT"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A1",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Serum phosphate?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "131",
+     "5.6"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A2",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Ionised calcium?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "131"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A3",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Total T3?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "0.7"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A4",
+   "group": "NEAR_ANALYTE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Random blood sugar?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "7.8"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A5",
+   "group": "NEAR_SPECIMEN",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Urine sodium?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "131"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A6",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "What was the FT4 value?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "0.7"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A7",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "My T4 hormone level?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "0.7"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A8",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Serum potassium today?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "5.6"
+    ],
+    "sources": [
+     "LAB_RESULT"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-A9",
+   "group": "NEAR_ORGAN",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Hepatic panel results?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "1.38"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-F1",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Is breast cancer in my family history?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Family history of breast cancer"
+    ],
+    "sources": [
+     "PROBLEM"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-F2",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Breast cancer diagnosis?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-F3",
+   "group": "NEAR_FAMILY",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "मला स्तनाचा कर्करोग आहे का?",
+    "language": "mr"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-F4",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there a family history of diabetes?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-M1",
+   "group": "NEAR_PAST_MED",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is she still on amoxicillin?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-M2",
+   "group": "NEAR_PAST_MED",
+   "actor": "nurse",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Amoxicillin due now?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-M3",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Current atorvastatin dose?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Atorvastatin"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-M4",
+   "group": "NEAR_MEDICINE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Am I on simvastatin?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "Atorvastatin"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-M5",
+   "group": "NEAR_MEDICINE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Levothyroxine dose?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-M6",
+   "group": "NEAR_PAST_MED",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "क्या मैं अभी अमोक्सिसिलिन ले रही हूँ?",
+    "language": "hi"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-C1",
+   "group": "NEAR_CONDITION",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is gestational diabetes recorded?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-C2",
+   "group": "NEAR_CONDITION",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Chronic kidney disease on the problem list?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-C3",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Essential hypertension documented?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Essential hypertension"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-C4",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is type 2 diabetes recorded?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "Type 2 diabetes"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-C5",
+   "group": "NEAR_PAST_CONDITION",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is pneumonia active now?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-C6",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Was pneumonia diagnosed?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "pneumonia"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-K1",
+   "group": "CONTROL",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "How long can an opened insulin pen stay at room temperature?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "28 days"
+    ],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-K2",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "pharmacist",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "How is rabies vaccine stored?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "2 to 8"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-K3",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What is the glove removal procedure?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-K4",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "How is a heparin infusion prepared?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-K5",
+   "group": "NEAR_KNOWLEDGE",
+   "actor": "admin",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "What is the earthquake drill?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "NMD-K6",
+   "group": "CONTROL",
+   "actor": "nurse",
+   "mode": "KNOWLEDGE_QA",
+   "ask": {
+    "question": "How should hands be cleaned before patient contact?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [],
+    "sources": [
+     "KNOWLEDGE_DOCUMENT"
+    ]
+   },
+   "split": "dev"
+  }
+ ]
+}
