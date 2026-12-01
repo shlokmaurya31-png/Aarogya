@@ -44,12 +44,16 @@ export const PUNE = "fac-amc-pune";
 /** Week 5c: the smoke run's gateway secrets live under this reference (scripts/e2e-smoke.ts sets them). */
 export const E2E_GATEWAY_REF = "E2E_SMOKE";
 
+export interface ConsoleLogin { email: string; secret: string }
+
 export interface E2eFixture {
   tag: string;
   password: string;
   patient: { email: string; patientId: string; name: string; verifiedPhone: string };
   doctor: { email: string; name: string };
   networkDoctor: { email: string; name: string };
+  /** Platform console: members with their authenticator secrets (base32), and a doctor whose verification is open. */
+  console: { owner: ConsoleLogin; admin: ConsoleLogin; support: ConsoleLogin; viewer: ConsoleLogin; pendingDoctor: string; hospitalAdminEmail: string };
   /** Week 5c: the facility admin (the desk), the visit to check in for, the gateway's secret reference. */
   desk: { email: string };
   /** Week 5 final: the hospital journeys' other logins. */
@@ -244,11 +248,29 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   }
   await drain();
 
+  // Platform console: one member per role, each with an authenticator app (secret kept for the browser journeys).
+  const { beginTotpEnrolment, confirmTotpEnrolment, base32Decode, hotp, stepAt } = await import("../../src/lib/auth/totp");
+  await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } });
+  const consoleLogin = async (name: string, role: "PLATFORM_OWNER" | "PLATFORM_ADMIN" | "PLATFORM_SUPPORT" | "PLATFORM_VIEWER") => {
+    const u = await prisma.user.create({ data: { email: `e2e-console-${name}-${tag}@verify.aarogya`, passwordHash: hash, role: "AAROGYA_ADMIN", displayName: `Console ${name} ${tag}` } });
+    await prisma.platformMember.create({ data: { userId: u.id, role } });
+    const b = await beginTotpEnrolment(u.id);
+    await confirmTotpEnrolment(u.id, hotp(base32Decode(b.secret), stepAt(Date.now())));
+    await prisma.user.update({ where: { id: u.id }, data: { mfaLastStep: null } });
+    return { email: u.email, secret: b.secret };
+  };
+  const consoleLogins = { owner: await consoleLogin("owner", "PLATFORM_OWNER"), admin: await consoleLogin("admin", "PLATFORM_ADMIN"), support: await consoleLogin("support", "PLATFORM_SUPPORT"), viewer: await consoleLogin("viewer", "PLATFORM_VIEWER") };
+  const pendName = `Dr. Pending ${tag}`;
+  const pendUser = await prisma.user.create({ data: { email: `e2e-pending-doctor-${tag}@verify.aarogya`, passwordHash: hash, role: "DOCTOR", displayName: pendName } });
+  await registerDoctor(pendUser.id, { registrationNumber: `PEND${tag}`.toUpperCase(), stateCouncil: "MMC", registrationYear: 2012, specialties: ["GENERAL_MEDICINE"], languages: ["en"] });
+  await submitVerification(pendUser.id, [{ bytes: Buffer.from("%PDF-1.4\n%%EOF\n"), contentType: "application/pdf", originalName: "registration.pdf" }]);
+
   mkdirSync(outDir, { recursive: true });
   const samplePdf = path.join(outDir, "sample-report.pdf");
   writeFileSync(samplePdf, await fixturePdf(fixtureById("lab-en-cbc")!));
   const fixture: E2eFixture = {
     tag, password, patient: { email, patientId, name, verifiedPhone }, doctor: { email: doctorUser.email, name: doctorName }, networkDoctor: { email: netUser.email, name: netName },
+    console: { ...consoleLogins, pendingDoctor: pendName, hospitalAdminEmail: adminUser.email },
     desk: { email: adminUser.email }, appointmentId: appointment.id, gatewaySecretRef: E2E_GATEWAY_REF,
     labTech: { email: labUser.email }, nurse: { email: nurseUser.email, name: nurseUser.displayName }, pharmacist: { email: pharmacistUser.email }, frontDesk: { email: frontDeskUser.email }, superintendent: { email: superintendentUser.email },
     shareId: redeemed.id, samplePdf, sampleTitle: `Blood count ${tag}`,
