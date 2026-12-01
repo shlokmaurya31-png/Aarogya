@@ -335,6 +335,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # RAG Phase 7: the secret scan reads the whole history.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -346,3 +349,11 @@ jobs:
 
       - name: ESLint
         run: npm run lint -- --max-warnings=0
+
+      # RAG Phase 7 (app-wide): a high or critical advisory with no fix-or-waiver record fails CI (security/audit-waivers.json).
+      - name: Dependency audit
+        run: npm run security:audit
+
+      # RAG Phase 7 (app-wide): no provider key, token, private key or remote database password in the tree or its history.
+      - name: Secret scan
+        run: npm run security:secrets

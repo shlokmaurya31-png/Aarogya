@@ -1,3 +1,4 @@
+import { cleanAnswerText } from "./sanitize";
 import { subjectCovered } from "./abstain";
 import { answerWithFailover, routeAnswer, type AnswerRoute } from "@/lib/ai/record/registry";
 import { assertTokenBudget, checkTokenBudgetAlerts, TOKEN_BUDGET_MESSAGE, TokenBudgetExceededError } from "./tokenBudget";
@@ -251,7 +252,9 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
   const byN = new Map([...prepared.originals.values()].filter((p) => givenNs.has(p.n)).map((p) => [p.n, { n: p.n, text: p.text, context: p.context } as SourceText]));
   const labels: Label[] = language === "en" ? ["approved document"] : ["approved document", "translated"];
   const out: OutSentence[] = [];
-  for (const s of answer.sentences as AnswerSentence[]) {
+  for (const raw of answer.sentences as AnswerSentence[]) {
+    // RAG Phase 7 (7.2): no link, citation marker or hidden character in an answer's text, whatever a document said.
+    const s = { ...raw, text: cleanAnswerText(raw.text) };
     if (!checkSentence(s, byN).ok) return finish("CITATION_INVALID", out, sources, extraLog);
     out.push({ text: s.text, citations: s.citations, kind: s.kind, labels: s.kind === "FACT" ? labels : [] });
   }

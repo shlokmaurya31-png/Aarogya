@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 import sharp from "sharp";
+import type * as SharpTypes from "sharp";
 import type { SupportedLanguage } from "../vocab";
 import { FIXTURE_PAGE_KEY } from "./build";
 import type { DocumentFixture } from "./types";
@@ -145,7 +146,7 @@ export async function renderFixturePage(f: DocumentFixture, pageNo = 1, opts: Re
   const rand = rng(`${f.id}#${pageNo}`);
   const fonts = fontChain(f);
   const ink = f.handwritten ? "#1d2a6e" : "#151515";
-  const layers: sharp.OverlayOptions[] = [];
+  const layers: SharpTypes.OverlayOptions[] = [];
   let y = PAGE.margin + 10;
   for (const [i, line] of page.lines.entries()) {
     // The facility header in print, even on a handwritten prescription pad.

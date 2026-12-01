@@ -1,3 +1,4 @@
+import { stripHidden } from "./sanitize";
 import type { RagAudience, RagCategory, RagOrigin, RagSensitiveCategory, RagSourceType } from "@prisma/client";
 import { sensitiveCategoryOf } from "./sensitivity";
 
@@ -86,7 +87,13 @@ function base(sourceType: RagSourceType, label: string, title: string, at: Date,
   };
 }
 
+/** RAG Phase 7 (7.2): every rendered source without hidden characters, before it is chunked and indexed. */
 export function renderSource(s: SourceInput): Rendered {
+  const r = renderSourceRaw(s);
+  return { ...r, title: stripHidden(r.title), context: stripHidden(r.context), sections: r.sections.map((x) => ({ ...x, ...(x.heading ? { heading: stripHidden(x.heading) } : {}), text: stripHidden(x.text) })) };
+}
+
+function renderSourceRaw(s: SourceInput): Rendered {
   switch (s.sourceType) {
     case "CLINICAL_NOTE": {
       const sections = jsonSections(s.content);

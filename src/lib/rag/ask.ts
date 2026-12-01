@@ -1,3 +1,4 @@
+import { cleanAnswerText } from "./sanitize";
 import { prisma } from "@/lib/db";
 import { resolveEffectiveInternal } from "@/lib/config/resolver";
 import { RecordAiUnavailableError, type AnswerSentence, type RecordSource } from "@/lib/ai/record";
@@ -395,7 +396,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   // (GUIDANCE, no fact), then the facts as recorded (values exactly as in the source, labelled translated).
   if (tokenEconomy() && retrieval?.answeredByReader && spec.audience === "STAFF" && !conversation) {
     const facts = masked.filter((m) => m.structured);
-    const lines: OutSentence[] = facts.map((f) => ({ text: f.text.replace(/\s*\n\s*/g, "; "), citations: [f.n], kind: "FACT", labels: labelsFor([srcOf.get(f.n)!], language) }));
+    const lines: OutSentence[] = facts.map((f) => ({ text: cleanAnswerText(f.text.replace(/\s*\n\s*/g, "; ")), citations: [f.n], kind: "FACT", labels: labelsFor([srcOf.get(f.n)!], language) }));
     if (lines.length && language !== "en") lines.unshift(guidance("fromRecords"));
     const byN0 = new Map(facts.map((f) => [f.n, { n: f.n, text: f.text, context: f.context } as SourceText]));
     if (lines.length && lines.every((l) => checkSentence({ text: l.text, citations: l.citations, kind: l.kind }, byN0).ok)) {
@@ -478,7 +479,9 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   const srcByN = new Map(sources.map((s) => [s.n, s]));
   const released: OutSentence[] = [];
   const out: OutSentence[] = upload ? [guidance("unconfirmed")] : [];
-  for (const s of answer.sentences as AnswerSentence[]) {
+  for (const raw of answer.sentences as AnswerSentence[]) {
+    // RAG Phase 7 (7.2): no link, citation marker or hidden character in an answer's text, whatever a source said.
+    const s = { ...raw, text: cleanAnswerText(raw.text) };
     const check = checkSentence(s, byN);
     if (!check.ok) {
       if (spec.audience === "PATIENT") return finish("CITATION_INVALID", [], sources, extra);

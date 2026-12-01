@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import type * as SharpTypes from "sharp";
 import type { DocumentStepError } from "@prisma/client";
 
 /**
@@ -122,7 +123,7 @@ function profile(xs: number[], ys: number[], width: number, height: number, tota
 
 /** Normalizes one page image (JPEG, PNG or WebP). Never modifies `bytes`. */
 export async function normalizePageImage(bytes: Buffer): Promise<NormalizedPage | Extract<DocumentStepError, "UNREADABLE" | "TOO_LARGE">> {
-  let meta: sharp.Metadata;
+  let meta: SharpTypes.Metadata;
   try {
     meta = await sharp(bytes, { limitInputPixels: false }).metadata();
   } catch {

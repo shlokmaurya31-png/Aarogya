@@ -1,0 +1,13 @@
+{
+  "note": "RAG Phase 7: npm audit waivers. A high or critical advisory with no fix that keeps the major version is waived here, each with a reason, an owner and a review date; scripts/check-npm-audit.ts fails CI on any other, and on a waiver past its review date.",
+  "waivers": [
+    {
+      "package": "prisma",
+      "advisories": ["@prisma/config", "deepmerge-ts", "effect"],
+      "severity": "high",
+      "reason": "Prisma 6's CLI configuration loader (deepmerge-ts stack exhaustion, effect ReDoS) runs only at build and migration time on our own configuration, never on request input; the query engine is unaffected. The fix is Prisma 7, a major migration (new client generation and configuration), planned separately.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-03-01"
+    }
+  ]
+}
