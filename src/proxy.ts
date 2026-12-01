@@ -1,3 +1,4 @@
+import { SESSION_COOKIE } from "@/lib/auth/sessionCookie";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
@@ -36,6 +37,10 @@ export function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
+  // A nonce makes every page render per request, which Next marks private. With no session the page holds nothing
+  // private: "no-cache" fetches it fresh (a new nonce) on every visit, and the service worker may keep a copy for
+  // offline use. A signed-in request keeps "private, no-store" (next.config.ts).
+  if (!request.cookies.has(SESSION_COOKIE)) response.headers.set("Cache-Control", "public, no-cache");
   return response;
 }
 
