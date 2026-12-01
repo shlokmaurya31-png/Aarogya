@@ -7,6 +7,7 @@ import { EmbeddingUnavailableError } from "@/lib/ai/embeddings";
 import { AiAccessError, resolveAiAccess, type AiAccess, type AiActor } from "./access";
 import { logRecordAccess } from "@/lib/sharing/accessLog";
 import { ADVISORY_LABEL, MODES, type AiMode } from "./modes";
+import { aiLanguageEnabled, languageOfAsk } from "@/lib/ai/languages";
 import { phrase } from "./phrases";
 import { retrieve, type LiveFact, type RetrievedChunk } from "./retrieve";
 import { patientSafety } from "./safety";
@@ -63,7 +64,7 @@ export function compactContextText(ctx: unknown): string | null {
   return text || null;
 }
 
-export type Outcome = "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "CITATION_INVALID" | "RATE_LIMITED" | "ERROR";
+export type Outcome = "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "CITATION_INVALID" | "RATE_LIMITED" | "ERROR" | "LANGUAGE_UNAVAILABLE";
 export type Label = "verified" | "patient-provided" | "imported" | "confirmed by proxy" | "translated" | "handwritten" | "not yet confirmed by you" | "approved document" | "pending clinical sign-off";
 
 export interface Citation {
@@ -325,6 +326,13 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
     const v = patientSafety(req.question);
     if (v === "URGENT") return finish("REFUSED_SAFETY", [fixed("emergency")], []);
     if (v !== "OK") return finish("REFUSED_SAFETY", [guidance("askCareTeam")], []);
+  }
+
+  // ── Step 4b (RAG Phase 7, 3b): AI Q&A in a language not yet switched on says so, in that language, and offers English. ──
+  const askLanguage = languageOfAsk(language, req.question);
+  if (!(await aiLanguageEnabled(askLanguage))) {
+    // The sentence itself offers English; the outcome tells a screen to show "Ask in English".
+    return finish("LANGUAGE_UNAVAILABLE", [{ text: phrase(askLanguage, "languageUnavailable"), citations: [], labels: [], kind: "GUIDANCE" }], []);
   }
 
   // ── Step 5: retrieval (the router's plan, the readers, the search; "no record" without a model). ──

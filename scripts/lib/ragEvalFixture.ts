@@ -4,6 +4,7 @@
  * Built through the services and the events the indexer consumes, so the
  * index is the one production would build. Every name and value is invented.
  */
+import { enableAiLanguagesForTests } from "./aiLanguages";
 import { prisma } from "../../src/lib/db";
 import { registerPatientAccount } from "../../src/lib/patient/selfRegistration";
 import { dispatchPendingDomainEvents } from "../../src/lib/events/dispatcher";
@@ -85,6 +86,8 @@ export async function drainEvents() {
 }
 
 export async function buildEvalFixture(tag: string): Promise<EvalFixture> {
+  // RAG Phase 7 (3b): the evaluation asks in every app language: switched on, as platform staff would, for the test.
+  await enableAiLanguagesForTests();
   const scope = await provisionEvalScope(tag);
   const F = scope.facilityId;
   const dept = await prisma.department.findFirstOrThrow({ where: { facilityId: F }, select: { id: true } });

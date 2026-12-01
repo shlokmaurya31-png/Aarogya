@@ -19,6 +19,7 @@
  *     test-mode payment gateway (secrets from this run's environment).
  * Import only after DATABASE_URL points at the smoke database.
  */
+import { enableAiLanguagesForTests } from "./aiLanguages";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -82,6 +83,8 @@ async function drain() {
 }
 
 export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
+  // RAG Phase 7 (3b): the journeys ask in every app language: switched on, as platform staff would, for the test.
+  await enableAiLanguagesForTests();
   registerAllConsumers();
   const tag = `${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
   const password = `Smoke-${tag}-pw1`;

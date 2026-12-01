@@ -1871,6 +1871,17 @@ export const EVENT_CONTRACTS: EventContract[] = [
     sensitivity: "LOW", producer: "offline nursing (recordClinicalSignOff: platform staff record the advisor's sign-off; the name and reference are audited)",
     payload: z.object({ signOffId: id, scope: z.string().min(1) }).strict(),
   }),
+  // RAG Phase 7 (3b) — per-language AI Q&A switches (platform staff; audited; on only with a recorded evaluation).
+  contract({
+    type: "AiLanguageEvaluationRecorded", version: 1, aggregateType: "AI_LANGUAGE", scope: "PLATFORM",
+    sensitivity: "LOW", producer: "AI languages (recordLanguageEvaluation: platform staff record an evaluation of one language, with its link)",
+    payload: z.object({ evaluationId: id, language: z.string().min(2).max(3) }).strict(),
+  }),
+  contract({
+    type: "AiLanguageSwitchChanged", version: 1, aggregateType: "AI_LANGUAGE", scope: "PLATFORM",
+    sensitivity: "LOW", producer: "AI languages (setLanguageSwitch: on only with an evaluation of that language)",
+    payload: z.object({ language: z.string().min(2).max(3), enabled: z.boolean(), evaluationId: id.nullable() }).strict(),
+  }),
   contract({
     type: "ClinicalSignOffRevoked", version: 1, aggregateType: "CLINICAL_SIGN_OFF", scope: "PLATFORM",
     sensitivity: "LOW", producer: "offline nursing (revokeClinicalSignOff: every ward's offline mode turns off)",

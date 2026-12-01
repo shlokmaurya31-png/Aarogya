@@ -12,6 +12,7 @@ import { mockRecordAnswer, contentWords } from "@/lib/ai/record/mock";
 import type { AiActor } from "./access";
 import { AskError, checkLimits, holdSlot, type AskHooks, type AskMeta, type AskResult, type Citation, type Label, type OutSentence, type Outcome } from "./ask";
 import { ADVISORY_LABEL } from "./modes";
+import { aiLanguageEnabled, languageOfAsk } from "@/lib/ai/languages";
 import { phrase } from "./phrases";
 import { activeSpace } from "./embed";
 import { candidateCounts } from "./candidates";
@@ -128,6 +129,11 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
     };
   };
   const guidance = (key: Parameters<typeof phrase>[1]): OutSentence => ({ text: phrase(language, key), citations: [], labels: [], kind: "GUIDANCE" });
+  // RAG Phase 7 (3b): knowledge Q&A in a language not yet switched on says so, in that language, and offers English.
+  const askLanguage = languageOfAsk(language, req.question);
+  if (!(await aiLanguageEnabled(askLanguage))) {
+    return finish("LANGUAGE_UNAVAILABLE", [{ text: phrase(askLanguage, "languageUnavailable"), citations: [], labels: [], kind: "GUIDANCE" }], []);
+  }
 
   // Route: operational questions and questions about a patient aren't answered here.
   const plan = await settle(routeQuestion(question, "KNOWLEDGE_QA"), { question, mode: "KNOWLEDGE_QA" }, permit);
