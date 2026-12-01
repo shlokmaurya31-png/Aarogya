@@ -29,7 +29,7 @@ const TIERS = [
     tagline: "Full context before hello.",
     features: [
       "Instant patient history on QR scan",
-      "AI clinical briefs (SOAP)",
+      "AI visit briefs, every line cited",
       "Real-time interaction alerts",
       "Digital prescriptions",
       "Analytics dashboard",

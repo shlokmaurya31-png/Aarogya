@@ -9,7 +9,11 @@ import { cn } from "@/lib/utils";
 const FAQS = [
   {
     q: "Is my health data safe?",
-    a: "Your record is encrypted with keys only you control. Even Aarogya cannot read it without your consent. Every access event is logged and visible to you, as required by the DPDP Act 2023.",
+    a: "You decide who else sees your record and for how long: a doctor you share it with, the family members you trust, each for what you choose. The hospital treating you sees what your care needs. Every access is logged where you can see it, and you can withdraw a share at any time.",
+  },
+  {
+    q: "Does the AI diagnose me?",
+    a: "No. It explains what your own record says, in plain language and your language, and every line points to its source. It never diagnoses, never suggests a dose or a treatment, and says \"no record\" rather than guess. Urgent symptoms get one fixed message: contact your doctor or call 112. You can turn your AI off at any time.",
   },
   {
     q: "Is it really free for patients?",

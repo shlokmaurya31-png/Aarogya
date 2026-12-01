@@ -20,26 +20,26 @@ const FEATURES = [
   },
   {
     icon: FlaskConical,
-    title: "Lab-verified, forgery-proof",
-    text: "Results flow straight from the lab's machines into your record with cryptographic provenance. No paper ever changes hands.",
+    title: "Verified, and labelled so",
+    text: "Results released by the lab are marked verified in your record. What you upload yourself stays labelled as yours until a clinician confirms it.",
     span: "lg:col-span-3",
   },
   {
     icon: BrainCircuit,
-    title: "AI that reads years in seconds",
-    text: "A clinical model fine-tuned on SNOMED CT summarizes eight years of records into a three-paragraph brief before the doctor says hello.",
+    title: "AI that cites the record",
+    text: "A visit brief before the doctor says hello, built only from the record, every line linked to its source. It says \"no record\" rather than guess.",
     span: "lg:col-span-2",
   },
   {
     icon: ShieldCheck,
     title: "You hold the keys",
-    text: "DPDP-compliant consent on every access. Even we can't read your data without you.",
+    text: "You choose who sees what, and for how long. Every access to your record is logged where you can see it.",
     span: "lg:col-span-2",
   },
   {
     icon: Languages,
     title: "Speaks your language",
-    text: "Hindi, Tamil, Telugu, Bengali, Kannada: reports explained in words you actually use.",
+    text: "The app in eleven Indian languages, Urdu right to left. AI explanations arrive in your language, labelled as explanations, never a diagnosis.",
     span: "lg:col-span-2",
   },
   {
