@@ -53,6 +53,7 @@
     "perf:seed": "tsx scripts/perf-gate.ts --fresh --seed-only",
     "perf:gate": "tsx scripts/perf-gate.ts",
     "perf:load": "tsx scripts/perf-load.ts",
+    "zap:baseline": "tsx scripts/zap-baseline.ts",
     "perf:mobile": "tsx scripts/e2e-smoke.ts --config=playwright.mobile.config.ts",
     "platform:bootstrap-owner": "tsx scripts/platform-bootstrap-owner.ts"
   },

@@ -284,6 +284,62 @@ jobs:
             test-results/
           if-no-files-found: ignore
 
+  # RAG Phase 8a: the OWASP ZAP baseline (passive scan) of the production build on synthetic data; every alert must be
+  # triaged in security/zap-triage.json (docs/SECURITY_TESTING.md).
+  zap-baseline:
+    name: ZAP baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: aarogya
+          POSTGRES_PASSWORD: aarogya
+          POSTGRES_DB: aarogya
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: "postgresql://aarogya:aarogya@localhost:5432/aarogya"
+      DIRECT_URL: "postgresql://aarogya:aarogya@localhost:5432/aarogya"
+      AUTH_SECRET: "ci-dummy-secret-not-used-for-anything-real-000000"
+      CLINICAL_DATA_MODE: synthetic
+      AI_PROVIDER: mock
+      ABDM_ENVIRONMENT: DISABLED
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Migrate and seed (synthetic)
+        run: npx prisma migrate deploy && npx tsx prisma/seed.ts
+
+      - name: Build
+        run: npm run build
+
+      - name: ZAP baseline
+        run: npm run zap:baseline
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-baseline
+          path: .zap-report/
+          if-no-files-found: ignore
+
   migration-drift:
     name: Migration drift
     runs-on: ubuntu-latest

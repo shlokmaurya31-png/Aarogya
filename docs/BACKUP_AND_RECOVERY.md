@@ -79,7 +79,9 @@ No backup contains these. Each lives in the deployment's environment (Vercel pro
 4. `prisma migrate deploy` and `migrate status`.
 5. Five gates against the restored database: enterprise tenancy, the AI switch, consent revocation, and the clinical-record and access/identity events.
 
-It writes `.verify-report/dr/drill-<time>.md` with each step's time. The latest result is in the PR description.
+It writes `.verify-report/dr/drill-<time>.md` with each step's time.
+
+**Latest (2026-12-02), on the perf seed** (one year of a 200-bed hospital): 351 tables, 2,904,417 rows, a 252 MB dump. Dump 30.0 s, restore 42.9 s, migrate 2.2 s, gates 4.6 s (91 checks, all passing): **1 min 22 s** in all, every table's row count identical. A production restore through Supabase adds its own time; the 4-hour RTO leaves room for that and for the checks in §2.
 
 ## 7. Migration testing
 

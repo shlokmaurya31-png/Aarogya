@@ -1,0 +1,10 @@
+{
+  "about": "RAG Phase 8a: triage of every alert the OWASP ZAP baseline raises (scripts/zap-baseline.ts, docs/SECURITY_TESTING.md). Keyed \"<rule id>:<alert name>\". FIXED entries fail the scan if they come back.",
+  "alerts": {
+    "10037:Server Leaks Information via \"X-Powered-By\" HTTP Response Header Field(s)": { "name": "X-Powered-By header", "decision": "FIXED", "reason": "next.config.ts poweredByHeader: false (2026-12-02)." },
+    "90004:Cross-Origin-Resource-Policy Header Missing or Invalid": { "name": "Cross-Origin-Resource-Policy missing", "decision": "FIXED", "reason": "Cross-Origin-Resource-Policy: same-origin on every response (next.config.ts, 2026-12-02)." },
+    "90004:Cross-Origin-Opener-Policy Header Missing or Invalid": { "name": "Cross-Origin-Opener-Policy not same-origin", "decision": "ACCEPTED", "reason": "Set to same-origin-allow-popups, not same-origin: a hospital's payment checkout (their own Razorpay account) may open a bank or UPI popup that must report back. Other origins still get no handle on our windows. Owner: Engineering lead; review when payments are redesigned." },
+    "90004:Cross-Origin-Embedder-Policy Header Missing or Invalid": { "name": "Cross-Origin-Embedder-Policy missing", "decision": "ACCEPTED", "reason": "COEP require-corp would block the payment checkout's cross-origin frame and script, and the app uses no cross-origin isolation feature (SharedArrayBuffer, high-resolution timers) that needs it. Owner: Engineering lead." },
+    "10055:CSP: style-src unsafe-inline": { "name": "CSP allows inline styles", "decision": "ACCEPTED", "reason": "React's style attributes and Next's injected styles need it. Scripts stay locked down: nonce-based script-src with strict-dynamic, no unsafe-inline for scripts, frame-ancestors 'none', object-src 'none' (src/proxy.ts). Inline style injection cannot run code. Owner: Engineering lead; revisit if Next supports style nonces end to end." }
+  }
+}
