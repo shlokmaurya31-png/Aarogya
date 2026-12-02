@@ -1,4 +1,5 @@
 import { cleanAnswerText } from "./sanitize";
+import { rerankBest } from "./lexicon";
 import { aiPaused } from "@/lib/platform/switches";
 import { subjectGate, traceAnswer } from "./subjectGate";
 import { answerWithFailover, routeAnswer, type AnswerRoute } from "@/lib/ai/record/registry";
@@ -165,7 +166,8 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
       usage.cacheHits += stats.embeddingHits;
       usage.embeddingTokens = stats.embedded ? countTokens(question, familyFor(space.embeddingModel)) : 0;
       const provider = embeddingProviderFor(space);
-      const reranked = found.length && provider.rerank ? await provider.rerank(question, found.map((h) => `${h.title}\n${h.sectionPath ?? ""}\n${h.text}`), permit) : found.map((h, index) => ({ index, score: h.score * 30 }));
+      // Decision 2d: a romanised question is also reranked by its concepts' names in each script (lexicon.ts rerankBest).
+      const reranked = found.length && provider.rerank ? await rerankBest(provider.rerank.bind(provider), question, found.map((h) => `${h.title}\n${h.sectionPath ?? ""}\n${h.text}`), permit) : found.map((h, index) => ({ index, score: h.score * 30 }));
       usage.rerankUnits = provider.rerank ? found.length : 0;
       best = reranked.length ? Math.max(...reranked.map((r) => r.score)) : -1;
       found = reranked.map(({ index, score }) => ({ ...found[index], score: score + (found[index].facilityWide ? 0 : 0.02) + (TYPE_AUTHORITY[found[index].documentType] ?? 0) }))
