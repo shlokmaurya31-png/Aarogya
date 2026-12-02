@@ -3,7 +3,8 @@
 import { StaffAi } from "@/components/ai/StaffAi";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { news2, NEWS2_STATUS, type Consciousness } from "@/lib/clinical/news2";
-import { dropFromOutbox, getDeviceId, loadPack, outbox, queue, savePack, setDeviceId, wipe, type OutboxCommand } from "@/lib/ward/store";
+import { dropFromOutbox, getDeviceId, loadPack, outbox, queue, savePack, setDeviceId, setUpOfflineUnlock, unlockStore, wipe, type OutboxCommand } from "@/lib/ward/store";
+import { offlineUnlockMessage, onlineUnlockSucceeded, refreshVerifier, unlockOffline } from "@/lib/ward/offlineUnlock";
 
 /**
  * Flagship 4c — the ward device app (docs/OFFLINE_NURSING_DESIGN.md §3–5, §13.4):
@@ -66,7 +67,7 @@ export function WardApp() {
 
   // Decision 2c: the screen lock. This session is bound to the registered tablet; after 5 minutes without a touch (or
   // when the server says it's locked) the screen locks until the nurse enters their password or authenticator code.
-  // Records already queued stay queued; unlocking needs the network (the server checks the password).
+  // Records already queued stay queued. Online the server checks the password; offline, decision 3c's verifier does.
   const LOCK_AFTER_MS = 5 * 60_000;
   const lastTouch = useRef(0);
   const [locked, setLocked] = useState(false);
@@ -84,12 +85,28 @@ export function WardApp() {
     const t = setInterval(() => { if (nurseName && Date.now() - lastTouch.current > LOCK_AFTER_MS) setLocked(true); }, 10_000);
     return () => { for (const e of events) window.removeEventListener(e, touch); clearInterval(t); };
   }, [nurseName, LOCK_AFTER_MS]);
+  // Decision 3c: with no network, the password is checked on the tablet (a verifier set at the last online sign-in or
+  // unlock), within the facility's offline limit; 5 wrong tries and it stays locked until it's back online.
+  const [unlocking, setUnlocking] = useState(false);
   async function unlock(e: React.FormEvent) {
-    e.preventDefault(); setUnlockError(null);
-    const body = /^\d{6}$/.test(unlockSecret.replace(/\s+/g, "")) ? { code: unlockSecret.replace(/\s+/g, "") } : { password: unlockSecret };
-    const r = await fetch("/api/hospital/offline/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
-    if (r?.ok) { setLocked(false); setUnlockSecret(""); lastTouch.current = Date.now(); return; }
-    setUnlockError(!r ? "Unlocking needs the network. Your records stay on this tablet." : r.status === 401 ? "Signed out: sign in again." : (await r.json().catch(() => null))?.error ?? "That didn't match.");
+    e.preventDefault(); setUnlockError(null); setUnlocking(true);
+    try {
+      const secret = unlockSecret;
+      const isCode = /^\d{6}$/.test(secret.replace(/\s+/g, ""));
+      const body = isCode ? { code: secret.replace(/\s+/g, "") } : { password: secret };
+      const r = navigator.onLine ? await fetch("/api/hospital/offline/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null) : null;
+      if (r?.ok) {
+        await onlineUnlockSucceeded(unlockStore);
+        if (!isCode) void setUpOfflineUnlock(secret);
+        setLocked(false); setUnlockSecret(""); lastTouch.current = Date.now(); return;
+      }
+      if (r) { setUnlockError(r.status === 401 ? "Signed out: sign in again." : (await r.json().catch(() => null))?.error ?? "That didn't match."); return; }
+      // No network: the offline check.
+      if (isCode) { setUnlockError("Offline, unlock with your password (codes need the network). Your records stay on this tablet."); return; }
+      const off = await unlockOffline(unlockStore, secret);
+      if (off.ok) { setLocked(false); setUnlockSecret(""); lastTouch.current = Date.now(); return; }
+      setUnlockError(offlineUnlockMessage(off));
+    } finally { setUnlocking(false); }
   }
 
   useEffect(() => {
@@ -112,6 +129,11 @@ export function WardApp() {
     if (!deviceId || !navigator.onLine) return;
     setBusy(true);
     try {
+      // Decision 3c: forget the offline unlock if the server says it's no longer good (password changed, revoked…).
+      await refreshVerifier(unlockStore, async (d, id) => {
+        const r = await fetch("/api/hospital/offline/verifier-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceId: d, verifierId: id }) }).catch(() => null);
+        return r?.ok ? !!(await r.json().catch(() => ({}))).valid : null;
+      });
       const items = await outbox();
       if (items.length) {
         const res = await fetch("/api/hospital/offline/sync", {
@@ -197,7 +219,7 @@ export function WardApp() {
             <input type="password" required value={unlockSecret} onChange={(e) => setUnlockSecret(e.target.value)} autoComplete="current-password" className="mt-1 w-full rounded-md border border-hairline bg-card px-3 py-2 text-[14px]" />
           </label>
           {unlockError ? <p role="alert" className="text-[12.5px] text-red">{unlockError}</p> : null}
-          <button type="submit" className="rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-ink">Unlock</button>
+          <button type="submit" disabled={unlocking} className="rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-50">{unlocking ? "Checking…" : "Unlock"}</button>
         </form>
       </main>
     );

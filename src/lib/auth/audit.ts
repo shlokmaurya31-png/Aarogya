@@ -550,6 +550,8 @@ export type AuditEventType =
   | "security.mfa.enabled"
   | "security.mfa.disabled"
   | "security.mfa.failed"
+  // Decision 3b: an authenticator setup reminder queued (7 days or 1 day before it is required).
+  | "security.mfa.reminderQueued"
   // Platform console: failed console sign-ins and the lockout.
   | "platform.console.signInFailed"
   | "platform.console.locked"
@@ -557,6 +559,9 @@ export type AuditEventType =
   | "security.session.wardBound"
   | "security.session.wardUnlocked"
   | "security.session.wardUnlockFailed"
+  // Decision 3c: offline unlock verifiers (issued after an online password check; refused otherwise).
+  | "security.session.wardVerifierIssued"
+  | "security.session.wardVerifierRefused"
   | "security.password.changed"
   | "security.password.resetRequested"
   | "security.password.reset"

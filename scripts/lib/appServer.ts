@@ -26,9 +26,17 @@ function freePort(): Promise<number> {
  * starts the app. `env` is added to the server's environment (e.g.
  * SMS_PROVIDER=outbox, or TZ for the time-zone gate).
  */
+/**
+ * RAG Phase 8a: under verify:all and verify:isolated the app is built once per run (PREBUILT_ENV set by the runner), and
+ * every gate's server starts from that build: it never rebuilds (a missing build is an error, not a rebuild).
+ */
+export const PREBUILT_ENV = "AAROGYA_GATES_PREBUILT";
+
 export async function startServer(env: Record<string, string> = {}, opts: { build?: boolean } = {}): Promise<{ base: string; child: ChildProcess; serverLog: () => string }> {
-  const build = opts.build ?? !process.argv.includes("--no-build");
-  if (build || !existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
+  const prebuilt = process.env[PREBUILT_ENV] === "1";
+  if (prebuilt && !existsSync(path.join(ROOT, ".next", "BUILD_ID"))) throw new Error("The run's build is missing (.next/BUILD_ID): verify:all builds once at its start; a gate never rebuilds.");
+  const build = !prebuilt && (opts.build ?? !process.argv.includes("--no-build"));
+  if (!prebuilt && (build || !existsSync(path.join(ROOT, ".next", "BUILD_ID")))) {
     console.log("Building the app (next build)…");
     const b = spawnSync(NEXT, ["build"], { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
     if (b.status !== 0) throw new Error(`next build failed:\n${(b.stdout + b.stderr).slice(-3000)}`);

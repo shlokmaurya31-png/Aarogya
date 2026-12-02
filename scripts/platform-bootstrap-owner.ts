@@ -11,6 +11,7 @@ import { prisma } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
 import { checkNewPassword } from "../src/lib/auth/passwordPolicy";
 import { recordConsoleAction } from "../src/lib/platform/audit";
+import { CLI_ACCOUNT_ACTION } from "../src/lib/platform/demoGuard";
 
 const arg = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined; };
 
@@ -30,6 +31,8 @@ async function main() {
   const weak = checkNewPassword(password, { email, names: [name] });
   if (weak) throw new Error(`Refusing the password: ${weak}`);
   const user = await prisma.user.create({ data: { email, passwordHash: await hashPassword(password), role: "AAROGYA_ADMIN", displayName: name } });
+  // Decision 3a: staging:check accepts only platform accounts this CLI created (this row says so).
+  await prisma.$transaction((tx) => recordConsoleAction(tx, { actor: null, action: CLI_ACCOUNT_ACTION, targetType: "User", targetId: user.id, reason: accountOnly ? "platform account, CLI" : "first owner's account, CLI", outcome: "DONE" }));
   if (!accountOnly) {
     await prisma.$transaction(async (tx) => {
       await tx.platformMember.create({ data: { userId: user.id, role: "PLATFORM_OWNER" } });

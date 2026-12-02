@@ -129,6 +129,8 @@ model User {
   /// Decision 2a: when this account's role first had to have an authenticator (its first sign-in after the rule): it
   /// has 14 days from then to enrol (src/lib/auth/mfaPolicy.ts).
   mfaRequiredSince DateTime?
+  // Decision 3b: the 7-day and 1-day reminders to set up the authenticator (email and in-app).
+  mfaReminders     MfaReminder[]
 
   /// Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): a console account's role. Only an AAROGYA_ADMIN account may
   /// hold one (a database trigger refuses any other).
@@ -12694,6 +12696,8 @@ model WardDevice {
 
   packs  WardPack[]
   leases DoseLease[]
+  /// Decision 3c: offline unlock verifiers issued to this tablet.
+  offlineVerifiers WardOfflineVerifier[]
 
   @@index([facilityId, status])
 }
@@ -13427,4 +13431,46 @@ model PlatformIncidentEntry {
   text         String
 
   @@index([incidentId, at])
+}
+
+/// Decision 3b (RAG Phase 8a): a reminder to set up the authenticator app before it's required: 7 days and 1 day before
+/// the due date. One row per user, kind and due date (so a sweep never sends one twice); it is also the in-app notice
+/// (shown in the banner until dismissed). No code, secret or address is stored.
+model MfaReminder {
+  id          String    @id @default(cuid())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  kind        String // "D7" | "D1"
+  dueBy       DateTime
+  createdAt   DateTime  @default(now())
+  emailSentAt DateTime?
+  dismissedAt DateTime?
+
+  @@unique([userId, kind, dueBy])
+  @@index([userId, dismissedAt])
+}
+
+/// Decision 3c (RAG Phase 8a): the offline screen unlock on a registered ward tablet. The server issues a per-device
+/// salt and the scrypt parameters (at least the server's own) after checking the nurse's password online; the TABLET
+/// derives and keeps the verifier (encrypted under its own key). No password, hash or verifier is stored here or ever
+/// sent: this row only says which issue is still good. It stops being good when it expires (the facility's offline
+/// limit), when the user's tokenVersion moves on (a password change, sign-out everywhere, role change or revocation),
+/// when the account is locked, when the device is revoked, or when a newer one replaces it.
+model WardOfflineVerifier {
+  id            String     @id @default(cuid())
+  device        WardDevice @relation(fields: [deviceId], references: [id])
+  deviceId      String
+  userId        String
+  facilityId    String
+  salt          String
+  logN          Int
+  r             Int
+  p             Int
+  keyLength     Int
+  tokenVersion  Int
+  issuedAt      DateTime   @default(now())
+  expiresAt     DateTime
+  replacedAt    DateTime?
+
+  @@index([deviceId, userId])
 }

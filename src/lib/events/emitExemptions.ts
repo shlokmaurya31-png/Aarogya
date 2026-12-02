@@ -122,6 +122,10 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/auth/loginPhones.ts#removeLoginPhone": { category: "ACCOUNT_SECURITY", reason: "5b follow-up: a work login's phone removed (it still counts for the same-human check); audited (security.loginPhone.removed), never an event" },
   // RAG Phase 7b (OWASP ASVS V2.7/V2.8, V3.3): session rows and the authenticator factor. Audited (security.session.*,
   // security.mfa.*), never events: an event must not carry a session, a factor or anything that opens an account.
+  "src/lib/auth/mfaReminders.ts#queueMfaReminder": { category: "ACCOUNT_SECURITY", reason: "decision 3b: an authenticator setup reminder (the in-app notice); audited (security.mfa.reminderQueued), never an event" },
+  "src/lib/auth/mfaReminders.ts#sendPendingMfaReminderEmails": { category: "ACCOUNT_SECURITY", reason: "decision 3b: marks a reminder's email sent; the reminder itself is the audited act" },
+  "src/lib/auth/mfaReminders.ts#dismissMfaReminder": { category: "ACCOUNT_SECURITY", reason: "decision 3b: the person dismisses their own in-app reminder; no reaction depends on it" },
+  "src/lib/hospital/offline/screenLock.ts#issueOfflineVerifier": { category: "ACCOUNT_SECURITY", reason: "decision 3c: which offline unlock issue is current for a ward tablet (no secret stored); audited (security.session.wardVerifierIssued), never an event" },
   "src/lib/auth/session.ts#createSession": { category: "ACCOUNT_SECURITY", reason: "a sign-in's session row (only the sha-256 of its id); the sign-in itself is the audited act" },
   "src/lib/auth/session.ts#destroySession": { category: "ACCOUNT_SECURITY", reason: "sign-out ends the session row; no event carries a session" },
   "src/lib/auth/session.ts#getSession": { category: "BOOKKEEPING", reason: "the session row's last-active time, at most once a minute (the idle timeout)" },

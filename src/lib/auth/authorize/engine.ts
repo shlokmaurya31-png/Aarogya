@@ -231,7 +231,21 @@ export async function authorizeAccess(
   // after consent let a stale-but-valid session probe consent state and
   // enumerate which patients have consent on file by comparing REQUIRE_CONSENT
   // against ALLOW. A stale session should learn nothing about the resource.
-  if (policy.requireStepUp) {
+  // Decision 3d: privilege changes and integration keys need a fresh authenticator code, not just a recent sign-in.
+  if (policy.requireStepUp && policy.stepUpFactor === "AUTHENTICATOR") {
+    const { getMfaProvider } = await import("./sessionControl");
+    const provider = getMfaProvider();
+    const state = actor.stepUpCode ? (await provider.verify(actor.userId, actor.stepUpCode)).state : (await provider.status(actor.userId)).state;
+    if (state !== "VERIFIED") {
+      return finish(request, deny("REQUIRE_STEP_UP_AUTH", {
+        policy: request.action,
+        reason: state === "NOT_CONFIGURED"
+          ? "This action needs an authenticator app. Set one up (Account → Authenticator app), then try again."
+          : "Enter a current code from your authenticator app to do this.",
+        deniedAt: "step-up", dataClass,
+      }), policy, options);
+    }
+  } else if (policy.requireStepUp) {
     const maxAge = policy.stepUpMaxAgeMs ?? DEFAULT_STEP_UP_MAX_AGE_MS;
     const age = actor.authAgeMs;
     // Unknown age is treated as too old: "we cannot tell how recently you

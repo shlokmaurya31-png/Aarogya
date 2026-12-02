@@ -11,9 +11,15 @@ const securityHeaders = [
   // Microphone: voice input in the AI assistant. Nothing uses camera/geolocation.
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  // RAG Phase 8a (the ZAP baseline, security/zap-triage.json): no other origin's window keeps a handle on ours (popups
+  // allowed: a hospital's payment checkout may open one), and no other origin may load our responses.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
 ];
 
 const nextConfig: NextConfig = {
+  // RAG Phase 8a (the ZAP baseline): no "X-Powered-By: Next.js".
+  poweredByHeader: false,
   // Platform console: in development, Next serves its own assets and live reload only to localhost unless told
   // otherwise; the console's host (ADMIN_HOST, e.g. 127.0.0.1) needs them too, or its pages never become interactive.
   // Development only (production ignores this setting).

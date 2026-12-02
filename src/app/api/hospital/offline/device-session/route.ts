@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { withApiErrors } from "@/lib/auth/rbac";
+import { NextRequest } from "next/server";
+import { UnauthorizedError, withApiErrors } from "@/lib/auth/rbac";
 import { getSession } from "@/lib/auth/session";
 import { requireNurse } from "@/lib/hospital/offline/actor";
 import { bindWardDevice } from "@/lib/hospital/offline/screenLock";
@@ -10,7 +10,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const nurse = await requireNurse(body?.facilityId);
     const s = await getSession();
-    if (!s?.sid) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+    // Thrown, not returned: withApiErrors would send a returned response as a 200 body.
+    if (!s?.sid) throw new UnauthorizedError();
     return bindWardDevice(nurse, s.sid, body?.deviceId);
   });
 }

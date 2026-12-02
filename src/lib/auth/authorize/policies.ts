@@ -207,6 +207,7 @@ export const ACTION_POLICIES: Record<string, ActionPolicy> = {
     requireFacility: true,
     breakGlassAllowed: false,
     requireStepUp: true,
+    stepUpFactor: "AUTHENTICATOR", // decision 3d
     auditDecision: true,
     description: "Grant a clinical privilege. Self-granting refused in the service.",
   },
@@ -313,6 +314,7 @@ export const ACTION_POLICIES: Record<string, ActionPolicy> = {
     requireFacility: true,
     breakGlassAllowed: false,
     requireStepUp: true,
+    stepUpFactor: "AUTHENTICATOR", // decision 3d
     auditDecision: true,
     description: "Change integration configuration for this facility.",
   },
@@ -322,6 +324,7 @@ export const ACTION_POLICIES: Record<string, ActionPolicy> = {
     requireFacility: true,
     breakGlassAllowed: false,
     requireStepUp: true,
+    stepUpFactor: "AUTHENTICATOR", // decision 3d
     auditDecision: true,
     description: "Enable an integration. Production additionally requires approval.",
   },
@@ -342,6 +345,7 @@ export const ACTION_POLICIES: Record<string, ActionPolicy> = {
     requireFacility: true,
     breakGlassAllowed: false,
     requireStepUp: true,
+    stepUpFactor: "AUTHENTICATOR", // decision 3d
     auditDecision: true,
     description: "Approve a facility's move to a live production environment. Checker half of maker/checker.",
   },

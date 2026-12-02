@@ -80,7 +80,8 @@ cp .env.staging.example .env.staging.local   # gitignored
 
 ```bash
 npm run staging:migrate                      # apply all migrations (prisma migrate deploy)
-STAGING_CONFIRM=yes npm run staging:seed     # demo data; refuses without STAGING_CONFIRM=yes
+# npm run staging:seed is REFUSED (decision 3a): demo accounts exist only on local databases.
+npm run platform:bootstrap-owner -- --email <you> --name "<name>"   # staging's first console owner (password on stdin)
 npm run staging:check                        # connectivity, version, migrations, pgvector
 ```
 

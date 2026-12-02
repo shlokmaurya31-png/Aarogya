@@ -113,6 +113,8 @@ export interface AuthorizationActor {
   departmentId?: string | null;
   /** Milliseconds since this session last authenticated, for step-up. */
   authAgeMs?: number | null;
+  /** Decision 3d: the authenticator code sent with this request for step-up (the x-aarogya-step-up-code header), unverified. */
+  stepUpCode?: string | null;
 }
 
 export interface AuthorizationResource {
@@ -192,6 +194,12 @@ export interface ActionPolicy {
   requireStepUp?: boolean;
   /** Maximum acceptable authentication age for step-up, in ms. */
   stepUpMaxAgeMs?: number;
+  /**
+   * Decision 3d (RAG Phase 8a): what step-up asks for. RECENT_SIGN_IN (the default): a sign-in within stepUpMaxAgeMs.
+   * AUTHENTICATOR: a fresh code from the actor's authenticator app with this request (each code is accepted once);
+   * without an authenticator app the action is refused until one is set up.
+   */
+  stepUpFactor?: "RECENT_SIGN_IN" | "AUTHENTICATOR";
   /** Should every decision be audited, not just denials? */
   auditDecision?: boolean;
   /** Human description, surfaced in the authorization matrix doc. */
