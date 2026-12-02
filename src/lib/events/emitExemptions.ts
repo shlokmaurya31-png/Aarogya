@@ -137,8 +137,7 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   // Decision 2c: the ward tablet's session lock (session rows, audited; never events).
   "src/lib/auth/session.ts#bindSessionToWardDevice": { category: "ACCOUNT_SECURITY", reason: "a session bound to a registered ward tablet (its screen lock); audited by the caller" },
   "src/lib/auth/session.ts#unlockWardSession": { category: "ACCOUNT_SECURITY", reason: "a ward tablet's session unlocked after the password or code; audited by the caller" },
-  "src/lib/hospital/offline/screenLock.ts#bindWardDevice": { category: "ACCOUNT_SECURITY", reason: "binds a nurse's session to a ward tablet; audited (security.session.wardBound)" },
-  "src/lib/hospital/offline/screenLock.ts#unlockWardTablet": { category: "ACCOUNT_SECURITY", reason: "the ward tablet's unlock; audited (security.session.wardUnlocked / wardUnlockFailed)" },
+  "src/lib/auth/session.ts#getSessionAllowingLock": { category: "BOOKKEEPING", reason: "reads a session's state for unlocking (its shared helper can refresh last-active time; this caller doesn't)" },
   "src/lib/platform/audit.ts#writeAuditRow": { category: "BOOKKEEPING", reason: "the platform audit row; every caller emits its PlatformActionRecorded event in the same transaction" },
   "src/lib/platform/signIn.ts#recordConsoleSignInFailure": { category: "ACCOUNT_SECURITY", reason: "failed console sign-ins counted, and the 30-minute lock; audited" },
   "src/lib/platform/signIn.ts#clearConsoleSignInFailures": { category: "ACCOUNT_SECURITY", reason: "a successful console sign-in clears the failure count" },
