@@ -1,7 +1,7 @@
 import type { PlatformRole, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
-import { verifyTotp } from "@/lib/auth/totp";
+import { stepUpVerified } from "@/lib/auth/authorize/sessionControl";
 import { logError } from "@/lib/safeLog";
 import { setLanguageSwitch } from "@/lib/ai/languages";
 import { recordClinicalSignOff, revokeClinicalSignOff } from "@/lib/hospital/offline/switch";
@@ -112,8 +112,9 @@ async function execute(kind: DangerousKind, p: P, by: { userId: string; role: Pl
   await recordOutside({ ...audit, outcome: "DONE" });
 }
 
+/** Decision 2b: step-up through the authenticator provider (sessionControl.ts), a fresh code each time. */
 async function freshCode(actor: ConsoleActor, code: unknown) {
-  if (typeof code !== "string" || !(await verifyTotp(actor.userId, code.replace(/\s+/g, "")))) throw new ConsoleError(403, "REAUTH", "Enter a current code from your authenticator app.");
+  if (!(await stepUpVerified(actor.userId, code))) throw new ConsoleError(403, "REAUTH", "Enter a current code from your authenticator app.");
 }
 
 async function notifyAll(subject: string, text: string) {

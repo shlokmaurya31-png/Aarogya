@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { getActionPolicy, listActionPolicies, relationshipSatisfies, ACTION_POLICIES } from "./policies";
 import { deny, allow, PURPOSES, DATA_CLASSES, RELATIONSHIPS, DECISIONS } from "./types";
@@ -225,19 +227,29 @@ describe("privacy workflow", () => {
   });
 });
 
-describe("MFA is never reported as verified", () => {
-  it("reports NOT_CONFIGURED from every method", async () => {
+describe("MFA: no stub ever reports success", () => {
+  // Decision 2b: step-up uses the real authenticator provider (TOTP). The rule kept: nothing reports VERIFIED without
+  // real verification. The unconfigured provider (an environment with none) still can't; the real one verifies codes
+  // against the account's own secret in the database (verify-postgres-step-up S1-S2 prove VERIFIED and FAILED there).
+  it("the provider in use is the authenticator, not a stub", () => {
     const p = getMfaProvider();
-    expect(p).toBe(unconfiguredMfaProvider);
-    expect((await p.status("u1")).state).toBe("NOT_CONFIGURED");
-    expect((await p.challenge("u1")).state).toBe("NOT_CONFIGURED");
-    expect((await p.verify("u1", "123456")).state).toBe("NOT_CONFIGURED");
+    expect(p).not.toBe(unconfiguredMfaProvider);
+    expect(p.name).toBe("totp");
   });
 
-  it("cannot return VERIFIED for any response, including a plausible one", async () => {
-    const p = getMfaProvider();
+  it("the unconfigured provider reports NOT_CONFIGURED and can never return VERIFIED, for any response", async () => {
+    const p = unconfiguredMfaProvider;
+    expect((await p.status("u1")).state).toBe("NOT_CONFIGURED");
+    expect((await p.challenge("u1")).state).toBe("NOT_CONFIGURED");
     for (const attempt of ["000000", "123456", "", "true"]) {
       expect((await p.verify("u1", attempt)).state).not.toBe("VERIFIED");
     }
+  });
+
+  it("the authenticator provider has no path to VERIFIED but the real code check", () => {
+    const src = readFileSync(path.join(__dirname, "sessionControl.ts"), "utf8");
+    const body = src.slice(src.indexOf("export const totpMfaProvider"), src.indexOf("export function getMfaProvider"));
+    expect(body.match(/state: "VERIFIED"/g)?.length).toBe(1);
+    expect(body).toMatch(/await verifyTotp\(userId[\s\S]{0,80}\n\s*\? \{ state: "VERIFIED"/);
   });
 });

@@ -1,4 +1,5 @@
 import { replacePasswordHash } from "@/lib/auth/credentials";
+import { stepUpVerified } from "@/lib/auth/authorize/sessionControl";
 import { notifyCredentialChange } from "@/lib/auth/credentialNotice";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const currentPassword = typeof body?.currentPassword === "string" ? body.currentPassword : "";
   const newPassword = typeof body?.newPassword === "string" ? body.newPassword : "";
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, passwordHash: true, email: true, displayName: true, legalName: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true, passwordHash: true, email: true, displayName: true, legalName: true, mfaEnabledAt: true } });
   // OWASP ASVS V2.1 (src/lib/auth/passwordPolicy.ts).
   const weak = checkNewPassword(newPassword, { email: user?.email, names: [user?.displayName, user?.legalName] });
   if (weak) return NextResponse.json({ error: weak }, { status: 400 });
@@ -35,6 +36,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Current password is incorrect." }, { status: 400 });
   }
 
+  // Decision 2b: changing one's own sign-in details: with an authenticator on, a fresh code too (not just the session).
+  if (user.mfaEnabledAt && !(await stepUpVerified(user.id, body?.code))) {
+    return NextResponse.json({ error: "Enter the current code from your authenticator app.", code: "STEP_UP_REQUIRED" }, { status: 403 });
+  }
   await replacePasswordHash(user.id, await hashPassword(newPassword));
   // Sign out every other device, then re-issue this device's cookie at the new version.
   await invalidateSessionsOnCredentialChange(user.id);

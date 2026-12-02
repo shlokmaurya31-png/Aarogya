@@ -128,6 +128,7 @@ export function ChangePasswordForm({ displayName, backHref }: { displayName: str
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -137,7 +138,7 @@ export function ChangePasswordForm({ displayName, backHref }: { displayName: str
     if (password !== confirm) return setError("New passwords don't match.");
     setBusy(true);
     setError(null);
-    const r = await post("/api/scholar-auth/password/change", { currentPassword: current, newPassword: password });
+    const r = await post("/api/scholar-auth/password/change", { currentPassword: current, newPassword: password, ...(code ? { code } : {}) });
     setBusy(false);
     if (r.ok) {
       setDone(true);
@@ -159,6 +160,9 @@ export function ChangePasswordForm({ displayName, backHref }: { displayName: str
           <input type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} className={inputClass} autoComplete="current-password" />
         </Field>
         <NewPasswordFields password={password} setPassword={setPassword} confirm={confirm} setConfirm={setConfirm} />
+        <Field label="Authenticator code (if you use an authenticator app)">
+          <input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} className={inputClass} autoComplete="one-time-code" />
+        </Field>
         {error && <p className="text-[12.5px] text-red">{error}</p>}
         {done && <p className="text-[12.5px] text-emerald">Password changed. Other devices have been signed out.</p>}
         <button type="submit" disabled={busy} className={buttonClass}>{busy ? "Saving…" : "Change password"}</button>
