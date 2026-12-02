@@ -126,3 +126,211 @@ Desktop first, working on a phone. Every screen passes axe and stays within the 
 3. Data-subject requests: today the product has closures, but no access or correction request flow. The Compliance queue shows closures and an empty request queue with its deadlines rule, until that flow exists.
 4. A passkey (WebAuthn) as an alternative to TOTP: the spec allows it, but it isn't built here (TOTP only).
 5. CI and deploy status: the console reads what CI writes to the repository's artifacts, not GitHub's API (no outbound calls). Live status needs a decision on a read-only token.
+
+---
+
+# Console 2: detailed metrics (platform/console-2)
+
+- **Status:** design, then built on branch `platform/console-2` (2026-12-03). Everything above still holds; this adds to it.
+- **Goal:** run the company from the console. Every number opens a detail view, with trends, comparison with the previous period, filters and CSV export.
+- **Where:** `/console` on `ADMIN_HOST`, as above (the spec says `/platform`, which is the public site's).
+
+## 8. Rules that don't change
+
+- **No clinical content, ever.** No record, upload, result, note, AI question or answer, consent contents, or a name next to anything about health. Patients appear as aggregate counts and as account status only (the support lookup stays as it is, §5.5).
+- **The console reads aggregates.** Every metric on these screens comes from the rollup tables (§10). The only reads of clinical or person tables are the rollup job's (server-side, counts only) and the existing support lookup. The console's own operational tables (pipeline, tickets, checklist, announcements, flags, costs, notes) hold no patient data and are read directly.
+- **Small-number suppression (§11)** on every breakdown, every screen and every export.
+- **Unchanged:** roles, the mandatory authenticator, step-up for dangerous actions, the two-person / 24-hour rule, the append-only audit with an event for every action, the console's own CSP, `ADMIN_HOST` only, and the canary crawl. Every new route and response joins the crawl.
+
+## 9. Metrics: definitions
+
+Every metric is a count or a sum per **bucket** (an hour or an India day) and per **dimension value**. A screen's period total is the sum of its days (or, for "active" metrics, computed over the whole period from the rollup's per-period rows; see the formula). Times are India time (`Asia/Kolkata`).
+
+| Metric | Formula (per day unless stated) | Source (read only by the rollup) | Dimensions |
+|---|---|---|---|
+| `orgs.byStatus` | organisations by status at the end of the day | `Organization.status` | status |
+| `hospitals.byStage` | organisations by pipeline stage at the end of the day | `PlatformLead.stage` (console's own table) | stage |
+| `doctors.verified` | doctor profiles with `verificationStatus = VERIFIED` at the end of the day | `DoctorProfile` | specialty, language, state |
+| `doctors.queue` | verification cases open at the end of the day, by age band (<2 d, 2–7 d, >7 d) | `DoctorVerificationCase` | ageBand |
+| `doctors.listed` | listed and verified profiles | `DoctorProfile.listed` | specialty, state |
+| `doctors.complete` | listed profiles with a specialty, a language, a qualification and an active location | `DoctorProfile` and relations | — |
+| `patients.accounts` | person accounts (role SELF) not ended, at the end of the day | `PersonAccount` | language, ageBand, state |
+| `patients.signups` | person accounts created that day | `PersonAccount.createdAt` | language, state |
+| `patients.active` | distinct patient users with a session seen that day (DAU); WAU and MAU are the same over 7 and 30 days, stored on the last day of each | `UserSession.lastSeenAt` (role PATIENT) | — |
+| `funnel.*` | of the persons who signed up that day: verified (an active patient link), first upload, a record confirmed, a first booking or share, a household created; each counted on the sign-up day | `PersonAccount`, `PersonPatientLink`, `PersonDocument`, `ExtractedFact`, `Appointment`, `RecordShare`, `Household` | step |
+| `cohort.retained` | of the week-W sign-ups, those active in week W+k (k = 0…12) | sign-ups and sessions | cohortWeek, weekOffset |
+| `households.*` | households open; members by type (adult, child, dependent adult); proxies (members acting for another) | `Household`, `HouseholdMember` | memberType |
+| `app.language` | person accounts by app language | `Person.preferredLanguage` | language |
+| `app.device` | sessions started that day by device class and OS (from the user agent, classified; the string itself is never kept) | `UserSession.device` | device, os |
+| `records.uploaded` | person documents uploaded | `PersonDocument.uploadedAt` | documentType |
+| `records.steps` | document processing steps finished, by step, language and outcome | `DocumentProcessingStep` | step, language, outcome |
+| `records.processingMs` | sum and count of upload-to-done times (the average is sum ÷ count) | `DocumentProcessing.startedAt/completedAt` | — |
+| `records.confirmed` / `records.conflicts` | extracted facts confirmed by the person; facts that conflicted with the record | `ExtractedFact` | — |
+| `records.failures` | failed processing by error code | `DocumentProcessingStep.error` | reason |
+| `ai.requests` | AI interactions | `AiInteraction` | mode, model, organisation, facility, outcome |
+| `ai.costMicroUsd` | sum of estimated cost | `AiInteraction.estimatedCostMicroUsd` | mode, model, organisation, facility |
+| `ai.tokens` | sum of input + output tokens | `AiInteraction` | organisation, facility |
+| `activity.*` | admissions, OPD encounters, check-ins, lab and imaging orders, invoices issued | `Admission`, `Encounter(type OPD)`, `Appointment(checked in)`, `LabOrder`, `Invoice` | organisation, facility |
+| `bookings.*` | appointments booked; no-shows | `Appointment` | facility |
+| `directory.noResult` | directory searches with no result (specialty, language, city only) | `DirectorySearchMiss` (new; written by the directory) | specialty, language, city |
+| `signins.failed` | failed sign-ins (Phase 8b) | `FailedSignIn` | surface, reason |
+| `outbox.backlog` | events waiting at the hour, per lane | `DomainEventOutbox` | lane |
+| `db.bytes` | database size at the hour | `pg_database_size` | — |
+
+KPI tiles (Overview) and their sources:
+- **Hospitals:** live / pilot / onboarding from `hospitals.byStage`.
+- **Active doctors:** from `doctors.verified`.
+- **Patients:** patient accounts and weekly active patients from `patients.*`.
+- **Records uploaded:** from `records.uploaded`.
+- **AI:** questions and cost from `ai.*`.
+- **Error rate:** dead letters ÷ events processed, from the outbox rollup; request error rate is entered from Vercel (§14 i).
+- **Open incidents:** `PlatformIncident`.
+- **Launch blockers:** checklist items blocking launch, from `LaunchItem`.
+
+Each tile shows the period's value, the previous period's value and the change.
+
+## 10. Rollups
+
+- **Tables.**
+  - `PlatformMetricDaily(metric, day, dimKey, dims json, value bigint, sum bigint?)` and `PlatformMetricHourly(metric, hour, dimKey, dims, value)`.
+  - Each is unique on (metric, bucket, dimKey).
+  - `dimKey` is the dimensions' canonical JSON.
+  - Counts and sums only. **No column, key or dimension value holds a person, patient, user or account id**; a dimension is a category (mode, language, state, stage…) or an organisation or facility id. A unit test rejects any metric definition with an id-shaped dimension other than organisation and facility, and a gate scans every row.
+- **Computed, not incremented.** A bucket's rows are recomputed from the source for that bucket and replace what was there (upsert of absolute values; dimension values that vanished are deleted). So a re-run, a redelivered event or a backfill changes nothing.
+- **The job:** a `MetricsRollupRequested` event, emitted by the tick each hour and processed on the **bulk lane** (after live events).
+  - Its consumer recomputes the current and previous hour, today and yesterday.
+  - `npm run metrics:backfill -- --from <date>` recomputes every day from a date, in order, resumably.
+- **Freshness:** the console shows "as of" the newest bucket.
+
+## 11. Small-number suppression
+
+- **The rule:**
+  - In any breakdown, a count from 1 to 4 shows as "<5".
+  - Zero shows as 0.
+  - If exactly one cell in a breakdown is suppressed and the total is shown, the next-smallest cell is suppressed too, so no cell can be worked out by subtraction.
+  - Sums that come from a suppressed count (cost, tokens) are suppressed with it.
+  - Totals of a breakdown with fewer than 5 overall show "<5".
+- **Where it applies:**
+  - Every console view and every CSV export, by one function (`src/lib/platform/metrics/suppress.ts`), applied server-side before anything leaves the server.
+  - Charts get the suppressed values; a suppressed point is drawn as missing, with "<5" in the table view.
+- **What it doesn't apply to:**
+  - Platform-operational numbers about the company itself (hospitals in the pipeline, platform staff, incidents, tickets, costs, outbox, database size).
+  - It does apply to everything about patients and doctors.
+
+## 12. Shared features (every screen)
+
+- **Time range:** today, 7 days, 30 days, 90 days, 12 months or a custom range, always with the previous period of the same length for comparison.
+- **Filters:** organisation, facility, state or city, language and role, where the metric has that dimension. Ranges and filters live in the URL, so a view can be shared.
+- **Charts:** charts (recharts), each with a "table" toggle showing the same suppressed data.
+- **Drill-down:** every number links to its detail page.
+- **CSV export:** exports what's on screen: aggregates only, already suppressed. Each export needs a typed reason and is recorded in the console's audit log, with its event.
+- **Saved views:** each member can save a screen, its range and its filters under a name.
+- **Global search:** hospitals, facilities, doctors (by name or registration, professional data only), platform staff, settings and screens. **Never patients**: the support lookup stays separate.
+- **Usability:** keyboard shortcuts (`/` search, `g` then a letter to go to a screen, `?` help); light and dark mode; works on a phone.
+
+## 13. Console-owned tables (no patient data)
+
+| Table | What it holds |
+|---|---|
+| `PlatformLead`, `PlatformLeadEvent` | The hospital pipeline: stage, owner, next step, due date, notes, hospital-side business contacts; every stage change. |
+| `PlatformNote` | The team's notes on a hospital. |
+| `LaunchItem`, `LaunchItemEvent` | The launch trackers (§14 h): pre-launch checklist, ASVS fails, clinical sign-off, native-speaker review, legal, external applications, real-provider steps. Each item has an owner, due date, status, a blocking flag, an evidence link and a progress %. |
+| `SupportTicket`, `SupportTicketEvent` | Internal tickets: by hospital or account id, never clinical content. |
+| `Announcement` | Draft, preview and send to hospital admins (in-app and email). Sending to every hospital is dangerous (two-person). |
+| `FeatureFlag`, `FacilityFeature` | Per-hospital rollout. Flags marked dangerous keep the two-person rule. |
+| `CostEntry` | Monthly cost by component, entered or imported by owners. AI cost comes from the rollup. |
+| `ConsoleSavedView` | A member's saved views. |
+
+Every change to these is a console action: role-checked, written to the append-only audit log, with its event.
+
+## 14. Screens
+
+- **a. Overview.**
+  - The KPI tiles (§9) with trend sparklines and change against the previous period.
+  - An alerts strip: failed-sign-in alerts (Phase 8b), dead letters, outbox lag, AI budgets near their limit, demo accounts present, incidents open, and dangerous actions pending.
+- **b. Hospital page** (per organisation and facility).
+  - Onboarding stage and timeline (from the pipeline); staff counts by role; authenticator enrolment progress.
+  - Activity trends (admissions, OPD visits, check-ins, orders, bills); AI usage, cost and token-budget use.
+  - Switches and status: the per-facility AI switch, offline-ward status, integrations status.
+  - Knowledge documents: counts, pending approvals and ingestion failures.
+  - People and history: support tickets, the audit trail of console actions on it, and the team's notes.
+- **c. Pipeline (CRM).**
+  - Stages: lead → contacted → demo → pilot agreed → onboarding → live → paused / churned.
+  - Each lead has an owner, next step, due date, notes, and hospital-side business contacts.
+  - Board and list views, with stage-change history.
+  - Moving to **live** needs the onboarding checklist complete.
+- **d. Growth and patients:**
+  - the funnel;
+  - weekly cohorts and retention;
+  - DAU / WAU / MAU;
+  - households and proxies;
+  - language mix;
+  - device and OS mix;
+  - an India map by state.
+  All suppressed.
+- **e. Doctors:**
+  - verification queue with ageing;
+  - doctors by specialty, language, city and state;
+  - booking volume and no-show rate;
+  - profile completeness;
+  - directory searches with no result.
+- **f. Records pipeline:**
+  - uploads per day;
+  - OCR, translation and extraction success by language and document type;
+  - average processing time;
+  - confirmation and conflict rates;
+  - failure reasons.
+- **g. AI and quality:**
+  - usage and cost by mode, model, organisation and facility;
+  - budgets;
+  - provider health;
+  - abstention and refusal rates;
+  - the full evaluation history as charts (`runs.json`, the dev reports and `real-runs.json`);
+  - per-language switches with their evaluations;
+  - per-facility switches.
+- **h. Launch readiness.** Trackers (`LaunchItem`):
+  - the pre-launch checklist;
+  - ASVS fails;
+  - clinical sign-off;
+  - native-speaker review per language, with progress;
+  - legal review;
+  - external applications;
+  - the real-provider plan's steps.
+  Owners and admins edit them; every edit is audited.
+- **i. Infrastructure and cost:**
+  - monthly cost by component against budget, with a forecast (`docs/COST_BENCHMARK.md` as the starting forecast);
+  - database size and growth; storage used;
+  - outbox backlog per lane; p95 latency and error trends (imported);
+  - deploy history; the last restore drill.
+- **j. Support:**
+  - tickets with status, owner, SLA ageing, linked hospital and tags;
+  - patient tickets show account status only.
+- **k. Communications:**
+  - announcements to hospital admins, sent in-app and by email;
+  - sending to all is two-person;
+  - maintenance notices are linked to maintenance mode.
+- **l. Team:**
+  - platform staff, roles, last active, authenticator status;
+  - pending invites;
+  - the activity feed per person.
+- **m. Releases and flags:**
+  - per-hospital feature rollout, audited;
+  - flags marked dangerous are two-person.
+
+## 15. Gates
+
+- **Rollups:**
+  - a re-run changes nothing;
+  - no rollup row holds an id of a person, patient, user or account;
+  - a backfill equals the incremental result.
+- **Suppression:** every breakdown on every screen and export, including the subtraction case.
+- **The canary crawl:** every new page, API response and CSV export.
+- **Pages and performance:** axe on every screen; perf:gate budgets for the heaviest screens at perf-seed volume.
+- **Browser journeys:**
+  - drill-down from an overview tile to a hospital page;
+  - moving a pipeline lead to pilot;
+  - a suppressed "<5" breakdown;
+  - a CSV export (audited, suppressed);
+  - an announcement needing a second approver;
+  - a checklist item updated;
+  - a viewer who can see everything and change nothing.
