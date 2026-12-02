@@ -32,7 +32,8 @@ const tsx = (args: string[], env: Record<string, string | undefined>, input?: st
 
 async function main() {
   const local = process.env.DATABASE_URL!;
-  const remote = "postgresql://aarogya:aarogya@db.staging-not-real.invalid:5432/postgres";
+  // A host under .invalid (RFC 2606: can never resolve), no credentials: the guard reads only the host.
+  const remote = "postgresql://db.staging-not-real.invalid:5432/postgres";
   const usersBefore = await prisma.user.count();
 
   // ── D1 ──

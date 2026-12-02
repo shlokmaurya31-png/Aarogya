@@ -13,7 +13,7 @@
  * Reports: .zap-report/report.html, report.json, triage.md. In CI: the "ZAP baseline" job.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 
@@ -32,6 +32,8 @@ async function main() {
     if (!v || !["localhost", "127.0.0.1"].includes(new URL(v).hostname)) throw new Error(`${k} must point at a local database (the scan runs only against this machine).`);
   }
   mkdirSync(OUT, { recursive: true });
+  // ZAP's container runs as its own non-root user: it must be able to write its report here (CI runners own the folder).
+  chmodSync(OUT, 0o777);
   if (process.argv.includes("--build") || !existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
     const b = spawnSync(NEXT, ["build"], { cwd: ROOT, stdio: "inherit" });
     if (b.status !== 0) throw new Error("next build failed");
@@ -51,7 +53,7 @@ async function main() {
     const z = spawnSync("docker", ["run", "--rm", "--add-host=host.docker.internal:host-gateway", "-v", `${OUT}:/zap/wrk:rw`, "-t", IMAGE,
       "zap-baseline.py", "-t", target, "-m", "2", "-J", "report.json", "-r", "report.html", "-I"], { cwd: ROOT, encoding: "utf8", timeout: 1_200_000 });
     const minutes = ((Date.now() - t0) / 60_000).toFixed(1);
-    if (!existsSync(path.join(OUT, "report.json"))) throw new Error(`ZAP produced no report (exit ${z.status}):\n${(z.stdout + z.stderr).slice(-2000)}`);
+    if (!existsSync(path.join(OUT, "report.json"))) throw new Error(`ZAP produced no report (exit ${z.status}${z.error ? `, ${z.error.message}` : ""}):\n${(z.stdout + z.stderr).slice(-2000)}`);
     const report = JSON.parse(readFileSync(path.join(OUT, "report.json"), "utf8")) as { site: { alerts: { pluginid: string; name: string; riskcode: string; count: string; instances: { uri: string }[] }[] }[] };
     const alerts = report.site.flatMap((s) => s.alerts);
     const triage = JSON.parse(readFileSync(path.join(ROOT, "security", "zap-triage.json"), "utf8")) as { alerts: Triage };

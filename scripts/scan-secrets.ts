@@ -25,7 +25,10 @@ const PATTERNS: [string, RegExp][] = [
   ["database URL with a password (non-local host)", /\bpostgres(?:ql)?:\/\/[^:\s/@]+:[^@\s]{6,}@(?!(?:localhost|127\.0\.0\.1|\[::1\]|postgres|db)(?:[:/"'\s]|$))[A-Za-z0-9.-]+/],
 ];
 // Placeholders and fixtures: documented examples, test-only values, and this scanner's own patterns.
-const ALLOW = [/your[-_]?(key|token|secret)/i, /:<[A-Za-z0-9_-]+>@/, /<[A-Z_]+>/, /x{6,}/i, /\*\*\*/,
+const ALLOW = [/your[-_]?(key|token|secret)/i,
+  // A host under the reserved .invalid top-level domain (RFC 2606: it can never resolve), as test inputs use: no URL
+  // there can be a working credential.
+  /@[a-z0-9.-]+\.invalid(?::\d+)?\//i, /:<[A-Za-z0-9_-]+>@/, /<[A-Z_]+>/, /x{6,}/i, /\*\*\*/,
   // A PEM header with a tiny inline body (a test input proving PEM material is refused), never a real key.
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\n|\s)*[A-Za-z0-9+/=]{0,63}(?:\\n|\s)*-----END [A-Z ]*PRIVATE KEY-----/];
 
