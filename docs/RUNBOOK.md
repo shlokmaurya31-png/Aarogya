@@ -1,0 +1,105 @@
+# Runbook
+
+RAG Phase 8a. How to deploy, roll back, handle an incident, rotate keys, check the system each day, and use the kill switches. Written for whoever is on call; the platform console (`/console`, on the admin host only) is where most of it happens.
+
+Related: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) (restores), [MONITORING.md](MONITORING.md) (what pages you), [PLATFORM_CONSOLE_DESIGN.md](PLATFORM_CONSOLE_DESIGN.md) (the console's rules), [STAGING_SUPABASE.md](STAGING_SUPABASE.md).
+
+## 1. Rules that always apply
+
+- Every dangerous console action needs a fresh authenticator code, and a second person (or the 24-hour wait with notice) where the design says so. Nobody works around this in an incident; the AI kill switch and maintenance mode are deliberately one-person and immediate.
+- No patient data in tickets, chat or logs. Refer to a person by their record's id, never by name or number.
+- `main` changes only through a merged pull request. No hotfix is pushed to `main` directly.
+- The real-data switch and the per-provider PHI flags stay off until the pre-launch checklist says otherwise.
+
+## 2. Deploy
+
+1. The pull request is green in CI (Test & Build, Browser smoke, Integrity gates, Scale gates, Migration drift, Lint) and approved.
+2. **Migrations first**, if the release has any. Every migration is additive, so the old app keeps working on the new schema:
+   `npm run staging:migrate` (staging) or `prisma migrate deploy` with the production direct URL, from the release's commit. `prisma migrate status` must then say up to date.
+3. **Merge**; Vercel deploys `main` to production. Watch the deployment finish in Vercel.
+4. **Check** (5 minutes): the console's System health page (outbox backlog and its oldest waiting event, dead letters, lanes); Vercel's observability for error rate and latency; one synthetic sign-in on the hospital portal and the patient portal.
+5. Record the release in the console (Incidents → note, or the release log) with the commit.
+
+## 3. Roll back
+
+**The app** (most problems): Vercel → Deployments → the previous production deployment → Promote (instant rollback). Because migrations are additive, the previous app runs on the newer schema.
+
+**A migration** (rare): don't reverse it by hand first. Roll the app back, then decide with [MIGRATION_ROLLBACK.md](MIGRATION_ROLLBACK.md): most additive migrations can be left in place; a reversible one can be undone with its listed SQL once nothing uses it; anything else is a restore ([BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) §2).
+
+**A bad data change**: point-in-time restore. Never "fix" clinical rows with ad-hoc SQL; corrections go through the app, so they are audited and emitted as events.
+
+## 4. Incident response (with the console)
+
+1. **Open an incident** in the console (Incidents → New): what's seen, when it started, severity. It timestamps every step and is the record afterwards.
+2. **Contain**, with the narrowest switch that works:
+   - AI giving wrong or unsafe answers, a suspected AI leak, or a provider misbehaving: **Switches → Pause AI**. Immediate, one person, on the next request. Every AI path refuses; the record and everything else keep working.
+   - A data leak or abuse through an account: lock it from the console (a hospital admin: People → Lock; a patient: Patient accounts → Lock), which ends its sessions at once. Other staff accounts are locked or removed by their hospital's admin. A whole hospital: suspend the organisation (Hospitals; a dangerous, two-person action).
+   - Wider damage, or a restore coming: **maintenance mode** (Switches): sign-in refused to all but console staff, AI paused.
+   - An integration sending bad data: disable it from the hospital's integration screen (disabling needs no authenticator code: the fail-safe direction is never obstructed).
+3. **Investigate** with the console's Security page (failed sign-ins, lockouts, console audit) and System health. The audit logs are append-only; nobody can edit them, including you.
+4. **Recover**: roll back (§3), or restore. Resuming AI is two-person: a second owner approves.
+5. **Tell**: hospitals affected (their admin), and if personal data was involved, the data-protection officer, for the DPDP Act notification duties. Notify within the time the law and our contracts set; the incident record holds the timeline.
+6. **Close** with a short write-up in the incident: cause, what was lost or exposed, what changes.
+
+## 5. Key rotation
+
+General: add the new value in Vercel (Production and Preview), redeploy, confirm, then revoke the old one at its provider. Every key, its effect if lost or leaked, and where it lives: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) §4.
+
+### `AUTH_SECRET`: read this before rotating
+
+`AUTH_SECRET` signs sessions and password-reset links, **and every authenticator app's secret is encrypted under a key derived from it** (`src/lib/auth/totp.ts`: HKDF-SHA256, label `aarogya-mfa-totp-v1`). Rotating it:
+
+- signs every user out (session cookies stop verifying);
+- invalidates outstanding password-reset links;
+- **breaks every enrolled authenticator**: the stored secrets can no longer be decrypted, so codes fail. Each person must remove and set up their authenticator again. The roles that require one (platform staff, hospital admins, medical superintendents, quality leads, doctors, pharmacists) can't sign in until they do; console members can't use the console at all;
+- the platform's first owner can only re-enrol through sign-in and the console's enrolment step, so do the console owners first.
+
+**So**: rotate `AUTH_SECRET` only when it may have leaked. Before: tell hospital admins (a planned window), and have every console owner ready to re-enrol. After: clear each enrolled user's authenticator (it's unreadable anyway) so they get the enrolment step, not a failing code step. A tool to re-encrypt the TOTP secrets from the old key to the new one, so a planned rotation keeps everyone's authenticator, is an open item.
+
+### Others
+
+- `CRON_SECRET`: update in Vercel and in pg_cron's `cron/tick` job in the same change.
+- Database password: Supabase → Database → Reset password; update `DATABASE_URL` and `DIRECT_URL`; redeploy.
+- `STORAGE_S3_*`: create new S3 keys in Supabase, deploy, revoke the old.
+- Provider keys (`ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `RESEND_API_KEY`): new key, deploy, revoke the old.
+- A hospital's `RAZORPAY_*` keys are theirs; they rotate them in their Razorpay dashboard and update them on their payments screen.
+
+## 6. On-call checks
+
+**Daily** (10 minutes, console):
+
+- Console System health: outbox backlog and the oldest waiting event, dead letters, lanes, database size; Vercel: error rate and p95 latency. Anything past its alert line (MONITORING.md) is an incident.
+- Security: failed sign-ins and lockouts since yesterday; any console lockout.
+- Approvals: pending two-person and 24-hour actions; nothing waits unexplained.
+- The red "demo account present" alert must not show on staging or production.
+- AI: spend against budget; refusals and degraded-mode answers.
+
+**Weekly**:
+
+- The newest backup and PITR window in Supabase are where they should be; the nightly Storage copy ran.
+- `npm audit` findings and the waivers in `security/audit-waivers.json` (each has an owner and a review date).
+- Authenticator enrolment: who in a required role is still in their 14-day window.
+
+**Monthly**: a restore rehearsal on staging (BACKUP_AND_RECOVERY.md); review console membership (remove leavers).
+
+## 7. Kill switches
+
+| Switch | Where | Who | Effect | Undo |
+|---|---|---|---|---|
+| Pause AI | Console → Switches | One console member, immediately | Every AI path refuses on the next request; record and app keep working | Resume: two people |
+| Maintenance mode | Console → Switches | Console owner or admin | Sign-in refused to all but console staff; AI paused; open sessions continue | Off from Switches (audited) |
+| Real-data switch | Console → Switches **and** `AI_REAL_DATA_ENABLED` | Two people, plus the deploy | Off: AI sees synthetic data only | Stays off until launch |
+| PHI per provider | Console → Switches **and** `AI_PHI_ALLOWED_<PROVIDER>` | Two people, plus the deploy | Off: that provider never receives patient data | Stays off |
+| An integration | Hospital portal → Integrations → Disable | Hospital admin | Stops that exchange; no authenticator code needed | Enable: a fresh authenticator code |
+| A hospital admin's or patient's account | Console → People / Patient accounts → Lock | Console admin | Sign-in refused, sessions end; any ward-tablet offline unlock ends at next sync | Unlock: console |
+| A ward tablet | Hospital portal → Ward devices → Revoke | Hospital admin | The tablet can't sync; its offline unlock ends at next sync | Register again |
+
+## 8. RAG operations
+
+- **Provider outage** (Anthropic, Voyage): the gateway falls back to degraded mode on its own; the console's AI page shows it. If answers look wrong rather than absent, pause AI (§7).
+- **Dead letters** (failed events): the console's System health counts them; the hospital's enterprise events screen lists each with its consumer and error, and retries or replays it (audited) once the consumer is fixed. Never delete one by hand.
+- **A failed knowledge ingestion**: the document shows FAILED with its reason in the hospital's knowledge screen; fix the file (or the OCR pack) and upload a new version.
+- **Re-embed** (a new embedding model): `verify-postgres-rag-reembed` describes the path; the re-embed tick moves the index to the new space in the background, and retrieval keeps using the old one until the new one is complete.
+- **Index rebuild from the record**: drop the index rows for a facility (or all), and the re-embed tick rebuilds them from the record and the stored knowledge files. Time it; the drill's number is the planning figure.
+- **A suspected leak through AI**: pause AI at once (§7), open an incident, keep the AI interaction rows (they hold the sources used, not the text, past their retention).
+- **Turning the assistant off for one facility**: there is no per-facility switch yet (an open item); pause AI for everyone (§7), or suspend that organisation.
