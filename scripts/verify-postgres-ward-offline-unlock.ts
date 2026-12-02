@@ -56,6 +56,7 @@ async function main() {
     const noSession = (await post("/api/hospital/offline/verifier", { deviceId: tabA.id, password: GATE_PASSWORD })).status;
     const r1 = await post("/api/hospital/offline/verifier", { deviceId: tabA.id, password: GATE_PASSWORD }, c);
     const v1 = await r1.json() as { id: string; salt: string; logN: number; r: number; p: number; keyLength: number; expiresAt: string };
+    if (r1.status !== 200) throw new Error(`O1: the issue was refused: ${r1.status} ${JSON.stringify(v1).slice(0, 200)} (wrong ${wrong}, none ${noPw}, others ${bad.join("/")}, no session ${noSession})`);
     const keys = Object.keys(v1).sort().join(",");
     const strong = v1.logN >= SCRYPT_PARAMS.logN && v1.r >= SCRYPT_PARAMS.r && v1.p >= SCRYPT_PARAMS.p && v1.keyLength >= SCRYPT_PARAMS.keyLength && v1.salt.length >= 32;
     const expiryOk = Math.abs(Date.parse(v1.expiresAt) - t0 - hours * 3_600_000) < 60_000;
