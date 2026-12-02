@@ -144,16 +144,19 @@ model User {
 /// only its sha-256 is stored. A session ends after 30 minutes idle, 12 hours after sign-in, or when revoked (sign-out,
 /// sign-out of one device or all, a credential change).
 model UserSession {
-  id         String    @id @default(cuid())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId     String
-  tokenHash  String    @unique
-  createdAt  DateTime  @default(now())
-  lastSeenAt DateTime  @default(now())
-  expiresAt  DateTime
-  revokedAt  DateTime?
+  id           String    @id @default(cuid())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
   /// A device label from the browser's user agent (at most 120 characters); no address is kept.
-  device     String?
+  device       String?
+  /// Decision 2c: a session on a registered ward tablet: it locks after 5 minutes idle (unlock with the password or
+  /// an authenticator code) instead of ending at 30; it still ends at 12 hours.
+  wardDeviceId String?
 
   @@index([userId, revokedAt])
 }

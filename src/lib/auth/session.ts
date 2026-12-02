@@ -129,22 +129,50 @@ export function deviceLabel(ua: string | null | undefined): string | null {
   return (os ? `${browser} on ${os}` : browser).slice(0, 120);
 }
 
-/** The cookie's session, if its row is live: not revoked, not past 12 hours, not idle 30 minutes. Refreshes lastSeenAt. */
-async function liveSession(sid: string, now = Date.now()): Promise<boolean> {
-  const row = await prisma.userSession.findUnique({ where: { tokenHash: sessionTokenHash(sid) }, select: { id: true, revokedAt: true, expiresAt: true, lastSeenAt: true } });
-  if (!row || row.revokedAt || row.expiresAt.getTime() <= now || now - row.lastSeenAt.getTime() > SESSION_IDLE_MS) return false;
-  if (now - row.lastSeenAt.getTime() > TOUCH_MS) await prisma.userSession.update({ where: { id: row.id }, data: { lastSeenAt: new Date(now) } });
-  return true;
+/**
+ * Decision 2c: a session bound to a registered ward tablet (UserSession.wardDeviceId) locks after 5 minutes idle
+ * instead of ending at 30: it stays signed in, every request is refused until the nurse unlocks it (password, or
+ * authenticator code), and it still ends at 12 hours. Every other session ends after 30 minutes idle.
+ */
+export const WARD_LOCK_IDLE_MS = 5 * 60_000;
+type SessionState = "LIVE" | "LOCKED" | "DEAD";
+async function sessionState(sid: string, now = Date.now(), touch = true): Promise<SessionState> {
+  const row = await prisma.userSession.findUnique({ where: { tokenHash: sessionTokenHash(sid) }, select: { id: true, revokedAt: true, expiresAt: true, lastSeenAt: true, wardDeviceId: true } });
+  if (!row || row.revokedAt || row.expiresAt.getTime() <= now) return "DEAD";
+  const idle = now - row.lastSeenAt.getTime();
+  if (row.wardDeviceId ? idle > WARD_LOCK_IDLE_MS : idle > SESSION_IDLE_MS) return row.wardDeviceId ? "LOCKED" : "DEAD";
+  if (touch && idle > TOUCH_MS) await prisma.userSession.update({ where: { id: row.id }, data: { lastSeenAt: new Date(now) } });
+  return "LIVE";
 }
 
-/** Reads and verifies the session cookie. Returns null if absent/invalid/expired. */
+/** Reads and verifies the session cookie. Returns null if absent/invalid/expired, or (a ward tablet's) locked. */
 export async function getSession(): Promise<SessionPayload | null> {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
   if (!token) return null;
   const session = decode(token);
-  if (!session?.sid || !(await liveSession(session.sid))) return null;
+  if (!session?.sid || (await sessionState(session.sid)) !== "LIVE") return null;
   return session;
+}
+
+/** Decision 2c: the session behind the cookie, live or locked (for unlocking a ward tablet), with its state. */
+export async function getSessionAllowingLock(): Promise<{ session: SessionPayload; state: "LIVE" | "LOCKED" } | null> {
+  const store = await cookies();
+  const token = store.get(COOKIE_NAME)?.value;
+  const session = token ? decode(token) : null;
+  if (!session?.sid) return null;
+  const state = await sessionState(session.sid, Date.now(), false);
+  return state === "DEAD" ? null : { session, state };
+}
+
+/** Decision 2c: bind the current session to a registered ward tablet (the caller checked the device). */
+export async function bindSessionToWardDevice(sid: string, wardDeviceId: string): Promise<void> {
+  await prisma.userSession.update({ where: { tokenHash: sessionTokenHash(sid) }, data: { wardDeviceId, lastSeenAt: new Date() } });
+}
+
+/** Decision 2c: unlock a ward tablet's session (the caller checked the password or code). */
+export async function unlockWardSession(sid: string): Promise<void> {
+  await prisma.userSession.update({ where: { tokenHash: sessionTokenHash(sid) }, data: { lastSeenAt: new Date() } });
 }
 
 /**
