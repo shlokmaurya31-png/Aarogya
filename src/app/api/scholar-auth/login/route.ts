@@ -6,7 +6,7 @@ import { createSession } from "@/lib/auth/session";
 import { switchOn } from "@/lib/platform/switches";
 import { clearConsoleSignInFailures, recordConsoleSignInFailure } from "@/lib/platform/signIn";
 import { MFA_CHALLENGE_COOKIE, MFA_CHALLENGE_TTL_MS, MFA_ENROL_COOKIE, MFA_ENROL_TTL_MS, mintMfaChallenge } from "@/lib/auth/mfaChallenge";
-import { mfaRequirement } from "@/lib/auth/mfaPolicy";
+import { mfaRequirement, startMfaEnrolmentWindow } from "@/lib/auth/mfaPolicy";
 import { clientIp, rateLimit, resetRateLimit } from "@/lib/auth/rateLimit";
 
 // Brute-force bounds. Per-email stops guessing one account's password from
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
   // Decision 2a: a role that must have an authenticator: 14 days from its first sign-in under the rule, then no session
   // until one is set up (an enrolment-only step instead).
   const need = mfaRequirement(user);
-  if (need.kind === "GRACE" && !user.mfaRequiredSince) await prisma.user.update({ where: { id: user.id }, data: { mfaRequiredSince: new Date() } });
+  if (need.kind === "GRACE" && !user.mfaRequiredSince) await startMfaEnrolmentWindow(user.id);
   if (need.kind === "ENROL_NOW") {
     const res = NextResponse.json({ code: "MFA_ENROLMENT_REQUIRED", error: "Your role needs an authenticator app. Set one up to sign in.", enrolUrl: "/enrol-authenticator" }, { status: 403 });
     res.cookies.set(MFA_ENROL_COOKIE, mintMfaChallenge(user.id, Date.now(), "mfa-enrol"), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/api/scholar-auth/enrol", maxAge: MFA_ENROL_TTL_MS / 1000 });

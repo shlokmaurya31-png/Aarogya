@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 /**
  * Decision 2a: set up the authenticator app your role needs (after sign-in said so). The setup key is shown once; the
  * first code from the app turns it on and signs you in. Works only within 15 minutes of that sign-in.
  */
 export default function EnrolAuthenticatorPage() {
+  const router = useRouter();
   const [key, setKey] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +22,7 @@ export default function EnrolAuthenticatorPage() {
     e.preventDefault(); setError(null);
     const r = await post({ action: "confirm", code });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) window.location.assign("/"); else setError(d?.error ?? "That code didn't work.");
+    if (r.ok) { router.push("/"); router.refresh(); } else setError(d?.error ?? "That code didn't work.");
   }
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">

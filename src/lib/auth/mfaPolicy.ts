@@ -24,3 +24,9 @@ export function mfaRequirement(u: { role: Role; mfaEnabledAt: Date | null; mfaRe
   const dueBy = new Date(since.getTime() + MFA_ENROLMENT_WINDOW_MS);
   return now < dueBy ? { kind: "GRACE", dueBy } : { kind: "ENROL_NOW" };
 }
+
+/** The first sign-in under the rule starts the 14-day window (a service function: route handlers don't write tables). */
+export async function startMfaEnrolmentWindow(userId: string, now = new Date()): Promise<void> {
+  const { prisma } = await import("@/lib/db");
+  await prisma.user.updateMany({ where: { id: userId, mfaRequiredSince: null }, data: { mfaRequiredSince: now } });
+}

@@ -133,6 +133,7 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/auth/totp.ts#verifyTotp": { category: "ACCOUNT_SECURITY", reason: "the last time step used, so a code is accepted once; refusals audited (security.mfa.failed)" },
   "src/lib/auth/totp.ts#disableTotp": { category: "ACCOUNT_SECURITY", reason: "the authenticator removed; audited (security.mfa.disabled), and the person is emailed" },
   // Platform console sign-in lockout: audited (platform.console.*), never an event (it is about a credential).
+  "src/lib/auth/mfaPolicy.ts#startMfaEnrolmentWindow": { category: "ACCOUNT_SECURITY", reason: "decision 2a: the date a required role's 14-day authenticator window starts; a credential policy, never an event" },
   "src/lib/platform/audit.ts#writeAuditRow": { category: "BOOKKEEPING", reason: "the platform audit row; every caller emits its PlatformActionRecorded event in the same transaction" },
   "src/lib/platform/signIn.ts#recordConsoleSignInFailure": { category: "ACCOUNT_SECURITY", reason: "failed console sign-ins counted, and the 30-minute lock; audited" },
   "src/lib/platform/signIn.ts#clearConsoleSignInFailures": { category: "ACCOUNT_SECURITY", reason: "a successful console sign-in clears the failure count" },
