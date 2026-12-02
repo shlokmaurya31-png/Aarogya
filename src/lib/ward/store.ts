@@ -109,3 +109,47 @@ export async function wipe() {
   await new Promise<void>((resolve) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => resolve(); });
   if (typeof caches !== "undefined") for (const k of await caches.keys()) if (k.startsWith("aarogya-ward")) await caches.delete(k);
 }
+
+/**
+ * Decision 3c: the offline unlock's verifier and its wrong-try count, encrypted like everything else here (and gone
+ * with "Hand back the tablet").
+ */
+export const unlockStore: import("./offlineUnlock").UnlockStore = {
+  async getVerifier() {
+    return unseal<import("./offlineUnlock").StoredVerifier>(await kv<{ iv: Uint8Array; data: ArrayBuffer } | undefined>("readonly", (s) => s.get("offlineVerifier") as IDBRequest<{ iv: Uint8Array; data: ArrayBuffer } | undefined>));
+  },
+  async setVerifier(v) {
+    if (!v) { await kv("readwrite", (s) => s.delete("offlineVerifier")); return; }
+    const box = await seal(v);
+    await kv("readwrite", (s) => s.put(box, "offlineVerifier"));
+  },
+  async getFailures() {
+    return (await unseal<number>(await kv<{ iv: Uint8Array; data: ArrayBuffer } | undefined>("readonly", (s) => s.get("offlineFailures") as IDBRequest<{ iv: Uint8Array; data: ArrayBuffer } | undefined>))) ?? 0;
+  },
+  async setFailures(n) {
+    const box = await seal(n);
+    await kv("readwrite", (s) => s.put(box, "offlineFailures"));
+  },
+};
+
+/** Whether this browser is a set-up ward tablet (without creating the database if it isn't). */
+export async function isWardTablet(): Promise<boolean> {
+  if (typeof indexedDB === "undefined") return false;
+  try {
+    const dbs = typeof indexedDB.databases === "function" ? await indexedDB.databases() : null;
+    if (dbs && !dbs.some((d) => d.name === DB)) return false;
+    return !!(await getDeviceId());
+  } catch { return false; }
+}
+
+/** Decision 3c: after an online password check, ask for an offline verifier issue and keep it. Best effort. */
+export async function setUpOfflineUnlock(password: string): Promise<boolean> {
+  try {
+    const deviceId = await getDeviceId();
+    if (!deviceId) return false;
+    const r = await fetch("/api/hospital/offline/verifier", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceId, password }) });
+    if (!r.ok) return false;
+    const { rememberVerifier } = await import("./offlineUnlock");
+    return rememberVerifier(unlockStore, deviceId, await r.json(), password);
+  } catch { return false; }
+}

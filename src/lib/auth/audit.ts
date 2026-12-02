@@ -559,6 +559,9 @@ export type AuditEventType =
   | "security.session.wardBound"
   | "security.session.wardUnlocked"
   | "security.session.wardUnlockFailed"
+  // Decision 3c: offline unlock verifiers (issued after an online password check; refused otherwise).
+  | "security.session.wardVerifierIssued"
+  | "security.session.wardVerifierRefused"
   | "security.password.changed"
   | "security.password.resetRequested"
   | "security.password.reset"
