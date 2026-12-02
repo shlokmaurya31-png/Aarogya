@@ -76,7 +76,10 @@ export async function aiView() {
   const failures = await prisma.knowledgeDocumentVersion.findMany({ where: { ingestionStatus: "FAILED" }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, createdAt: true, ingestionAttempts: true, document: { select: { organizationId: true } } } });
   const runsFile = path.join(process.cwd(), "eval", "rag", "sealed", "runs.json");
   const evaluations = existsSync(runsFile) ? (JSON.parse(readFileSync(runsFile, "utf8")) as Record<string, unknown>[]) : [];
-  return { evaluations, knowledgeFailures: failures.map((f) => ({ versionId: f.id, organizationId: f.document.organizationId, attempts: f.ingestionAttempts, at: f.createdAt })) };
+  // The real-provider harness (npm run phase8:real): every real run, with each step's status.
+  const realFile = path.join(process.cwd(), "eval", "rag", "real-runs.json");
+  const realRuns = existsSync(realFile) ? (JSON.parse(readFileSync(realFile, "utf8")) as Record<string, unknown>[]) : [];
+  return { evaluations, realRuns, knowledgeFailures: failures.map((f) => ({ versionId: f.id, organizationId: f.document.organizationId, attempts: f.ingestionAttempts, at: f.createdAt })) };
 }
 
 export async function health() {
