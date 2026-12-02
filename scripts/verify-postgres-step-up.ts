@@ -86,7 +86,8 @@ async function main() {
     noCode === "REAUTH" && wrong === "REAUTH" && ok === "OK" && replayed === "REAUTH", `no code ${noCode}, wrong ${wrong}, fresh ${ok}, replay ${replayed}`);
 
   // ── S4, S5 over HTTP ──
-  const { base, child } = await startServer();
+  // The email outbox (in-process above) is refused by a production server at startup: not passed to it.
+  const { base, child } = await startServer({ EMAIL_PROVIDER: "" });
   try {
     const signIn = async (u: { email: string; id: string; secret: Buffer }) => {
       const r = await fetch(`${base}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: u.email, password: PW }) });
