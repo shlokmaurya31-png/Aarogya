@@ -11,6 +11,15 @@ export default async function Security({ searchParams }: { searchParams: Promise
   return (
     <Page title="Security" intro="The platform audit log (append-only, even for owners), console sessions, sign-in failures and the ASVS status.">
       <Stats items={[{ label: "ASVS pass", value: s.asvs?.pass ?? "—" }, { label: "ASVS fail", value: s.asvs?.fail ?? "—" }, ...Object.entries(s.failures7d).map(([k, v]) => ({ label: `${k} (7 days)`, value: v }))]} />
+      <Card title="Failed sign-ins (24 hours)">
+        {s.failedSignIns.alerts.length ? (
+          <p role="alert" data-testid="failed-signin-alert" className="mb-3 rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white">
+            {s.failedSignIns.alerts.length} alert{s.failedSignIns.alerts.length === 1 ? "" : "s"}: {s.failedSignIns.alerts.map((a) => `${a.kind === "ACCOUNT" ? "account" : "address"} ${a.who} (${a.count} in ${s.failedSignIns.thresholds.windowMinutes} min)`).join("; ")}
+          </p>
+        ) : <p className="mb-3 text-sm text-slate-700">No account or address over its line ({s.failedSignIns.thresholds.perAccount} per account, {s.failedSignIns.thresholds.perAddress} per address, in {s.failedSignIns.thresholds.windowMinutes} minutes).</p>}
+        <Stats items={[...Object.entries(s.failedSignIns.last24h.bySurface).map(([k, v]) => ({ label: k.toLowerCase(), value: v })), ...Object.entries(s.failedSignIns.last24h.byReason).map(([k, v]) => ({ label: k.toLowerCase().replace(/_/g, " "), value: v }))]} />
+        <Table caption="Recent failed sign-ins" columns={["When", "Where", "Why", "Account", "Address", "Browser"]} rows={s.failedSignIns.recent.map((r) => [when(r.at), r.surface.toLowerCase(), r.reason.toLowerCase().replace(/_/g, " "), r.account, r.ip, (r.userAgent ?? "—").slice(0, 60)])} />
+      </Card>
       <Card title="Console sessions"><Table caption="Console sessions" columns={["Member", "Device", "Signed in", "Last active", ""]} rows={s.consoleSessions.map((x) => [x.email, x.device ?? "—", when(x.signedInAt), when(x.lastActiveAt),
         may(me.role, "CHANGE") ? <ConsoleAction key={x.id} op="session.revoke" label="End session" fixed={{ sessionId: x.id }} /> : "—"])} /></Card>
       <Card title="Audit log">

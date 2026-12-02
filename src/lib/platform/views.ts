@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { failedSignInSummary } from "@/lib/auth/failedSignIns";
 import { allSwitches, SWITCH_KEYS } from "./switches";
 
 /**
@@ -133,15 +134,18 @@ export async function health() {
 }
 
 export async function security(q: { action?: string; actor?: string } = {}) {
-  const [log, sessions, failed] = await Promise.all([
+  const [log, sessions, failed, failedSignIns] = await Promise.all([
     prisma.platformAuditLog.findMany({ where: { ...(q.action ? { action: { contains: q.action } } : {}), ...(q.actor ? { actorUserId: q.actor } : {}) }, orderBy: { at: "desc" }, take: 200 }),
     prisma.userSession.findMany({ where: { revokedAt: null, expiresAt: { gt: new Date() }, user: { platformMember: { isNot: null } } }, select: { id: true, device: true, createdAt: true, lastSeenAt: true, user: { select: { email: true } } } }),
     prisma.auditEvent.groupBy({ by: ["type"], where: { type: { in: ["security.mfa.failed", "platform.console.signInFailed", "platform.console.locked"] }, createdAt: { gte: new Date(Date.now() - 7 * day) } }, _count: true }),
+    // Decision 2b (Phase 8b): failed password sign-ins on every surface, and the alerts.
+    failedSignInSummary(),
   ]);
   const checklist = path.join(process.cwd(), "docs", "SECURITY_CHECKLIST.md");
   const asvs = existsSync(checklist) ? readFileSync(checklist, "utf8").match(/\| Pass \| (\d+) \|\n\| Fail \| (\d+) \|\n\| N\/A \| (\d+) \|/) : null;
   return {
     audit: log, consoleSessions: sessions.map((s) => ({ id: s.id, device: s.device, email: s.user.email, signedInAt: s.createdAt, lastActiveAt: s.lastSeenAt })),
+    failedSignIns,
     failures7d: Object.fromEntries(failed.map((f) => [f.type, f._count])),
     asvs: asvs ? { pass: Number(asvs[1]), fail: Number(asvs[2]), na: Number(asvs[3]) } : null,
   };

@@ -13478,3 +13478,22 @@ model WardOfflineVerifier {
 
   @@index([deviceId, userId])
 }
+
+/// RAG Phase 8b, decision 2b: one row per failed password sign-in, on every surface (APP: the main sign-in; CONSOLE: the
+/// same sign-in on the console's host, or a console account; WARD: a ward tablet's unlock or offline-unlock set-up).
+/// The account only when one matched; never the attempted password or any part of it, and not the identifier typed
+/// when no account matched (it may be a password typed in the wrong box). Kept 90 days (the tick purges older rows).
+/// Read by the console's Security screen and its alerts (docs/MONITORING.md).
+model FailedSignIn {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  surface   String // APP | CONSOLE | WARD (CHECK constraint)
+  reason    String // UNKNOWN_ACCOUNT | WRONG_PASSWORD | ACCOUNT_LOCKED | RATE_LIMITED (CHECK constraint)
+  userId    String?
+  ip        String
+  userAgent String?
+
+  @@index([at])
+  @@index([userId, at])
+  @@index([ip, at])
+}
