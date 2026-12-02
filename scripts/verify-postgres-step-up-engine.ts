@@ -6,8 +6,10 @@
  *       step-up; the same code again refused
  *   E2  without an authenticator app: refused, with a message to set one up, however recent the sign-in
  *   E3  claims unchanged: a recent sign-in passes step-up with no code; a stale one is challenged
- *   E4  over HTTP, the integration routes: configure, enable and approve-production without a code → 401 step-up; with a
- *       fresh code (the x-aarogya-step-up-code header) configure goes through; disable (the fail-safe) needs none
+ *   E4  over HTTP, a hospital admin on the integration routes: configure and enable without a code → 401 step-up; with a
+ *       fresh code (the x-aarogya-step-up-code header) configure goes through; disable (the fail-safe) needs none;
+ *       approve-production is refused by role before step-up (a facility can't approve its own move to production)
+ *   E5  integration.approveProduction for the platform admin who may approve it: no code → step-up; a fresh code passes
  *
  * Usage: through `npm run verify:all`.
  */
@@ -78,14 +80,28 @@ async function main() {
     const call = (body: Record<string, unknown>, stepUp?: string) => fetch(`${base}/api/hospital/integrations`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-forwarded-for": xff(), ...(stepUp ? { "x-aarogya-step-up-code": stepUp } : {}) }, body: JSON.stringify(body) })
       .then(async (res) => `${res.status}:${(await res.json().catch(() => ({}))).decision ?? ""}`);
     const cfg = { action: "configure", system: "FHIR", environment: "SANDBOX", reason: "Step-up engine gate" };
-    const without = await Promise.all([call(cfg), call({ action: "enable", system: "FHIR" }), call({ action: "approveProduction", system: "FHIR", note: "gate" })]);
+    const without = await Promise.all([call(cfg), call({ action: "enable", system: "FHIR" })]);
+    const approve = await call({ action: "approveProduction", system: "FHIR", note: "gate" });
     await nextStep();
     const withCode = await call(cfg, await code());
     const disable = await call({ action: "disable", system: "FHIR", reason: "Step-up engine gate: the fail-safe" });
-    report("E4: over HTTP: configure, enable and approve-production need the code (401 step-up); with a fresh code configure goes through; disable needs none",
-      without.every((s) => s === "401:REQUIRE_STEP_UP_AUTH") && withCode.startsWith("200") && !disable.startsWith("401"),
-      `without ${without.join(", ")}; with a code ${withCode}; disable ${disable}`);
+    report("E4: over HTTP: configure and enable need the code (401 step-up); with a fresh code configure goes through; disable needs none; a hospital admin can't approve production at all",
+      without.every((s) => s === "401:REQUIRE_STEP_UP_AUTH") && withCode.startsWith("200") && !disable.startsWith("401") && approve === "403:DENY",
+      `without ${without.join(", ")}; with a code ${withCode}; disable ${disable}; approve-production ${approve}`);
   } finally { child.kill(); }
+
+  // ── E5 ── the platform admin, who holds interop:integration:approve.
+  const { hashPassword } = await import("../src/lib/auth/password");
+  const pa = await prisma.user.create({ data: { email: `stepup-engine-platform-${tag}@verify.aarogya`, passwordHash: await hashPassword(GATE_PASSWORD), role: "AAROGYA_ADMIN", displayName: "Step-up engine platform admin" } });
+  const pb = await beginTotpEnrolment(pa.id);
+  const psecret = base32Decode(pb.secret);
+  await confirmTotpEnrolment(pa.id, hotp(psecret, stepAt(Date.now())));
+  const pActor = (stepUpCode: string | null): AuthorizationActor => ({ userId: pa.id, role: "AAROGYA_ADMIN", staffId: null, staffStatus: null, facilityId: PUNE, organizationId: null, authAgeMs: 1_000, stepUpCode });
+  const approveNoCode = await decide(pActor(null), "integration.approveProduction", "INTEGRATION");
+  await prisma.user.update({ where: { id: pa.id }, data: { mfaLastStep: null } });
+  const approveFresh = await decide(pActor(hotp(psecret, stepAt(Date.now()))), "integration.approveProduction", "INTEGRATION");
+  report("E5: approve-production, for the platform admin who may: no code → step-up; a fresh code passes step-up",
+    approveNoCode.decision === "REQUIRE_STEP_UP_AUTH" && approveFresh.stepUpPassed, `no code ${approveNoCode.decision}; fresh ${approveFresh.decision} (step-up passed ${approveFresh.stepUpPassed})`);
   await prisma.$disconnect();
   console.log(`\n${pass} passed, ${fail} failed.`);
   process.exit(fail ? 1 : 0);
