@@ -3,11 +3,22 @@
   "waivers": [
     {
       "package": "prisma",
-      "advisories": ["@prisma/config", "deepmerge-ts", "effect"],
+      "advisories": [
+        "@prisma/config",
+        "deepmerge-ts",
+        "effect"
+      ],
       "severity": "high",
       "reason": "Prisma 6's CLI configuration loader (deepmerge-ts stack exhaustion, effect ReDoS) runs only at build and migration time on our own configuration, never on request input; the query engine is unaffected. The fix is Prisma 7, a major migration (new client generation and configuration), planned separately.",
       "owner": "Engineering lead",
       "reviewBy": "2027-03-01"
+    },
+    {
+      "package": "tar",
+      "severity": "high",
+      "reason": "Only through @capacitor/cli (the mobile app's build tool, which pins tar 7): it extracts Capacitor's own templates at build time on a developer's machine, never input from users or patients, and the running app doesn't load it. The fix is tar 8.0.2+, a major version Capacitor's CLI doesn't support yet; take it when Capacitor does.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-01-31"
     }
   ]
 }

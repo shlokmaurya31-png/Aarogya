@@ -80,6 +80,9 @@ async function main() {
   registerAllConsumers();
   process.env.EMAIL_PROVIDER = "outbox";
 
+  // Known starting switches: earlier gates in the same database turn the console's real-data key on in their setup
+  // (and AI could be paused): C6 needs it off to show the 24-hour wait changes it.
+  await prisma.platformSwitch.updateMany({ where: { key: { in: ["REAL_DATA", "PHI_ANTHROPIC", "PHI_VOYAGE", "AI_PAUSED", "MAINTENANCE"] } }, data: { enabled: false } });
   // ── C6 first: one owner, nobody else who could approve. ──
   await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } }); // no stray members from earlier runs
   const A = await platformAccount("ownerA", "PLATFORM_OWNER");
