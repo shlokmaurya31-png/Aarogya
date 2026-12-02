@@ -106,6 +106,9 @@ export function subjectCovered(question: string, evidence: readonly string[], op
   const { family, familyHistory, now } = found;
   const subjects = opts.ignore ? found.subjects.filter((s) => !opts.ignore!.includes(s.kind)) : found.subjects;
   const salient = salientTerms(question);
+  // RAG Phase 7b (2b): a family-history question with no family history in the evidence is "no record", whatever else
+  // the question names or doesn't (an Indic question with no typed subject used to fall through to the score).
+  if (familyHistory && !evidence.some((t) => isFamilySource(t.normalize("NFC")))) return false;
   if (!subjects.length && !salient.length) return null;
   let items = evidence.map((t) => t.normalize("NFC"));
   // A family history answers only a question about family; a question about family history only a family source.
@@ -117,7 +120,8 @@ export function subjectCovered(question: string, evidence: readonly string[], op
   if (main.length) {
     if (!main.every((s) => items.some((t) => covers(s, t)))) return false;
     // The anatomic subjects together, in one source: a left knee X-ray doesn't answer a right knee, nor a chest X-ray an abdominal one.
-    const anatomic = subjects.filter((s) => s.kind === "BODY" || s.kind === "LATERALITY" || (s.kind === "STUDY" && subjects.some((x) => x.kind === "BODY" || x.kind === "LATERALITY")));
+    // RAG Phase 7b (2c): a zone, lobe or position is anatomic too ("left lower zone": the side and the zone in one source).
+    const anatomic = subjects.filter((s) => s.kind === "BODY" || s.kind === "LATERALITY" || s.kind === "ZONE" || (s.kind === "STUDY" && subjects.some((x) => x.kind === "BODY" || x.kind === "LATERALITY" || x.kind === "ZONE")));
     if (anatomic.length > 1 && !items.some((t) => anatomic.every((s) => covers(s, t)))) return false;
     // A side with no body part ("left lower zone"), a specimen or a modifier: in a source that covers a main subject.
     const qualifiers = subjects.filter((s) => !MAIN.has(s.kind) && !anatomic.includes(s));

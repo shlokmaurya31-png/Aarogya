@@ -116,7 +116,36 @@ model User {
 
   personAccount PersonAccount?
 
+  /// RAG Phase 7b (OWASP ASVS V3.3): the account's sessions, one row per sign-in (idle and absolute timeouts, a list
+  /// the person can see, one device signed out). See src/lib/auth/session.ts.
+  sessions       UserSession[]
+  /// RAG Phase 7b (OWASP ASVS V2.7/V2.8): an authenticator app (TOTP, RFC 6238) as a second sign-in factor. The secret
+  /// is encrypted at rest (AES-256-GCM, a key derived from AUTH_SECRET for this purpose only); never returned after
+  /// enrolment. The last time step used, so a code is accepted only once.
+  mfaTotpSecret  String?
+  mfaTotpPending String?
+  mfaEnabledAt   DateTime?
+  mfaLastStep    Int?
+
   @@index([role])
+}
+
+/// RAG Phase 7b (OWASP ASVS V3.3.2, V3.3.4): one row per signed-in session. The cookie carries a random session id;
+/// only its sha-256 is stored. A session ends after 30 minutes idle, 12 hours after sign-in, or when revoked (sign-out,
+/// sign-out of one device or all, a credential change).
+model UserSession {
+  id         String    @id @default(cuid())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  /// A device label from the browser's user agent (at most 120 characters); no address is kept.
+  device     String?
+
+  @@index([userId, revokedAt])
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -13244,14 +13273,14 @@ model UploadChunk {
 /// RAG Phase 7 (3b): a recorded evaluation of AI Q&A in one app language (platform staff; audited). A language's AI
 /// switch may be turned on only with one of these. Metrics only; never question or answer text.
 model AiLanguageEvaluation {
-  id               String   @id @default(cuid())
+  id               String             @id @default(cuid())
   language         String
   /// Where the evaluation's report is kept (a link or a repository path), not the report itself.
   link             String
   /// Its headline figures (Recall@8, MRR, correct with citations, confidently wrong), as recorded.
   summary          Json
   recordedByUserId String
-  recordedAt       DateTime @default(now())
+  recordedAt       DateTime           @default(now())
   switches         AiLanguageSwitch[]
 
   @@index([language, recordedAt])

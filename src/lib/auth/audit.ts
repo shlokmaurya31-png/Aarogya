@@ -545,6 +545,11 @@ export type AuditEventType =
   | "security.breakGlass.revoked"
   | "security.session.revoked"
   | "security.session.allRevoked"
+  // RAG Phase 7b (OWASP ASVS V3.3.4, V2.8): one device ended, every other ended; an authenticator added, removed, refused.
+  | "security.session.othersRevoked"
+  | "security.mfa.enabled"
+  | "security.mfa.disabled"
+  | "security.mfa.failed"
   | "security.password.changed"
   | "security.password.resetRequested"
   | "security.password.reset"

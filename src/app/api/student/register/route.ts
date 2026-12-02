@@ -1,4 +1,5 @@
 import { limitRoute, SIGN_IN_ROUTE_LIMITS } from "@/lib/auth/routeLimit";
+import { checkNewPassword } from "@/lib/auth/passwordPolicy";
 import { registerStudentAccount } from "@/lib/student/accounts";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -15,7 +16,7 @@ const RegisterSchema = z.object({
   fullLegalName: z.string().min(2),
   preferredName: z.string().optional(),
   email: z.string().email(),
-  password: z.string().min(8),
+  password: z.string(),
   institutionName: z.string().min(2),
   course: z.nativeEnum(Course),
   learningTrack: z.nativeEnum(LearningTrack),
@@ -39,6 +40,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid registration data.", issues: parsed.error.issues }, { status: 400 });
   }
   const input = parsed.data;
+  // OWASP ASVS V2.1 (src/lib/auth/passwordPolicy.ts).
+  const weak = checkNewPassword(input.password, { email: input.email, names: [input.fullLegalName, input.preferredName] });
+  if (weak) return NextResponse.json({ error: weak }, { status: 400 });
 
   const existing = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
   if (existing) {

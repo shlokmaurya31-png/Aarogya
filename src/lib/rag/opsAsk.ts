@@ -5,6 +5,7 @@ import { roleHasPermission } from "@/lib/auth/permissions";
 import { checkLimits, AskError, type AskResult, type Citation, type OutSentence } from "./ask";
 import { contentWords } from "@/lib/ai/record/mock";
 import { checkSentence, type SourceText } from "./validate";
+import { subjectGate, traceAnswer } from "./subjectGate";
 import type { AiActor } from "./access";
 
 /**
@@ -134,7 +135,10 @@ export async function askOps(actor: Extract<AiActor, { kind: "STAFF" }>, req: { 
   const id = randomUUID();
   const sources = new Map<number, SourceText>(facts.map((f, i) => [i + 1, { n: i + 1, text: f.text, context: `[Live · ${f.reader.toLowerCase()} · read ${at}]` }]));
   const sentences: OutSentence[] = facts.map((f, i) => ({ text: f.text, citations: [i + 1], kind: "FACT", labels: ["verified"] }));
-  const outcome = sentences.length && sentences.every((s) => checkSentence(s, sources).ok) ? "ANSWERED" : "NO_RECORD";
+  // RAG Phase 7b (2a): the one subject gate before this Tier 0 answer: a stock question's medicines must be in the facts read.
+  const gate = subjectGate({ path: "OPS", question, evidence: facts.map((f) => f.text), audience: "STAFF", only: ["MEDICINE"] });
+  const outcome = gate.ok && sentences.length && sentences.every((s) => checkSentence(s, sources).ok) ? "ANSWERED" : "NO_RECORD";
+  if (outcome === "ANSWERED") traceAnswer("tier0", "OPS");
   const citations: Citation[] = outcome === "ANSWERED" ? facts.map((f, i) => ({ n: i + 1, chunkId: `live:ops:${f.reader}:${i + 1}`, sourceType: "OPERATIONAL", sourceId: f.reader, origin: "VERIFIED", translated: false, handwritten: false, recordedAt: now.toISOString(), title: `Live ${f.reader.toLowerCase()}, read ${at}`, link: OPS_READERS[f.reader].link })) : [];
   const searchedReaders = readers.length ? readers : [];
   await prisma.aiInteraction.create({

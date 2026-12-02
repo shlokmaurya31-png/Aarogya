@@ -139,7 +139,7 @@ export function VerificationWizard() {
                 <Field label="Full legal name" value={fullLegalName} onChange={setFullLegalName} required />
                 <Field label="Preferred display name" value={preferredName} onChange={setPreferredName} />
                 <Field label="Email (used to sign in)" value={email} onChange={setEmail} type="email" required />
-                <Field label="Password (min 8 characters)" value={password} onChange={setPassword} type="password" required />
+                <Field label="Password (at least 12 characters)" value={password} onChange={setPassword} type="password" required />
               </>
             )}
 

@@ -9,6 +9,7 @@ import { useToastStore } from "@/store/useToastStore";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { Role as AccountRole } from "@prisma/client";
 import { resolveLoginDestination } from "@/lib/auth/roleDestination";
+import { signInRequest } from "@/lib/auth/clientSignIn";
 
 type Role = "patient" | "doctor" | "lab" | "hospital";
 type Mode = "signin" | "signup";
@@ -99,11 +100,7 @@ export default function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch("/api/scholar-auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await signInRequest({ email, password });
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? "Sign-in failed.");

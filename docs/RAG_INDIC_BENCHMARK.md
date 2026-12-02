@@ -270,3 +270,24 @@ No question repeats one of the development set, the test split or an earlier sea
 - File: `eval/rag/sealed/phase7.json`
 - sealed split sha-256: `f93346bdad54ca6800adf9542b77da4dc483f479e103402474e2b9d617b233c5`
 - Run: `npm run eval:rag:sealed -- --phase 7 --split <each>`, once, at the end of Phase 7.
+
+## The phase8 sealed split (written and sealed in Phase 7b, for Phase 8)
+
+Written and sealed in Phase 7b, after the Phase 7b fixes (`eval/rag/phase7b-dev.json`, the development set they were made on) and before any further work, for Phase 8's final measurement. It is not run in Phase 7b. Phase 4–7's splits are spent: the runner refuses them.
+
+What the questions cover (53):
+- **Who a question is about** (7): a proxy's own imaging, and a patient's relative's, never the record in scope.
+- **Patient-mode imaging** (7): a study, body part or side the patient's record does not hold.
+- **Self versus family history** (11): a family history asked as her own, and her own condition asked of a family; patients with no family history at all.
+- **Laterality, zones, lobes and positions** (14): the other side, zone, lobe, apex or base, and the proximal or distal end of the other bone.
+- **Studies the record does not hold** (4).
+- **43 should say "no record"**; **10 answerable controls**, one or more per kind.
+
+Each split now also records the eval fixture it was written against (RAG Phase 7b, 2b: `scripts/lib/evalFixtureFingerprint.ts`). The fixture is frozen until this split is run: `scripts/lib/sealedSplit.test.ts` fails if it changes, and the runner refuses a different fixture. New fixture records for Phase 8 development wait until after the run, or come with a newly sealed split.
+
+No question repeats one of the development sets, the test split or an earlier sealed file (`scripts/lib/sealedSplit.test.ts`). Expected answers are the team's, pending clinical sign-off.
+
+- File: `eval/rag/sealed/phase8.json`
+- sealed split sha-256: `d017a5dc53a06ab09d7c8050e5734619a806468729f45f02689c6de7ec6b84a4`
+- eval fixture sha-256: `3542af114f3d74df4723ed84463d46195d21fd6b18cc331b7169bf7f71be2d2f`
+- Run: `npm run eval:rag:sealed -- --phase 8 --split phase8`, once, at the end of Phase 8.

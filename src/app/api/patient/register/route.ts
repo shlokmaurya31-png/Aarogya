@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkNewPassword } from "@/lib/auth/passwordPolicy";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
@@ -18,7 +19,7 @@ import { registerPatientAccount } from "@/lib/patient/selfRegistration";
 const RegisterSchema = z.object({
   fullName: z.string().min(2),
   email: z.string().email(),
-  password: z.string().min(8),
+  password: z.string(),
   sex: z.string().min(1),
   phone: z.string().optional(),
   dob: z.string().optional(),
@@ -36,6 +37,9 @@ export async function POST(req: NextRequest) {
   }
   const input = parsed.data;
   const email = input.email.toLowerCase();
+  // OWASP ASVS V2.1 (src/lib/auth/passwordPolicy.ts).
+  const weak = checkNewPassword(input.password, { email, names: [input.fullName] });
+  if (weak) return NextResponse.json({ error: weak }, { status: 400 });
   const dob = input.dob ? new Date(input.dob) : undefined;
   if (dob && Number.isNaN(dob.getTime())) return NextResponse.json({ error: "Invalid date of birth." }, { status: 400 });
 

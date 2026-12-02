@@ -11,7 +11,8 @@ import { createHash, createHmac, timingSafeEqual } from "crypto";
  */
 
 export const RESET_TTL_MS = 30 * 60_000;
-export const MIN_PASSWORD_LENGTH = 8;
+/** OWASP ASVS V2.1.1: 12 (src/lib/auth/passwordPolicy.ts holds the policy). */
+export { MIN_PASSWORD_LENGTH } from "./passwordPolicy";
 
 interface ResetPayload {
   u: string; // user id

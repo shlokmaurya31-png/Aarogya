@@ -6,6 +6,7 @@ import { HeartPulse } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { ToastViewport } from "@/components/shared/ToastViewport";
 import { useToastStore } from "@/store/useToastStore";
+import { signInRequest } from "@/lib/auth/clientSignIn";
 
 export default function PatientLoginPage() {
   const router = useRouter();
@@ -21,10 +22,7 @@ export default function PatientLoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch("/api/scholar-auth/login", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await signInRequest({ email, password });
       const data = await res.json();
       if (!res.ok) { push(data.error ?? "Sign-in failed.", "red"); return; }
       if (data.role !== "PATIENT") { push("This account isn't a patient account.", "amber"); return; }
@@ -78,7 +76,7 @@ export default function PatientLoginPage() {
           <form onSubmit={handleRegister} className="mt-4 space-y-3">
             <Field label="Full name" value={fullName} onChange={setFullName} />
             <Field label="Email" value={email} onChange={setEmail} type="email" />
-            <Field label="Password (min 8 characters)" value={password} onChange={setPassword} type="password" />
+            <Field label="Password (at least 12 characters)" value={password} onChange={setPassword} type="password" />
             <div>
               <label className="text-[11px] uppercase tracking-[0.1em] text-text-tertiary">Sex</label>
               <select value={sex} onChange={(e) => setSex(e.target.value)} className="mt-1.5 w-full rounded-md border border-hairline bg-black/[0.02] px-3 py-2.5 text-[13px] outline-none focus:border-cyan/40">

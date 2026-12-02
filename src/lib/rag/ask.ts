@@ -1,4 +1,5 @@
 import { cleanAnswerText } from "./sanitize";
+import { subjectGate, traceAnswer } from "./subjectGate";
 import { prisma } from "@/lib/db";
 import { resolveEffectiveInternal } from "@/lib/config/resolver";
 import { RecordAiUnavailableError, type AnswerSentence, type RecordSource } from "@/lib/ai/record";
@@ -391,6 +392,15 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   const masked: (RecordSource & { documentId?: string; structured: boolean })[] = sources.map((s, i) => ({ n: s.n, chunkId: s.chunkId, context: mask(s.context, ids), text: mask(s.text, ids), ...(s.translation ? { translation: { language: s.translation.language, text: mask(s.translation.text, ids) } } : {}), ...(s.documentId ? { documentId: s.documentId } : {}), structured: !upload && i < (retrieval?.structured.length ?? 0) }));
   const srcOf = new Map(sources.map((s) => [s.n, s]));
 
+  // ── Step 6b (RAG Phase 7b, 2a): the one subject gate, on the evidence that would answer, before Tier 0 or any model ──
+  // (the upload being explained included). A reader's facts: typed subjects only; an allergy list whatever the medicine.
+  const hasStructured = masked.some((m) => m.structured);
+  const gate = subjectGate({
+    path: "RECORD", question: req.question, evidence: sources.map((s) => `${s.context}\n${s.text}`), audience: spec.audience, accessPath: access.path,
+    typedOnly: hasStructured, ignore: retrieval?.plan?.readers.includes("ALLERGIES") ? ["MEDICINE"] : [],
+  });
+  if (!gate.ok) return finish("NO_RECORD", noRecordLines(), [], { topScore: retrieval?.topScore ?? null, threshold: retrieval?.threshold ?? null, retrieved: sources.map((s) => s.chunkId) });
+
   // ── Step 7, Tier 0: no model. RAG Phase 4: a staff lookup its readers answered in full is answered from their facts, one cited line each, with no model.
   // RAG Phase 5, step 5.2: in any of the eleven languages, from a template: a fixed opening line in the reader's language
   // (GUIDANCE, no fact), then the facts as recorded (values exactly as in the source, labelled translated).
@@ -401,6 +411,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
     const byN0 = new Map(facts.map((f) => [f.n, { n: f.n, text: f.text, context: f.context } as SourceText]));
     if (lines.length && lines.every((l) => checkSentence({ text: l.text, citations: l.citations, kind: l.kind }, byN0).ok)) {
       for (const l of lines) await hooks.onSentence?.(l);
+      traceAnswer("tier0", "RECORD");
       return finish("ANSWERED", lines, sources, { topScore: retrieval.topScore, threshold: retrieval.threshold, model: "none", retrieved: sources.map((s) => s.chunkId) });
     }
   }
@@ -457,6 +468,7 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
   timing.provider = provider.id;
   const g0 = Date.now();
   try {
+    traceAnswer("model", "RECORD");
     answer = await answerWithFailover(route, answerReq, access.permit);
     timing.generationMs = Date.now() - g0;
   } catch (err) {

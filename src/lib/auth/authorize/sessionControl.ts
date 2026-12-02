@@ -21,10 +21,9 @@ import { recordAuditEvent } from "../audit";
  * That covers the revocations that actually matter: logout, password change,
  * role change, staff deactivation, administrative revoke, suspected compromise.
  *
- * What it deliberately does NOT cover is revoking ONE device while leaving
- * others signed in. That needs per-session state, which means an unbounded
- * table, and the value did not justify it here. It is recorded as a known
- * limitation rather than quietly implied.
+ * RAG Phase 7b (OWASP ASVS V3.3.4): revoking ONE device while leaving others
+ * signed in now uses per-session state, the UserSession table (session.ts,
+ * src/lib/auth/sessions.ts); the counter stays the all-sessions switch.
  * ════════════════════════════════════════════════════════════════════════════
  */
 
@@ -52,6 +51,8 @@ export async function revokeAllSessions(input: {
     data: { tokenVersion: { increment: 1 } },
     select: { tokenVersion: true },
   });
+  // RAG Phase 7b (ASVS V3.3): every session row ends too (the list shows none of them as live).
+  await prisma.userSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
 
   await recordAuditEvent(
     "security.session.allRevoked",

@@ -74,7 +74,7 @@ function NewPasswordFields({ password, setPassword, confirm, setConfirm }: {
   return (
     <>
       <Field label="New password">
-        <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} placeholder="At least 8 characters" autoComplete="new-password" />
+        <input type="password" required minLength={12} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} placeholder="At least 12 characters" autoComplete="new-password" />
       </Field>
       <Field label="Confirm new password">
         <input type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputClass} autoComplete="new-password" />

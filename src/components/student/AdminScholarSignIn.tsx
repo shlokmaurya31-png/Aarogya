@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
+import { signInRequest } from "@/lib/auth/clientSignIn";
 
 export function AdminScholarSignIn() {
   const router = useRouter();
@@ -16,10 +17,7 @@ export function AdminScholarSignIn() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/scholar-auth/login", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await signInRequest({ email, password });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Sign-in failed."); return; }
       if (data.role !== "AAROGYA_ADMIN") { setError("This account is not a Scholar admin account."); return; }

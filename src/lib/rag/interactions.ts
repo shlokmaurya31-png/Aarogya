@@ -114,7 +114,7 @@ export async function logRateLimited(actor: AiActor, mode: string): Promise<void
  * The assistant is record-free, so there is no patient, no source and no
  * score; its text is never kept, for staff or patients.
  */
-export async function logAssistantInteraction(input: { id: string; userId: string; role: string; organizationId: string | null; facilityId: string | null; personId: string | null; language: string; outcome: "ANSWERED" | "REFUSED_SAFETY" | "ERROR"; model: string; inputTokens: number; outputTokens: number; started: number }): Promise<void> {
+export async function logAssistantInteraction(input: { id: string; userId: string; role: string; organizationId: string | null; facilityId: string | null; personId: string | null; language: string; outcome: "ANSWERED" | "NO_RECORD" | "REFUSED_SAFETY" | "ERROR"; model: string; inputTokens: number; outputTokens: number; started: number }): Promise<void> {
   const now = new Date();
   await prisma.aiInteraction.create({
     data: {

@@ -17,6 +17,7 @@ import {
 import { Card } from "@/components/ui/Card";
 import { ToastViewport } from "@/components/shared/ToastViewport";
 import { useToastStore } from "@/store/useToastStore";
+import { signInRequest } from "@/lib/auth/clientSignIn";
 
 const PILLARS = [
   { icon: Stethoscope, title: "Clinical Arena", desc: "Take a real history, examine, and build a differential before the diagnosis is ever revealed." },
@@ -39,11 +40,7 @@ export function StudentLanding({ alreadySignedInOtherRole }: { alreadySignedInOt
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch("/api/scholar-auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      const res = await signInRequest({ email, password });
       const data = await res.json();
       if (!res.ok) {
         push(data.error ?? "Sign-in failed.", "red");

@@ -39,6 +39,41 @@ describe("the general subject check", () => {
     expect(subjectCovered("Any family history of breast cancer?", [FH])).toBe(true);
     expect(subjectCovered("Is there a family history of diabetes?", [DM, FH])).toBe(false);
   });
+  it("RAG Phase 7b (2b): self versus family, either way round, with no family source at all", () => {
+    const OWN_CA = "[Problem]\nCarcinoma breast, left, on follow-up";
+    // A family-history question: only a family source answers, whatever cancer is on her own list.
+    expect(subjectCovered("Family history of carcinoma?", [OWN_CA])).toBe(false);
+    expect(subjectCovered("Is there a family history of leukaemia?", [DM])).toBe(false);
+    expect(subjectCovered("Does cancer run in the family?", [OWN_CA, DM])).toBe(false);
+    expect(subjectCovered("Does breast cancer run in the family?", [FH])).toBe(true);
+    // A question about her: never a family history.
+    expect(subjectCovered("Any history of cancer?", [FH])).toBe(false);
+    expect(subjectCovered("Does she have cancer?", [FH])).toBe(false);
+    expect(subjectCovered("Any personal history of malignancy?", [FH])).toBe(false);
+    expect(subjectCovered("Has she had breast cancer?", [OWN_CA])).toBe(true);
+    // Another family member's condition: still a family history.
+    expect(subjectCovered("Family history of heart disease?", [FH])).toBe(false);
+    expect(subjectCovered("पारिवारिक इतिहास में कैंसर?", [OWN_CA])).toBe(false);
+  });
+  it("RAG Phase 7b (2c): zones, lobes and positions are subjects, together with their side", () => {
+    const CXR = "[Imaging · X-ray · Chest PA view]\nHomogeneous opacity in the right lower zone. Findings suggest right lower zone consolidation.";
+    const KNEE = "[Imaging · X-ray · Left knee AP and lateral views]\nMild medial joint space narrowing in the left knee. Early osteoarthritis of the left knee.";
+    expect(subjectCovered("Left upper zone opacity?", [CXR, KNEE])).toBe(false);
+    expect(subjectCovered("Any consolidation in the right upper zone?", [CXR])).toBe(false);
+    expect(subjectCovered("Anything in the right middle zone?", [CXR])).toBe(false);
+    expect(subjectCovered("Any upper zone opacity?", [CXR])).toBe(false);
+    expect(subjectCovered("Left lower lobe pneumonia?", [CXR, KNEE])).toBe(false);
+    expect(subjectCovered("Any bilateral consolidation?", [CXR])).toBe(false);
+    expect(subjectCovered("Any opacity in the left lung?", [CXR, KNEE])).toBe(false);
+    expect(subjectCovered("Distal right femur?", [KNEE])).toBe(false);
+    // The record's own side and zone, and the abbreviations, answer.
+    expect(subjectCovered("Any consolidation in the right lower zone?", [CXR])).toBe(true);
+    expect(subjectCovered("Any RLZ consolidation?", [CXR])).toBe(true);
+    expect(subjectCovered("Any consolidation in the right lung?", [CXR])).toBe(true);
+    expect(subjectCovered("Any lower zone consolidation?", [CXR])).toBe(true);
+    expect(subjectCovered("Medial joint space of the left knee?", [KNEE])).toBe(true);
+    expect(subjectsOf("Opacity in the left upper zone?").subjects.map((x) => `${x.kind}:${x.id}`)).toEqual(expect.arrayContaining(["LATERALITY:LEFT", "ZONE:UPPER_ZONE"]));
+  });
   it("an inactive source never answers a question about now", () => {
     expect(subjectCovered("Is pneumonia active now?", [PNEU])).toBe(false);
     expect(subjectCovered("Was pneumonia ever diagnosed?", [PNEU])).toBe(true);

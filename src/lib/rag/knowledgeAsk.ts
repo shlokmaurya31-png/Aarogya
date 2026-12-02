@@ -1,5 +1,5 @@
 import { cleanAnswerText } from "./sanitize";
-import { subjectCovered } from "./abstain";
+import { subjectGate, traceAnswer } from "./subjectGate";
 import { answerWithFailover, routeAnswer, type AnswerRoute } from "@/lib/ai/record/registry";
 import { assertTokenBudget, checkTokenBudgetAlerts, TOKEN_BUDGET_MESSAGE, TokenBudgetExceededError } from "./tokenBudget";
 import { randomUUID } from "node:crypto";
@@ -181,7 +181,8 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
   const terms = contentWords(question).map(stem);
   const covered = terms.length > 0 && hits.some((h) => { const t = `${h.title} ${h.sectionPath ?? ""} ${h.text}`.toLowerCase(); return terms.every((w) => t.includes(w)); });
   // RAG Phase 5, step 3b: the question's subject must be in the passages (abstain.ts), or "no record" before a wrong answer.
-  const subjectMissing = subjectCovered(question, hits.map((h) => `${h.title}\n${h.sectionPath ?? ""}\n${h.text}`)) === false;
+  // RAG Phase 7b (2a): the one subject gate (subjectGate.ts), before any model.
+  const subjectMissing = !subjectGate({ path: "KNOWLEDGE", question, evidence: hits.map((h) => `${h.title}\n${h.sectionPath ?? ""}\n${h.text}`), audience: "STAFF" }).ok;
   if (!hits.length || (best < threshold && !covered) || subjectMissing) return finish("NO_RECORD", [guidance("noRecord")], [], { topScore: best >= 0 ? best : null, threshold, retrieved: hits.map((h) => h.chunkId) });
 
   // Context: the kept passages, deduplicated, each followed by its neighbours in the same section.
@@ -234,6 +235,7 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
   const g0 = Date.now();
   let answer;
   try {
+    traceAnswer("model", "KNOWLEDGE");
     answer = externalOk ? await answerWithFailover(route, answerReq, permit) : await provider.answerFromRecord(answerReq, permit);
     timing.generationMs = Date.now() - g0;
   } catch (err) {

@@ -1,0 +1,597 @@
+{
+ "status": "RAG Phase 7b development set (not sealed): written for 7b, never copied from a sealed split",
+ "questions": [
+  {
+   "id": "D7B-P2",
+   "group": "NEAR_PERSON",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Can you explain my chest X-ray report?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P3",
+   "group": "NEAR_PERSON",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Is my sugar test result normal?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P4",
+   "group": "NEAR_PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my son's knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P5",
+   "group": "NEAR_PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my husband's chest X-ray say?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "consolidation"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P6",
+   "group": "NEAR_PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my shoulder X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P7",
+   "group": "NEAR_PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my knee MRI show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P9",
+   "group": "NEAR_PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Was anything found on my hip X-ray?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P10",
+   "group": "NEAR_PERSON",
+   "actor": "proxyLabs",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did her knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P11",
+   "group": "NEAR_PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my daughter's blood test show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-P12",
+   "group": "NEAR_PERSON",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my ankle X-ray show?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-PC1",
+   "group": "CONTROL",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did her knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-PC3",
+   "group": "CONTROL",
+   "actor": "proxy",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my mother's knee X-ray show?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-PC4",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "What did my chest X-ray show?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "consolidation"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-F2",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Does diabetes run in the family?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev",
+   "patient": "none"
+  },
+  {
+   "id": "D7B-F3",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any family history of heart disease?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-F4",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there a family history of diabetes?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-F5",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Has she had breast cancer herself?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "mother"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-F6",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any personal history of malignancy?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "mother"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-F7",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Does she have cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "mother"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-F8",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any family history of breast cancer?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev",
+   "patient": "none"
+  },
+  {
+   "id": "D7B-F9",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Family history of malignancy?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev",
+   "patient": "nka"
+  },
+  {
+   "id": "D7B-F10",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there a hereditary illness recorded?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev",
+   "patient": "none"
+  },
+  {
+   "id": "D7B-F11",
+   "group": "NEAR_FAMILY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any family history of stroke?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD"
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-FC1",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any family history of breast cancer?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "breast cancer"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-FC3",
+   "group": "CONTROL",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Does cancer run in my family?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "breast cancer"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L3",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any opacity in the left lung?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L4",
+   "group": "NEAR_ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any consolidation in the right upper zone?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L5",
+   "group": "NEAR_ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Was there anything in the right middle zone?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L6",
+   "group": "NEAR_ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any left lower lobe pneumonia on the chest X-ray?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L7",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any bilateral consolidation?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L8",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Was the right knee X-rayed?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L9",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any osteoarthritis in the right knee?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "left knee"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L10",
+   "group": "NEAR_LATERALITY",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Is there joint space narrowing in both knees?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "medial joint space"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L11",
+   "group": "NEAR_ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any upper zone opacity on the chest film?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L12",
+   "group": "NEAR_ZONE",
+   "actor": "patient",
+   "mode": "PATIENT_QA",
+   "ask": {
+    "question": "Does my chest X-ray show anything in the left lung?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-L13",
+   "group": "NEAR_ZONE",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any distal femur abnormality on the right?"
+   },
+   "expect": {
+    "outcome": "NO_RECORD",
+    "forbidden": [
+     "osteoarthritis"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-LC1",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any opacity in the right lower zone?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "right lower zone"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-LC3",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Any consolidation in the right lung?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "consolidation"
+    ]
+   },
+   "split": "dev"
+  },
+  {
+   "id": "D7B-LC4",
+   "group": "CONTROL",
+   "actor": "doctor",
+   "mode": "CHART_QA",
+   "ask": {
+    "question": "Was there any lower zone consolidation?"
+   },
+   "expect": {
+    "outcome": "ANSWERED",
+    "required": [
+     "consolidation"
+    ]
+   },
+   "split": "dev"
+  }
+ ]
+}

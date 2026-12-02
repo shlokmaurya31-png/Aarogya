@@ -1,6 +1,6 @@
 # Security checklist: OWASP ASVS 4.0.3, level 2
 
-RAG Phase 7 (2026-12-01). Each row is an ASVS requirement, or a run of adjacent requirements that share one status and one piece of evidence (the IDs are listed). **Pass** means a gate, test or file shows it. **Fail** means it isn't met or isn't shown; each fail has an owner and a date. **N/A** means the application doesn't have the feature the requirement is about.
+RAG Phase 7 (2026-12-01); authentication and sessions updated in RAG Phase 7b (2026-12-02). Each row is an ASVS requirement, or a run of adjacent requirements that share one status and one piece of evidence (the IDs are listed). **Pass** means a gate, test or file shows it. **Fail** means it isn't met or isn't shown; each fail has an owner and a date. **N/A** means the application doesn't have the feature the requirement is about.
 
 Where there was no evidence, the row is a fail, not a pass. Gates run in `npm run verify:all`; tests run in `npm test`; CI steps are in `.github/workflows/ci.yml`.
 
@@ -8,26 +8,23 @@ Where there was no evidence, the row is a fail, not a pass. Gates run in `npm ru
 
 | Status | Rows |
 |---|---|
-| Pass | 59 |
-| Fail | 12 |
+| Pass | 66 |
+| Fail | 5 |
 | N/A | 7 |
+
+RAG Phase 7b fixed every fail in authentication, session management and access control (V2, V3, V4): password length and breached passwords, change notifications, scrypt parameters, an authenticator app as a second factor, idle and absolute session timeouts, and a list of one's own sessions. Each is proven by `verify-postgres-auth-asvs` (A1–A6) and the unit tests named in its row. **Every fail left must be fixed before real patient data**: it is one blocking item in `docs/PRE_LAUNCH_CHECKLIST.md` (item 8).
 
 ## Every fail, with its owner
 
+Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHECKLIST.md`, item 8).
+
 | ASVS | Gap | Owner | By |
 |---|---|---|---|
-| V2.1.1 | Minimum password length is 8, not 12 (`src/lib/auth/passwordReset.ts` MIN_PASSWORD_LENGTH) | Engineering lead | 2027-01-15 |
-| V2.1.7 | No check against breached passwords | Engineering lead | 2027-02-15 |
-| V2.2.3 | No notification to the user after a password change or new-device sign-in | Engineering lead | 2027-02-15 |
-| V2.4.1–V2.4.5 | scrypt is used, but its cost parameters aren't documented or checked against current guidance | Security lead | 2027-01-31 |
-| V2.8 (MFA) | No second factor for staff or platform accounts: the MFA abstraction exists (`src/lib/auth/authorize/sessionControl.ts`), with no provider configured | Security lead | 2027-02-28 (before real data) |
-| V3.3.2 | 14-day session lifetime with no idle timeout for staff | Security lead | 2027-01-31 |
-| V3.3.4 | No screen listing a user's active sessions (sign-out ends all, via the token version) | Engineering lead | 2027-02-28 |
-| V7.3.3–V7.3.4 | No tamper-evident central log store: logs stay in the platform's own output | Platform team | 2027-03-31 |
-| V8.1.1 | No server-side cache-control audit for every page with personal data (API routes and signed-in pages are `no-store`; static pages aren't audited per route) | Engineering lead | 2027-01-31 |
-| V10.3.2 | Dependencies are audited in CI, but there's no software bill of materials or signature check | Platform team | 2027-03-31 |
-| V12.4.2 | Uploaded files aren't scanned for malware (T-R23, deferred) | Security lead | 2027-03-31 |
-| V14.2.4 | Prisma 6's config tooling carries 4 high advisories, waived until the Prisma 7 migration (`security/audit-waivers.json`) | Engineering lead | 2027-03-01 |
+| V7.3.3–V7.3.4 | No tamper-evident central log store: logs stay in the platform's own output | Platform team | 2027-03-31; must be fixed before real patient data |
+| V8.1.1 | No server-side cache-control audit for every page with personal data (API routes and signed-in pages are `no-store`; static pages aren't audited per route) | Engineering lead | 2027-01-31; must be fixed before real patient data |
+| V10.3.2 | Dependencies are audited in CI, but there's no software bill of materials or signature check | Platform team | 2027-03-31; must be fixed before real patient data |
+| V12.4.2 | Uploaded files aren't scanned for malware (T-R23, deferred) | Security lead | 2027-03-31; must be fixed before real patient data |
+| V14.2.4 | Prisma 6's config tooling carries 4 high advisories, waived until the Prisma 7 migration (`security/audit-waivers.json`) | Engineering lead | 2027-03-01; must be fixed before real patient data |
 
 ## V1 Architecture, design and threat modelling
 
@@ -50,16 +47,16 @@ Where there was no evidence, the row is a fail, not a pass. Gates run in `npm ru
 
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
-| V2.1.1 | Passwords at least 12 characters | **Fail** | See the fails table |
+| V2.1.1 | Passwords at least 12 characters | Pass | `src/lib/auth/passwordPolicy.ts` at every place a password is set (registration, change, reset, coming of age); `passwordPolicy.test.ts`; `verify-postgres-auth-asvs` A1 (RAG Phase 7b) |
 | V2.1.2–V2.1.6, V2.1.8–V2.1.12 | Long passwords allowed, no truncation, changing a password needs the current one, no composition rules | Pass | `src/app/api/scholar-auth/password/change/route.ts`, `reset/route.ts` |
-| V2.1.7 | Breached-password check | **Fail** | See the fails table |
+| V2.1.7 | Breached-password check | Pass | A local list of commonly breached passwords (`src/lib/auth/commonPasswords.ts`), also with digits or symbols added or letters swapped, and the account's own email or name; no password leaves the server (no new service); `passwordPolicy.test.ts`, `verify-postgres-auth-asvs` A1. A larger list (or a k-anonymity range check) is a recorded improvement |
 | V2.2.1 | Anti-automation on sign-in | Pass | Per address and per account (`src/app/api/scholar-auth/login/route.ts`); per address on every sign-in route (`verify-postgres-route-rate-limits` L4) |
 | V2.2.2 | Weak authenticators (SMS) only as a second factor | N/A | SMS is used for phone verification and codes, not as a password substitute for staff |
-| V2.2.3 | Notify the user after authentication-detail changes | **Fail** | See the fails table |
+| V2.2.3 | Notify the user after authentication-detail changes | Pass | An email after a password change or reset, an authenticator added or removed, a session ended (`src/lib/auth/credentialNotice.ts`); no secret in it; `verify-postgres-auth-asvs` A6. New-device sign-in alerts are a recorded improvement |
 | V2.3.1–V2.3.3 | Initial passwords random, single-use, expiring | Pass | Password reset tokens (`src/lib/auth/passwordReset.ts`) |
-| V2.4.1–V2.4.5 | Credential storage with an approved KDF and parameters | **Fail** | scrypt with a salt (`src/lib/auth/password.ts`); cost parameters undocumented |
+| V2.4.1–V2.4.5 | Credential storage with an approved KDF and parameters | Pass | scrypt N=2^15, r=8, p=3 (OWASP's minimum equivalent), a 128-bit salt, a 512-bit key, parameters written into each hash; older hashes replaced at the next sign-in (`src/lib/auth/password.ts`); `passwordPolicy.test.ts`, `verify-postgres-auth-asvs` A2 |
 | V2.5.1–V2.5.7 | Recovery doesn't reveal the password; no secret questions | Pass | `src/app/api/scholar-auth/password/forgot/route.ts` (rate-limited, no account enumeration) |
-| V2.7, V2.8 | Out-of-band and one-time verifiers (as MFA) | **Fail** | No MFA provider (see the fails table) |
+| V2.7, V2.8 | Out-of-band and one-time verifiers (as MFA) | Pass | An authenticator app (TOTP, RFC 6238) as a second sign-in factor: a code once per step, ±1 step drift, rate-limited, the secret encrypted at rest and shown once, removal needs password and code (`src/lib/auth/totp.ts`, `/api/scholar-auth/mfa`, `/api/account/mfa`); `totp.test.ts` (RFC vectors), `verify-postgres-auth-asvs` A5. Not yet required for any role (a policy decision); step-up still uses sign-in recency |
 | V2.9 | Cryptographic authenticators | N/A | None used |
 | V2.10.1–V2.10.4 | Service authentication: no default or hard-coded credentials | Pass | Secret scan of the tree and history (`npm run security:secrets`, CI) |
 
@@ -68,11 +65,11 @@ Where there was no evidence, the row is a fail, not a pass. Gates run in `npm ru
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
 | V3.1.1 | No session tokens in URLs | Pass | Cookie only (`src/lib/auth/session.ts`) |
-| V3.2.1–V3.2.3 | New token at sign-in; enough entropy; stored safely | Pass | HMAC-signed, httpOnly cookie (`src/lib/auth/session.ts`) |
+| V3.2.1–V3.2.3 | New token at sign-in; enough entropy; stored safely | Pass | HMAC-signed, httpOnly cookie carrying a 256-bit random session id; only its sha-256 is stored (`src/lib/auth/session.ts`, `UserSession`) |
 | V3.3.1 | Sign-out invalidates the session | Pass | Token version (`src/lib/auth/authorize/sessionControl.ts`); `docs/security/session-security.md` |
-| V3.3.2 | Re-authentication or idle timeout | **Fail** | See the fails table |
+| V3.3.2 | Re-authentication or idle timeout | Pass | 30 minutes idle, 12 hours absolute, checked against a session row on every request (`src/lib/auth/session.ts`); `verify-postgres-auth-asvs` A4 |
 | V3.3.3 | Terminate all sessions after a password change | Pass | Token-version bump on password change (`sessionControl.ts`) |
-| V3.3.4 | Users can see and sign out of their active sessions | **Fail** | See the fails table |
+| V3.3.4 | Users can see and sign out of their active sessions | Pass | `/api/account/sessions`: one's own live sessions (device, signed in, last active, this one), end one or every other after re-entering the password (`src/lib/auth/sessions.ts`); `verify-postgres-auth-asvs` A3. A settings screen over it is a recorded improvement |
 | V3.4.1–V3.4.5 | Cookie attributes: Secure, HttpOnly, SameSite, host prefix, path | Pass | `src/lib/auth/session.ts` (httpOnly, secure in production, SameSite=Lax) |
 | V3.5.1–V3.5.3 | Token-based sessions | N/A | No bearer tokens to browsers |
 | V3.7.1 | Full session or re-authentication before sensitive actions | Pass | Step-up abstraction (`sessionControl.ts`); the platform console's two-person rule (planned) |
@@ -174,5 +171,5 @@ Where there was no evidence, the row is a fail, not a pass. Gates run in `npm ru
 | V14.2.1–V14.2.3 | Components up to date; unused components removed | Pass | `npm run security:audit` in CI (0 critical; Next.js 16.4.6, pdf.js 6, sharp 0.35) |
 | V14.2.4 | No component with known high vulnerabilities | **Fail** | See the fails table |
 | V14.3.1–V14.3.3 | No debug modes, framework versions or stack traces exposed | Pass | Generic errors (`withApiErrors`); production build |
-| V14.4.1–V14.4.7 | HTTP security headers: content type, CSP, X-Content-Type-Options, Referrer-Policy, frame-ancestors, HSTS | Pass | `src/proxy.ts`, `next.config.ts`; `verify-postgres-http-security-headers` H1–H4 |
+| V14.4.1–V14.4.7 | HTTP security headers: content type, CSP, X-Content-Type-Options, Referrer-Policy, frame-ancestors, HSTS | Pass | `src/proxy.ts`, `next.config.ts`; `verify-postgres-http-security-headers` H1–H4. Recorded (RAG Phase 7b): `style-src` keeps `'unsafe-inline'`; removing it is not contained: framer-motion renders initial state as `style` attributes in server HTML (24 files), recharts draws SVG with `style` attributes, and 25 literal `style` props across 14 files. The contained next step is `style-src-elem 'self' 'nonce-…'` with `style-src-attr 'unsafe-inline'` (owner: engineering lead, 2027-02-15) |
 | V14.5.1–V14.5.4 | Request validation: methods, Origin, CORS | Pass | No CORS headers (same-origin only); per-method handlers |
