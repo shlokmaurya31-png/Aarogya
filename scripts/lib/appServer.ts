@@ -6,6 +6,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { localTestKeys } from "../../src/lib/auth/mfaKeys";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const NEXT = path.join(ROOT, "node_modules", ".bin", "next");
@@ -42,7 +43,8 @@ export async function startServer(env: Record<string, string> = {}, opts: { buil
     if (b.status !== 0) throw new Error(`next build failed:\n${(b.stdout + b.stderr).slice(-3000)}`);
   }
   const port = await freePort();
-  const child = spawn(NEXT, ["start", "-p", String(port)], { cwd: ROOT, env: { ...process.env, ...env, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"] });
+  // RAG Phase 8b: a local production-mode server opens authenticator secrets sealed by local processes (mfaKeys.ts).
+  const child = spawn(NEXT, ["start", "-p", String(port)], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), ...env, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   child.stdout!.on("data", (d) => (log += d));
   child.stderr!.on("data", (d) => (log += d));

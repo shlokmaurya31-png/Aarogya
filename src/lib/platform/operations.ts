@@ -90,7 +90,7 @@ export async function resetHospitalAdminMfa(actor: ConsoleActor, userId: string,
   need(actor, "SUPPORT");
   await hospitalAdmin(userId);
   await act({ actor, action: "hospitalAdmin.mfaReset", targetType: "User", targetId: userId, reason: reasonOf(reason) }, (tx) =>
-    tx.user.update({ where: { id: userId }, data: { mfaTotpSecret: null, mfaTotpPending: null, mfaEnabledAt: null, mfaLastStep: null } }));
+    tx.user.update({ where: { id: userId }, data: { mfaTotpSecret: null, mfaTotpKeyVersion: null, mfaTotpPending: null, mfaTotpPendingKeyVersion: null, mfaEnabledAt: null, mfaLastStep: null } }));
 }
 
 // ── Patient accounts (support): by exact id or full phone, a typed reason each time, no clinical content ──

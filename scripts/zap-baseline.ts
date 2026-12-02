@@ -16,6 +16,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { localTestKeys } from "../src/lib/auth/mfaKeys";
 
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, ".zap-report");
@@ -39,7 +40,7 @@ async function main() {
     if (b.status !== 0) throw new Error("next build failed");
   }
   const port = await freePort();
-  const app = spawn(NEXT, ["start", "-p", String(port), "-H", "0.0.0.0"], { cwd: ROOT, env: { ...process.env, NODE_ENV: "production", EMAIL_PROVIDER: "" }, stdio: ["ignore", "pipe", "pipe"] });
+  const app = spawn(NEXT, ["start", "-p", String(port), "-H", "0.0.0.0"], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), NODE_ENV: "production", EMAIL_PROVIDER: "" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   app.stdout!.on("data", (d) => (log += d)); app.stderr!.on("data", (d) => (log += d));
   try {

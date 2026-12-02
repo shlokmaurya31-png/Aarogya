@@ -45,16 +45,20 @@ Related: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) (restores), [MONITORIN
 
 General: add the new value in Vercel (Production and Preview), redeploy, confirm, then revoke the old one at its provider. Every key, its effect if lost or leaked, and where it lives: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) §4.
 
-### `AUTH_SECRET`: read this before rotating
+### `AUTH_SECRET`
 
-`AUTH_SECRET` signs sessions and password-reset links, **and every authenticator app's secret is encrypted under a key derived from it** (`src/lib/auth/totp.ts`: HKDF-SHA256, label `aarogya-mfa-totp-v1`). Rotating it:
+`AUTH_SECRET` signs sessions and password-reset links. Rotating it signs every user out and invalidates outstanding reset links. **It no longer touches authenticators** (RAG Phase 8b): their secrets are encrypted under their own key, `MFA_ENCRYPTION_KEY_<n>` (`src/lib/auth/mfaKeys.ts`). Rotate it when it may have leaked, or on a schedule.
 
-- signs every user out (session cookies stop verifying);
-- invalidates outstanding password-reset links;
-- **breaks every enrolled authenticator**: the stored secrets can no longer be decrypted, so codes fail. Each person must remove and set up their authenticator again. The roles that require one (platform staff, hospital admins, medical superintendents, quality leads, doctors, pharmacists) can't sign in until they do; console members can't use the console at all;
-- the platform's first owner can only re-enrol through sign-in and the console's enrolment step, so do the console owners first.
+Before the first rotation after Phase 8b is deployed, move any authenticator still on the legacy `AUTH_SECRET`-derived key: `npm run mfa:rekey` (with the old `AUTH_SECRET` still set) until it reports `remaining 0`. Until then, those accounts' authenticators depend on `AUTH_SECRET`.
 
-**So**: rotate `AUTH_SECRET` only when it may have leaked. Before: tell hospital admins (a planned window), and have every console owner ready to re-enrol. After: clear each enrolled user's authenticator (it's unreadable anyway) so they get the enrolment step, not a failing code step. A tool to re-encrypt the TOTP secrets from the old key to the new one, so a planned rotation keeps everyone's authenticator, is an open item.
+### `MFA_ENCRYPTION_KEY` (authenticator secrets)
+
+1. Generate a new 32-byte key (`openssl rand -base64 32`) and add it as `MFA_ENCRYPTION_KEY_<n+1>` beside the current one, in the password manager and in Vercel. Deploy: nothing changes yet.
+2. Set `MFA_ENCRYPTION_KEY_VERSION=<n+1>` and deploy: new enrolments use the new key; existing ones still open with the version on their row.
+3. `npm run mfa:rekey -- --dry-run` (counts only), then `npm run mfa:rekey` against production's direct URL. It works in batches with a compare-and-set per row; if it's interrupted, run it again and it carries on. Repeat until it prints `remaining … 0`.
+4. Only then remove `MFA_ENCRYPTION_KEY_<n>` and deploy.
+
+Losing a version's key while rows still use it loses those authenticators (the people re-enrol). A production deployment refuses to start without its current key.
 
 ### Others
 

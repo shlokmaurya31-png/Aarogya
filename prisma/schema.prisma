@@ -120,10 +120,14 @@ model User {
   /// the person can see, one device signed out). See src/lib/auth/session.ts.
   sessions         UserSession[]
   /// RAG Phase 7b (OWASP ASVS V2.7/V2.8): an authenticator app (TOTP, RFC 6238) as a second sign-in factor. The secret
-  /// is encrypted at rest (AES-256-GCM, a key derived from AUTH_SECRET for this purpose only); never returned after
+  /// is encrypted at rest (AES-256-GCM, MFA_ENCRYPTION_KEY since RAG Phase 8b; see mfaTotpKeyVersion); never returned after
   /// enrolment. The last time step used, so a code is accepted only once.
   mfaTotpSecret    String?
   mfaTotpPending   String?
+  /// RAG Phase 8b, decision 2a: the MFA_ENCRYPTION_KEY version that sealed mfaTotpSecret / mfaTotpPending (null: the
+  /// legacy AUTH_SECRET-derived key, until npm run mfa:rekey moves it).
+  mfaTotpKeyVersion        Int?
+  mfaTotpPendingKeyVersion Int?
   mfaEnabledAt     DateTime?
   mfaLastStep      Int?
   /// Decision 2a: when this account's role first had to have an authenticator (its first sign-in after the rule): it

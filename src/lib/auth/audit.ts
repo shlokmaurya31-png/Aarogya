@@ -552,6 +552,8 @@ export type AuditEventType =
   | "security.mfa.failed"
   // Decision 3b: an authenticator setup reminder queued (7 days or 1 day before it is required).
   | "security.mfa.reminderQueued"
+  // RAG Phase 8b, decision 2a: authenticator secrets moved to a new MFA_ENCRYPTION_KEY version (counts only).
+  | "security.mfa.rekeyed"
   // Platform console: failed console sign-ins and the lockout.
   | "platform.console.signInFailed"
   | "platform.console.locked"

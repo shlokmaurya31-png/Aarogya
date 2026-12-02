@@ -126,6 +126,7 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/auth/mfaReminders.ts#sendPendingMfaReminderEmails": { category: "ACCOUNT_SECURITY", reason: "decision 3b: marks a reminder's email sent; the reminder itself is the audited act" },
   "src/lib/auth/mfaReminders.ts#dismissMfaReminder": { category: "ACCOUNT_SECURITY", reason: "decision 3b: the person dismisses their own in-app reminder; no reaction depends on it" },
   "src/lib/hospital/offline/screenLock.ts#issueOfflineVerifier": { category: "ACCOUNT_SECURITY", reason: "decision 3c: which offline unlock issue is current for a ward tablet (no secret stored); audited (security.session.wardVerifierIssued), never an event" },
+  "src/lib/auth/mfaRekey.ts#rekeyMfaSecrets": { category: "ACCOUNT_SECURITY", reason: "RAG Phase 8b 2a: re-encrypts authenticator secrets under a new key version (no change to who can sign in); audited per batch (security.mfa.rekeyed), never an event" },
   "src/lib/auth/session.ts#createSession": { category: "ACCOUNT_SECURITY", reason: "a sign-in's session row (only the sha-256 of its id); the sign-in itself is the audited act" },
   "src/lib/auth/session.ts#destroySession": { category: "ACCOUNT_SECURITY", reason: "sign-out ends the session row; no event carries a session" },
   "src/lib/auth/session.ts#getSession": { category: "BOOKKEEPING", reason: "the session row's last-active time, at most once a minute (the idle timeout)" },
