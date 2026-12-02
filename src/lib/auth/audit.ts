@@ -550,6 +550,8 @@ export type AuditEventType =
   | "security.mfa.enabled"
   | "security.mfa.disabled"
   | "security.mfa.failed"
+  // Decision 3b: an authenticator setup reminder queued (7 days or 1 day before it is required).
+  | "security.mfa.reminderQueued"
   // Platform console: failed console sign-ins and the lockout.
   | "platform.console.signInFailed"
   | "platform.console.locked"

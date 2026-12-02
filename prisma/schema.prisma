@@ -129,6 +129,8 @@ model User {
   /// Decision 2a: when this account's role first had to have an authenticator (its first sign-in after the rule): it
   /// has 14 days from then to enrol (src/lib/auth/mfaPolicy.ts).
   mfaRequiredSince DateTime?
+  // Decision 3b: the 7-day and 1-day reminders to set up the authenticator (email and in-app).
+  mfaReminders     MfaReminder[]
 
   /// Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): a console account's role. Only an AAROGYA_ADMIN account may
   /// hold one (a database trigger refuses any other).
@@ -13427,4 +13429,21 @@ model PlatformIncidentEntry {
   text         String
 
   @@index([incidentId, at])
+}
+
+/// Decision 3b (RAG Phase 8a): a reminder to set up the authenticator app before it's required: 7 days and 1 day before
+/// the due date. One row per user, kind and due date (so a sweep never sends one twice); it is also the in-app notice
+/// (shown in the banner until dismissed). No code, secret or address is stored.
+model MfaReminder {
+  id          String    @id @default(cuid())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  kind        String // "D7" | "D1"
+  dueBy       DateTime
+  createdAt   DateTime  @default(now())
+  emailSentAt DateTime?
+  dismissedAt DateTime?
+
+  @@unique([userId, kind, dueBy])
+  @@index([userId, dismissedAt])
 }

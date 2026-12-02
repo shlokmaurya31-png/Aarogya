@@ -1,4 +1,5 @@
 import { dispatchPendingDomainEvents, type DispatchResult } from "@/lib/events/dispatcher";
+import { sweepMfaReminders } from "@/lib/auth/mfaReminders";
 import { purgeExpiredUploads } from "@/lib/patient/experience/resumableUpload";
 import { tickWorkflows, type TickResult } from "@/lib/workflows/engine";
 import { sweepMedicationSchedule, type SweepResult } from "@/lib/hospital/marSweep";
@@ -90,6 +91,8 @@ export interface RunTickResult {
   sessionsSwept: number;
   /** Platform console: dangerous actions past their 24-hour wait (one owner, no second approver). */
   consoleActionsRun: number;
+  /** Decision 3b: authenticator setup reminders queued and emailed. */
+  mfaReminders: { created: number; emailed: number };
   durationMs: number;
   /** True when a batch limit was hit, i.e. there may be more work now. */
   moreWork: boolean;
@@ -146,6 +149,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   const retrievalCacheSwept = Date.now() - started < budgetMs ? await sweepRetrievalCache(opts.now ?? new Date()) : 0;
   const sessionsSwept = Date.now() - started < budgetMs ? await sweepEndedSessions(opts.now ?? new Date()) : 0;
   const consoleActionsRun = Date.now() - started < budgetMs ? await runDueActions(opts.now ?? new Date()) : 0;
+  const mfaReminders = Date.now() - started < budgetMs ? await sweepMfaReminders({ now: opts.now }) : { created: 0, emailed: 0 };
 
   return {
     consumers,
@@ -168,6 +172,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     retrievalCacheSwept,
     sessionsSwept,
     consoleActionsRun,
+    mfaReminders,
     durationMs: Date.now() - started,
     moreWork: events.claimed >= eventBatchSize || workflows.timersFired >= workflowBatchSize || workflows.instancesRun >= workflowBatchSize || mar.missed >= marBatchSize,
   };

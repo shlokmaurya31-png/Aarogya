@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { MfaReminderBanner } from "@/components/auth/MfaReminderBanner";
 import Script from "next/script";
 import { headers } from "next/headers";
 import { Geist_Mono } from "next/font/google";
@@ -81,6 +82,8 @@ export default async function RootLayout({
             referenced by every Button's backdrop-filter — avoids duplicating the
             filter per button. */}
         <GlassFilter />
+        {/* Decision 3b: the authenticator setup banner (only while one is due). */}
+        <MfaReminderBanner />
         {children}
         <PwaRegister />
         <ThemeInit />
