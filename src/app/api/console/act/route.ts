@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
       case "patient.closure": await ops.decideClosure(actor, s(b, "personId"), b.decision, b.reason); break;
       case "doctor.decide": result = await ops.decideDoctor(actor, s(b, "caseId"), { decision: b.decision, reasonCode: b.reasonCode, registrationYear: b.registrationYear }); break;
       case "hospital.onboard": result = await ops.onboardHospital(actor, { organization: { name: s(b, "orgName"), slug: s(b, "orgSlug") }, facility: { name: s(b, "facilityName"), slug: s(b, "facilitySlug") }, adminEmail: s(b, "adminEmail") }); break;
+      case "facility.ai": await ops.setFacilityAi(actor, s(b, "facilityId"), b.enabled, b.reason); break;
       case "incident.declare": result = await ops.declareIncident(actor, b.title, b.severity); break;
       case "incident.entry": await ops.addIncidentEntry(actor, s(b, "incidentId"), b.text, b.resolve === true); break;
       default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });

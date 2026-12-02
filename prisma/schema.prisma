@@ -1042,6 +1042,8 @@ model Facility {
   timeZone         String         @default("Asia/Kolkata")
   /// Flagship 2, step 5: how long an offline ward pack (and its dose leases) lasts, in hours (1–12; decided 4).
   offlinePackHours Int            @default(4)
+  /// RAG Phase 8b, decision 2d: AI turned off for this facility (no row: on).
+  aiSwitch         FacilityAiSwitch?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @default(now()) @updatedAt
   suspendedAt      DateTime?
@@ -13496,4 +13498,17 @@ model FailedSignIn {
   @@index([at])
   @@index([userId, at])
   @@index([ip, at])
+}
+
+/// RAG Phase 8b, decision 2d: AI on or off for one facility. Off at once (the hospital admin, or console admins); back
+/// on only while the platform-wide AI switch is on (not paused, not in maintenance). Every change is audited and
+/// emits FacilityAiSwitchChanged. Off: staff AI that needs a model is refused; answers that need none still work.
+model FacilityAiSwitch {
+  facility        Facility @relation(fields: [facilityId], references: [id])
+  facilityId      String   @id
+  enabled         Boolean
+  reason          String
+  changedByUserId String
+  changedVia      String // HOSPITAL_ADMIN | CONSOLE (CHECK constraint)
+  changedAt       DateTime @default(now())
 }

@@ -61,6 +61,7 @@ The engine is `src/lib/platform/actions.ts`. Each kind is a registered executor;
 2. **Hospitals and facilities.**
    - Onboarding: create an organisation and its facilities, and invite the first hospital admin.
    - Status and settings: time-zone requests (decided here, two-person), the AI token budget, offline-mode ward status.
+   - The per-facility AI switch (RAG Phase 8b, decision 2d): off at once; on only while the platform-wide switch is on; one-person, audited, with an event.
    - Suspension and offboarding (two-person).
 3. **Doctors.** The verification queue from the doctor network: approve, or reject with a reason code. Directory status counts.
 4. **Staff and platform users.**
@@ -90,6 +91,7 @@ The engine is `src/lib/platform/actions.ts`. Each kind is a registered executor;
    - The latest CI and deploy status (from the files CI writes; no outbound calls).
 9. **Security.**
    - Platform audit log search; failed sign-ins and lockouts; rate-limit hits.
+   - Every failed password sign-in on every surface (RAG Phase 8b, decision 2b), with alerts at 5 per account and 20 per address in 15 minutes.
    - Active platform sessions (revoke).
    - Dependency-audit and secret-scan status from CI.
    - The ASVS checklist status (`docs/SECURITY_CHECKLIST.md`).

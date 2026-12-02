@@ -20,6 +20,11 @@ export default async function Hospitals() {
           <ConsoleAction op="dangerous.request" label="Allow external knowledge" danger fixed={{ kind: "EXTERNAL_KNOWLEDGE_ON", params: { organizationId: o.id } }} fields={[REASON, CODE]} />
         </div> : "—",
       ])} />
+      <Card title="AI per facility">
+        <p className="mb-2 text-sm text-slate-700">Turn AI off for one facility at once (answers that need no model keep working). Back on only while the platform-wide switch is on. Audited, with an event.</p>
+        <Table caption="AI per facility" columns={["Organisation", "Facility", "AI", ""]} rows={h.organizations.flatMap((o) => o.facilities.map((f) => [o.name, f.name, f.aiOn ? "on" : <strong key={f.id} className="text-red-800">off</strong>,
+          change ? <ConsoleAction key={f.id} op="facility.ai" label={f.aiOn ? "Turn AI off" : "Turn AI back on"} danger={f.aiOn} fixed={{ facilityId: f.id, enabled: !f.aiOn }} fields={[REASON]} /> : "—"]))} />
+      </Card>
       <Card title="Time-zone change requests">
         <Table caption="Time-zone requests" columns={["Facility", "To", "Requested", ""]} rows={h.timeZoneRequests.map((t) => [t.facilityId, t.toTimeZone, when(t.requestedAt),
           approve ? <div key={t.id} className="space-y-2">

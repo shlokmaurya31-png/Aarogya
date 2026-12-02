@@ -51,11 +51,13 @@ export async function hospitals() {
     select: { id: true, name: true, slug: true, status: true, createdAt: true, suspendedAt: true, deactivatedAt: true, facilities: { select: { id: true, name: true, timeZone: true, dataClassification: true } } },
   });
   const facilityIds = orgs.flatMap((o) => o.facilities.map((f) => f.id));
-  const [gateways, tz] = await Promise.all([
+  const [gateways, tz, aiSwitches] = await Promise.all([
     prisma.facilityPaymentGateway.findMany({ where: { facilityId: { in: facilityIds } }, select: { facilityId: true, enabled: true, mode: true } }),
     prisma.facilityTimeZoneChange.findMany({ where: { status: "REQUESTED" }, select: { id: true, facilityId: true, toTimeZone: true, requestedAt: true } }),
+    // RAG Phase 8b, decision 2d: facilities with AI turned off.
+    prisma.facilityAiSwitch.findMany({ where: { facilityId: { in: facilityIds } }, select: { facilityId: true, enabled: true, changedAt: true, changedVia: true } }),
   ]);
-  return { organizations: orgs.map((o) => ({ ...o, facilities: o.facilities.map((f) => ({ ...f, payments: gateways.find((g) => g.facilityId === f.id) ?? null })) })), timeZoneRequests: tz };
+  return { organizations: orgs.map((o) => ({ ...o, facilities: o.facilities.map((f) => ({ ...f, payments: gateways.find((g) => g.facilityId === f.id) ?? null, aiOn: aiSwitches.find((x) => x.facilityId === f.id)?.enabled ?? true })) })), timeZoneRequests: tz };
 }
 
 export async function doctorQueue() {

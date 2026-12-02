@@ -1,6 +1,7 @@
 import { cleanAnswerText } from "./sanitize";
 import { rerankBest } from "./lexicon";
 import { aiPaused } from "@/lib/platform/switches";
+import { FACILITY_AI_OFF_MESSAGE, facilityAiOff } from "@/lib/ai/facilitySwitch";
 import { subjectGate, traceAnswer } from "./subjectGate";
 import { answerWithFailover, routeAnswer, type AnswerRoute } from "@/lib/ai/record/registry";
 import { assertTokenBudget, checkTokenBudgetAlerts, TOKEN_BUDGET_MESSAGE, TokenBudgetExceededError } from "./tokenBudget";
@@ -219,6 +220,9 @@ async function run(actor: Extract<AiActor, { kind: "STAFF" }>, req: KnowledgeAsk
   timing.tier = route.tier;
   // RAG Phase 5, step 3f: the facility's daily token budget refuses a model call (an extractive answer uses none).
   if (timing.provider !== "extractive") {
+    // RAG Phase 8b, decision 2d: AI turned off for this facility refuses the model call; an extractive answer (no
+    // model) still goes through.
+    if (await facilityAiOff(actor.facilityId)) throw new AskError(503, "FACILITY_AI_OFF", FACILITY_AI_OFF_MESSAGE);
     try {
       await assertTokenBudget(actor.facilityId);
     } catch (err) {

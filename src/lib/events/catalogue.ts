@@ -1887,6 +1887,12 @@ export const EVENT_CONTRACTS: EventContract[] = [
     sensitivity: "LOW", producer: "offline nursing (revokeClinicalSignOff: every ward's offline mode turns off)",
     payload: z.object({ signOffId: id, scope: z.string().min(1), wardsTurnedOff: count }).strict(),
   }),
+  // RAG Phase 8b, decision 2d — the per-facility AI switch (hospital admin or console; on only while AI isn't paused).
+  contract({
+    type: "FacilityAiSwitchChanged", version: 1, aggregateType: "FACILITY", scope: "FACILITY",
+    sensitivity: "LOW", producer: "AI (setFacilityAiSwitch / the console's facility.ai: off at once; on only while the platform-wide switch is on)",
+    payload: z.object({ facilityId: id, enabled: z.boolean(), via: z.enum(["HOSPITAL_ADMIN", "CONSOLE"]) }).strict(),
+  }),
   contract({
     type: "WardOfflineModeChanged", version: 1, aggregateType: "WARD", scope: "FACILITY",
     sensitivity: "LOW", producer: "offline nursing (setWardOfflineMode: the hospital admin, on only with the sign-off; or off when the sign-off is revoked)",

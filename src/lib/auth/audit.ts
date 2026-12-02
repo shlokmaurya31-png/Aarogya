@@ -50,6 +50,8 @@ export type AuditEventType =
   | "platform.ai-language.switch-changed"
   | "platform.clinical-sign-off.revoked"
   | "hospital.offline.ward-mode.changed"
+  // RAG Phase 8b, decision 2d: the per-facility AI switch.
+  | "hospital.ai.facility-switch.changed"
   // Flagship 4b — the charge nurse's queue: each resolution and confirmation with its reason.
   | "hospital.offline.conflict.resolved"
   | "hospital.offline.lease.override.confirmed"

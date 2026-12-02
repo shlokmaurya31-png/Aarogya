@@ -94,6 +94,7 @@ Losing a version's key while rows still use it loses those authenticators (the p
 | Maintenance mode | Console → Switches | Console owner or admin | Sign-in refused to all but console staff; AI paused; open sessions continue | Off from Switches (audited) |
 | Real-data switch | Console → Switches **and** `AI_REAL_DATA_ENABLED` | Two people, plus the deploy | Off: AI sees synthetic data only | Stays off until launch |
 | PHI per provider | Console → Switches **and** `AI_PHI_ALLOWED_<PROVIDER>` | Two people, plus the deploy | Off: that provider never receives patient data | Stays off |
+| AI for one facility | Hospital portal → AI usage, or Console → Hospitals → AI per facility | The hospital admin, or a console admin | Off at once: staff AI that needs a model is refused there; answers that need none still work. Audited, with an event | On again only while the platform-wide AI switch is on |
 | An integration | Hospital portal → Integrations → Disable | Hospital admin | Stops that exchange; no authenticator code needed | Enable: a fresh authenticator code |
 | A hospital admin's or patient's account | Console → People / Patient accounts → Lock | Console admin | Sign-in refused, sessions end; any ward-tablet offline unlock ends at next sync | Unlock: console |
 | A ward tablet | Hospital portal → Ward devices → Revoke | Hospital admin | The tablet can't sync; its offline unlock ends at next sync | Register again |
@@ -106,4 +107,4 @@ Losing a version's key while rows still use it loses those authenticators (the p
 - **Re-embed** (a new embedding model): `verify-postgres-rag-reembed` describes the path; the re-embed tick moves the index to the new space in the background, and retrieval keeps using the old one until the new one is complete.
 - **Index rebuild from the record**: drop the index rows for a facility (or all), and the re-embed tick rebuilds them from the record and the stored knowledge files. Time it; the drill's number is the planning figure.
 - **A suspected leak through AI**: pause AI at once (§7), open an incident, keep the AI interaction rows (they hold the sources used, not the text, past their retention).
-- **Turning the assistant off for one facility**: there is no per-facility switch yet (an open item); pause AI for everyone (§7), or suspend that organisation.
+- **Turning the assistant off for one facility**: the per-facility AI switch (§7): the hospital's admin (AI usage screen) or a console admin (Hospitals → AI per facility).

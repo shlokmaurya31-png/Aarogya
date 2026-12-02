@@ -490,6 +490,8 @@ export const PERMISSIONS = [
   // hits, latency; metadata only). Hospital administrators; the membership then
   // decides the organisation or facility (src/lib/rag/usage.ts).
   "ai:usage:read",
+  // RAG Phase 8b, decision 2d — turn AI off (or back on) for the hospital admin's own facility.
+  "ai:facility:switch",
   // Week 5a — the doctor network: the platform team verifies doctors against
   // the medical register (and suspends them). Platform admin only; never a
   // facility admin.
@@ -879,6 +881,8 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   ],
   HOSPITAL_ADMIN: [
     "ai:knowledge:ask",
+    // RAG Phase 8b, decision 2d — the facility's AI switch.
+    "ai:facility:switch",
     // RAG Phase 2 — uploads, supersedes and withdraws knowledge documents; never approves them.
     "knowledge:manage",
     "ai:usage:read",
