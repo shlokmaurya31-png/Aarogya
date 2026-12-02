@@ -37,8 +37,9 @@
  * Usage: npm run verify:all -- [--fresh-each] [--only nhcx] [--timeout 600] [--group main|scale]
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PREBUILT_ENV } from "./lib/appServer";
 import { assertGateDatabase } from "./lib/gateGuard";
 import { GATE_TZ, RUN_START_ENV } from "./lib/testClock";
 import { resolveVerifyTarget } from "./lib/verifyTarget";
@@ -455,7 +456,7 @@ function fmt(ms: number): string {
   return ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60_000)}m${Math.round((ms % 60_000) / 1000)}s`;
 }
 
-function report(results: Result[], opts: Options, host: string, totalMs: number): string {
+function report(results: Result[], opts: Options, host: string, totalMs: number, buildMs = 0): string {
   const passed = results.filter((r) => r.status === "PASS").length;
   const lines = [
     "# verify:all report",
@@ -465,6 +466,7 @@ function report(results: Result[], opts: Options, host: string, totalMs: number)
     `- Mode: ${opts.freshEach ? "fresh database before each script" : "one fresh database for all scripts"}`,
     opts.only.length ? `- Filter: ${opts.only.join(", ")}` : "- Filter: none",
     `- Result: **${passed}/${results.length} passed** in ${fmt(totalMs)}`,
+    `- Build: ${buildMs ? `once for the run, ${fmt(buildMs)} (every server-based gate starts from it; none rebuilds)` : "none needed (no server-based gate selected)"}`,
     `- Excluded: ${[...EXCLUDED].join(", ")} (needs external ABDM sandbox credentials)`,
     "",
     `- Per-gate logs of this run, kept (exit code, signal, duration, peak memory, stdout and stderr): ${path.relative(ROOT, runDir)}/<gate>.log`,
@@ -512,6 +514,18 @@ async function main() {
   mkdirSync(runDir, { recursive: true });
   console.log(`  logs: ${path.relative(ROOT, runDir)}/`);
   const results: Result[] = [];
+  // RAG Phase 8a: build the app once for the run, before any gate, when any selected gate starts a server; every
+  // gate's server then starts from this build (scripts/lib/appServer.ts never rebuilds under PREBUILT_ENV).
+  let buildMs = 0;
+  if (names.some((n) => readFileSync(path.join(ROOT, "scripts", `${n}.ts`), "utf8").includes("startServer("))) {
+    const b0 = Date.now();
+    console.log("  building the app once for the run (next build)…");
+    const built = await run(path.join(ROOT, "node_modules", ".bin", "next"), ["build"], 1_800_000);
+    buildMs = Date.now() - b0;
+    if (built.code !== 0) throw new Error(`next build failed:\n${built.output.slice(-3000)}`);
+    childEnv[PREBUILT_ENV] = "1";
+    console.log(`  built in ${fmt(buildMs)}`);
+  }
   await resetDatabase();
   for (const [i, name] of names.entries()) {
     console.log(`[${i + 1}/${names.length}] ${name}`);
@@ -534,7 +548,7 @@ async function main() {
   }
 
   await dropTemplate();
-  const md = report(results, opts, host, Date.now() - started);
+  const md = report(results, opts, host, Date.now() - started, buildMs);
   mkdirSync(REPORT_DIR, { recursive: true });
   writeFileSync(path.join(REPORT_DIR, "latest.md"), md);
   writeFileSync(path.join(runDir, "report.md"), md, { flag: "wx" });
