@@ -156,10 +156,18 @@ export function IntegrationControlPlane() {
   async function act(url: string, body: Record<string, unknown>, ok: string) {
     setBusy(true);
     try {
-      const res = await fetch(url, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      const send = (code?: string) => fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json", ...(code ? { "x-aarogya-step-up-code": code } : {}) }, body: JSON.stringify(body),
       });
-      const d = await res.json().catch(() => ({}));
+      let res = await send();
+      let d = await res.json().catch(() => ({}));
+      // Decision 3d: integration keys need a fresh authenticator code: ask once, and resend with it.
+      if (res.status === 401 && d?.decision === "REQUIRE_STEP_UP_AUTH" && /code from your authenticator/.test(String(d.error))) {
+        const code = window.prompt("Enter the current 6-digit code from your authenticator app:");
+        if (!code) { push("Cancelled: this needs your authenticator code.", "red"); return null; }
+        res = await send(code.replace(/\s+/g, ""));
+        d = await res.json().catch(() => ({}));
+      }
       if (!res.ok) { push(d.error ?? "Failed.", "red"); return null; }
       push(ok, "emerald");
       load();

@@ -30,6 +30,7 @@ export async function buildAuthorizationActor(
 ): Promise<AuthorizationActor> {
   const session = await requireSession();
   const authAgeMs = sessionAuthAgeMs(session);
+  const stepUpCode = await stepUpCodeFromRequest();
 
   if (session.role === "AAROGYA_ADMIN") {
     // Platform administration is explicitly cross-facility; the engine still
@@ -51,6 +52,7 @@ export async function buildAuthorizationActor(
       facilityId: requestedFacilityId ?? null,
       organizationId,
       authAgeMs,
+      stepUpCode,
     };
   }
 
@@ -107,7 +109,23 @@ export async function buildAuthorizationActor(
     organizationId,
     departmentId: staff?.departmentId ?? null,
     authAgeMs,
+    stepUpCode,
   };
+}
+
+/**
+ * Decision 3d: the authenticator code a client sent for step-up, from one request header (a credential the user
+ * types, like a password; not an attribute of the actor). Verified only by the engine, only when a rule needs it.
+ */
+export const STEP_UP_HEADER = "x-aarogya-step-up-code";
+async function stepUpCodeFromRequest(): Promise<string | null> {
+  try {
+    const { headers } = await import("next/headers");
+    const v = (await headers()).get(STEP_UP_HEADER);
+    return v && /^\s*\d{6}\s*$/.test(v) ? v.trim() : null;
+  } catch {
+    return null; // outside a request (scripts, tests)
+  }
 }
 
 /**
