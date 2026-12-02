@@ -89,6 +89,9 @@ test("offline ward: a locked tablet unlocks offline with the nurse's password; 5
   test.setTimeout(240_000);
   const f = fixture();
   const w = hospitalStep<{ name: string; deviceId: string; d1: string }>("ward-device");
+  // Its own client address (as staff-ai.spec.ts does), so this journey's sign-in and unlocks don't spend the suite's
+  // shared per-address sign-in limit (30 in 15 minutes).
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": `10.${200 + Math.floor(Math.random() * 50)}.7.1` });
   await page.clock.install();
   await signIn(page, "/login", f.nurse.email, f.password);
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
@@ -99,6 +102,8 @@ test("offline ward: a locked tablet unlocks offline with the nurse's password; 5
   await expect(page.getByRole("region", { name: w.name })).toBeVisible();
 
   const locked = page.getByRole("heading", { name: "Tablet locked" });
+  // The unlock form's own alert (the page can carry another, e.g. the offline notice).
+  const unlockAlert = page.getByRole("form", { name: "Unlock the tablet" }).getByRole("alert");
   const unlockWith = async (secret: string) => {
     await page.getByLabel("Your password, or your authenticator code").fill(secret);
     await page.getByRole("button", { name: "Unlock" }).click();
@@ -127,7 +132,7 @@ test("offline ward: a locked tablet unlocks offline with the nurse's password; 5
   await idle();
   await expect(page.getByText("1 record(s) are waiting safely on this tablet.")).toBeVisible();
   await unlockWith("not my password");
-  await expect(page.getByRole("alert")).toContainText("4 tries left offline", { timeout: 30_000 });
+  await expect(unlockAlert).toContainText("4 tries left offline", { timeout: 30_000 });
   await unlockWith(f.password);
   await expect(locked).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId(`dose-${w.d1}`)).toContainText("waiting to sync");
@@ -138,9 +143,9 @@ test("offline ward: a locked tablet unlocks offline with the nurse's password; 5
     await unlockWith(`wrong ${i}`);
     await expect(page.getByRole("button", { name: "Unlock" })).toBeEnabled({ timeout: 30_000 });
   }
-  await expect(page.getByRole("alert")).toContainText("stays locked until it's back online");
+  await expect(unlockAlert).toContainText("stays locked until it's back online");
   await unlockWith(f.password);
-  await expect(page.getByRole("alert")).toContainText("stays locked until it's back online", { timeout: 30_000 });
+  await expect(unlockAlert).toContainText("stays locked until it's back online", { timeout: 30_000 });
   await expect(locked).toBeVisible();
 
   // Online again: the online unlock works, and the dose recorded offline syncs.
