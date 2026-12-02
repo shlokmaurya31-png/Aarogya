@@ -308,6 +308,8 @@ export const ACTION_POLICIES: Record<string, ActionPolicy> = {
     breakGlassAllowed: false,
     description: "View integration status, readiness and exchange operations.",
   },
+  // RAG plan §13.8 C (Phase 8b, 2c): "the integration-key rules" are exactly integration.configure, integration.enable and
+  // integration.approveProduction; all three take stepUpFactor AUTHENTICATOR (stepUpFactor.test.ts pins the list).
   "integration.configure": {
     permission: "interop:connection:manage",
     dataClass: "OPERATIONAL",

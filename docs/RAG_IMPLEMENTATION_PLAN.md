@@ -735,3 +735,12 @@ The twelve questions Phase 0 raised, each as decided by the product owner on 202
 | C | AI consent off: what a request gets | **Staff: 404, as for a patient they can't see. The person's own request: 403, with a message in their language saying how to turn AI back on.** Built in 3c. Before this, the code returned 403 to staff too. |
 | D | The records screen's AI | **The "Ask the AI about my records" button stays:** the panel loads when the person opens it, within the phone budgets (Phase 6b). |
 | E | The plan for AI in eleven languages | **(1)** Anthropic credit for the real record model. **(2)** The embedding comparison on Mumbai hardware, once staging exists. **(3)** Native-speaker reviewers verify the expected answers, per language. **(4)** The per-language switches (B): each language is switched on only after its evaluation is recorded. Until then, only English answers. |
+
+### 13.8 Decisions in Phase 8 (decided 2026-12-03, by the product owner, after PR #30)
+
+| # | Question | Decision |
+|---|---|---|
+| A | Authenticator secrets and `AUTH_SECRET` | **Their own versioned key, `MFA_ENCRYPTION_KEY_<n>`,** with the version stored per row, and `npm run mfa:rekey` to move rows to a new version. Rotating `AUTH_SECRET` no longer touches authenticators (Phase 8b, 2a). |
+| B | Failed sign-ins | **An audit record for every failed password sign-in** (app, console, ward tablets): account if known, address, user agent, time, reason category; never the password. Shown and alerted on in the console (Phase 8b, 2b). |
+| C | What "integration-key rules" means for authenticator step-up | **`integration.configure`, `integration.enable` and `integration.approveProduction`**: all three need a fresh authenticator code (decision 3d, Phase 8a). `integration.participant.verify` and `integration.exchange.retry` keep sign-in recency, as do the claims rules (Phase 8b, 2c). |
+| D | Turning AI off for one hospital | **A per-facility AI switch:** the hospital admin and console admins turn it off at once; back on only while the platform-wide switch is on; audited, with an event. Answers that need no model keep working (Phase 8b, 2d). |

@@ -72,7 +72,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | V3.3.4 | Users can see and sign out of their active sessions | Pass | `/api/account/sessions`: one's own live sessions (device, signed in, last active, this one), end one or every other after re-entering the password (`src/lib/auth/sessions.ts`); `verify-postgres-auth-asvs` A3. A settings screen over it is a recorded improvement |
 | V3.4.1–V3.4.5 | Cookie attributes: Secure, HttpOnly, SameSite, host prefix, path | Pass | `src/lib/auth/session.ts` (httpOnly, secure in production, SameSite=Lax) |
 | V3.5.1–V3.5.3 | Token-based sessions | N/A | No bearer tokens to browsers |
-| V3.7.1 | Full session or re-authentication before sensitive actions | Pass | Step-up abstraction (`sessionControl.ts`); the platform console's two-person rule (planned) |
+| V3.7.1 | Full session or re-authentication before sensitive actions | Pass | A fresh authenticator code (not just a recent sign-in) for every dangerous console action, one's own sign-in details (decision 2b), privilege grants and the integration-key rules: `integration.configure`, `integration.enable` and `integration.approveProduction` (decision 3d; recorded as what "integration-key rules" means in RAG plan §13.8 C). Claims and the other engine rules keep sign-in recency. The console's two-person rule. Gates: `verify-postgres-step-up`, `verify-postgres-step-up-engine`. |
 
 ## V4 Access control
 
