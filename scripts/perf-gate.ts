@@ -43,7 +43,7 @@ const DEMO_PASSWORD = "Hospital@123";
 export const PAGE_BYTES_BUDGET = 60 * 1024;
 /** Flagship 3c: the first page of "facts to confirm" for the heavy patient (was 130 KB unpaged). */
 export const FACTS_FIRST_PAGE_BYTES = 30 * 1024;
-interface Endpoint { name: string; as: string | string[]; method?: "GET" | "POST"; path: string; body?: Record<string, unknown>; budgetMs?: number; maxBytes?: number }
+interface Endpoint { name: string; as: string | string[]; method?: "GET" | "POST"; path: string; body?: Record<string, unknown>; budgetMs?: number; maxBytes?: number; /** Platform console: on its own host. */ console?: boolean }
 interface Result { name: string; path: string; samples: number; p50: number; p95: number; max: number; budgetMs: number; bytes: number; maxBytes?: number; ok: boolean; error?: string }
 
 function arg(name: string): string | undefined {
@@ -86,10 +86,22 @@ async function main() {
   }
   const staffId = async (email: string) => (await prisma.hospitalStaffProfile.findFirstOrThrow({ where: { user: { email } }, select: { id: true } })).id;
   const doctor1 = await staffId("doctor1@amc-demo.aarogya");
+  // Platform console: an owner with an authenticator, for the console's screens (on the console's own host).
+  const { hashPassword } = await import("../src/lib/auth/password");
+  const { beginTotpEnrolment, confirmTotpEnrolment, base32Decode, hotp, stepAt } = await import("../src/lib/auth/totp");
+  const consoleEmail = `perf-console-${Date.now().toString(36)}@verify.aarogya`;
+  const consoleUser = await prisma.user.create({ data: { email: consoleEmail, passwordHash: await hashPassword(DEMO_PASSWORD), role: "AAROGYA_ADMIN", displayName: "Perf console owner" } });
+  await prisma.platformMember.create({ data: { userId: consoleUser.id, role: "PLATFORM_OWNER" } });
+  const enrol = await beginTotpEnrolment(consoleUser.id);
+  const consoleSecret = base32Decode(enrol.secret);
+  await confirmTotpEnrolment(consoleUser.id, hotp(consoleSecret, stepAt(Date.now())));
+  await prisma.user.update({ where: { id: consoleUser.id }, data: { mfaLastStep: null } });
   await prisma.$disconnect();
 
   const { startServer, loginAs } = await import("./lib/appServer");
-  const { base, child, serverLog } = await startServer({ SMS_PROVIDER: "outbox" });
+  // Platform console: its host is 127.0.0.1; every other screen is measured on localhost (another host).
+  const { base: consoleBase, child, serverLog } = await startServer({ SMS_PROVIDER: "outbox", ADMIN_HOST: "127.0.0.1" });
+  const base = consoleBase.replace("127.0.0.1", "localhost");
   try {
     const cookies: Record<string, string> = {};
     const login = async (who: string, email: string, password = DEMO_PASSWORD) => { cookies[who] = await loginAs(base, email, password); };
@@ -101,6 +113,13 @@ async function main() {
     // The AI's staff limit is 20 asks a minute per person: the AI endpoints rotate the eight doctors.
     const doctors: string[] = [];
     for (let i = 1; i <= 8; i++) { await login(`doctor${i}`, `doctor${i}@amc-demo.aarogya`); doctors.push(`doctor${i}`); }
+    {
+      const r1 = await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: consoleEmail, password: DEMO_PASSWORD }) });
+      const challenge = r1.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+      const r2 = await fetch(`${consoleBase}/api/scholar-auth/mfa`, { method: "POST", headers: { "content-type": "application/json", cookie: challenge }, body: JSON.stringify({ code: hotp(consoleSecret, stepAt(Date.now())) }) });
+      if (r2.status !== 200) throw new Error(`console sign-in failed: ${r2.status}`);
+      cookies.console = r2.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    }
 
     const P = fx.heavyPatientId;
     // The cursors for the second pages, from the first.
@@ -133,6 +152,12 @@ async function main() {
       { name: "Document review (facts to confirm)", as: "patient", path: `/api/patient/person/facts`, maxBytes: FACTS_FIRST_PAGE_BYTES },
       { name: "Document review (next page)", as: "patient", path: `/api/patient/person/facts?cursor=${encodeURIComponent(factsCursor)}`, maxBytes: PAGE_BYTES_BUDGET },
       { name: "Household switcher", as: "patient", path: `/api/patient/household` },
+      // Platform console: its heaviest screens' data.
+      { name: "Console overview", as: "console", console: true, path: `/api/console/view/overview` },
+      { name: "Console hospitals", as: "console", console: true, path: `/api/console/view/hospitals` },
+      { name: "Console AI", as: "console", console: true, path: `/api/console/view/ai` },
+      { name: "Console system health", as: "console", console: true, path: `/api/console/view/health` },
+      { name: "Console security (audit log)", as: "console", console: true, path: `/api/console/view/security` },
     ];
 
     const samples = Number(arg("--samples") ?? 40);
@@ -144,7 +169,7 @@ async function main() {
       let bytes = 0;
       for (let i = 0; i < 3 + samples && !error; i++) {
         const t0 = performance.now();
-        const res = await fetch(base + e.path, {
+        const res = await fetch((e.console ? consoleBase : base) + e.path, {
           method: e.method ?? "GET",
           headers: { cookie: cookies[who[i % who.length]], accept: "application/json", ...(e.body ? { "content-type": "application/json" } : {}) },
           body: e.body ? JSON.stringify(e.body) : undefined,

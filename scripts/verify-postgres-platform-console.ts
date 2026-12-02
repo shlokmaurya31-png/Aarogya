@@ -18,6 +18,7 @@
  *       never appear in any console page or API response; a support lookup shows the masked phone only
  *   C9  5 failed console sign-ins lock the account for 30 minutes; its open console session is refused (423)
  *   C10 every console action is one audit row and one PlatformActionRecorded event
+ *   C11 the first owner only by the one-time CLI (a weak password refused, a second run refused, no web route)
  *
  * Usage: through `npm run verify:all`.
  */
@@ -50,7 +51,9 @@ function report(name: string, ok: boolean, detail?: string) {
 const tag = Date.now().toString(36);
 const PW = "copper lantern river kettle";
 const PUNE = "fac-amc-pune";
-const CANARY = { name: `Zephyrine Quillwort ${tag}`, diagnosis: `CANARYDIAG${tag}`, allergy: `CANARYALLERGY${tag}`, phone: `98${String(Date.now()).slice(-8)}`, secret: `CANARYSECRET${tag}` };
+const CANARY = { name: `Zephyrine Quillwort ${tag}`, diagnosis: `CANARYDIAG${tag}`, allergy: `CANARYALLERGY${tag}`, phone: `98${String(Date.now()).slice(-8)}`, secret: `CANARYSECRET${tag}`,
+  /** An Aadhaar-shaped number inside clinical text (12 digits, synthetic), and the record's own identifiers. */
+  aadhaar: `${String(Date.now()).slice(-12).padStart(12, "7")}`, email: `console-canary-${tag}@verify.aarogya` };
 
 type Member = ConsoleActor & { secret: Buffer };
 async function platformAccount(name: string, role?: "PLATFORM_OWNER" | "PLATFORM_ADMIN" | "PLATFORM_SUPPORT" | "PLATFORM_VIEWER", mfa = true): Promise<Member> {
@@ -184,14 +187,16 @@ async function main() {
   const hospitalRole = await refused(prisma.platformMember.create({ data: { userId: hospAdmin.id, role: "PLATFORM_VIEWER" } }));
 
   // ── C8 fixtures: a synthetic patient with clinical canaries. ──
-  const reg = await registerPatientAccount({ facilityId: PUNE, fullName: CANARY.name, email: `console-canary-${tag}@verify.aarogya`, passwordHash: "x", sex: "F", phone: CANARY.phone, dob: new Date("1980-02-02") });
+  const reg = await registerPatientAccount({ facilityId: PUNE, fullName: CANARY.name, email: CANARY.email, passwordHash: "x", sex: "F", phone: CANARY.phone, dob: new Date("1980-02-02") });
+  let uhid = "";
   const personId = reg.status === "LINKED_NEW" ? (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId : null;
   if (personId) {
     await prisma.person.update({ where: { id: personId }, data: { dataClassification: "SYNTHETIC" } });
     // A verified phone is a person contact (registration keeps the typed one on the hospital record only).
     await prisma.personContact.create({ data: { personId, kind: "PHONE", value: CANARY.phone, verifiedAt: new Date() } });
     const link = await prisma.personPatientLink.findFirstOrThrow({ where: { personId }, select: { patientId: true } });
-    await prisma.problem.create({ data: { patientId: link.patientId, diagnosis: CANARY.diagnosis, status: "ACTIVE" } });
+    await prisma.problem.create({ data: { patientId: link.patientId, diagnosis: `${CANARY.diagnosis} (Aadhaar ${CANARY.aadhaar} noted by mistake)`, status: "ACTIVE" } });
+    uhid = (await prisma.patient.findUniqueOrThrow({ where: { id: link.patientId }, select: { uhid: true } })).uhid;
     await prisma.allergy.create({ data: { patientId: link.patientId, substance: CANARY.allergy, severity: "MODERATE", reaction: CANARY.allergy } }).catch(() => undefined);
   }
 
@@ -249,11 +254,15 @@ async function main() {
     for (const p of PAGES) crawled.push(await (await fetch(consoleBase + p, { headers: { cookie: sA.cookie } })).text());
     for (const v of VIEWS) crawled.push(await (await fetch(`${consoleBase}/api/console/view/${v}`, { headers: { cookie: sA.cookie } })).text());
     crawled.push(lookupText);
-    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1]];
+    // The action responses too (as support: a lookup by id, a refused partial lookup; as owner: an incident declared).
+    crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", personId, reason: "Gate: canary lookup by id" }) })).text());
+    crawled.push(await partial.clone().text().catch(() => ""));
+    crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ op: "incident.declare", title: "Gate canary incident", severity: "SEV3" }) })).text());
+    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1], CANARY.aadhaar, CANARY.email, ...(uhid ? [uhid] : [])];
     const leaks = needles.filter((x) => crawled.some((t) => t.includes(x)));
     const audited = await prisma.platformAuditLog.count({ where: { action: "patient.lookup", targetId: personId ?? undefined } });
     report("C8: no clinical canary, name, full phone or secret in any console page or API response; a lookup shows the masked phone, needs the exact number, and is audited",
-      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + 1,
+      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + 4,
       leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
 
     // C9 lockout
@@ -273,6 +282,22 @@ async function main() {
     report("C7b: over HTTP, the AI route answers 503 AI_PAUSED the moment the switch is on", ai.status === 503, `${ai.status}`);
     await prisma.platformSwitch.update({ where: { key: "AI_PAUSED" }, data: { enabled: false } }); // gate cleanup (resume itself is C5)
   } finally { child.kill(); }
+
+  // ── C11 ── the first owner only by the CLI: a weak password refused; with no owner, one is made; a second refused.
+  {
+    const { spawnSync } = await import("node:child_process");
+    const cli = (email: string, password: string) => spawnSync("npx", ["tsx", "scripts/platform-bootstrap-owner.ts", "--email", email, "--name", "Gate First Owner"], { input: `${password}\n`, encoding: "utf8", env: process.env, cwd: process.cwd() });
+    await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } });
+    const weak = cli(`first-owner-weak-${tag}@verify.aarogya`, "password1234");
+    const made = cli(`first-owner-${tag}@verify.aarogya`, "granite willow ember compass");
+    const owner = await prisma.platformMember.findFirst({ where: { removedAt: null, role: "PLATFORM_OWNER", user: { email: `first-owner-${tag}@verify.aarogya` } } });
+    const again = cli(`first-owner-two-${tag}@verify.aarogya`, "granite willow ember compass two");
+    const noRoute = (await import("node:fs")).readdirSync("src/app/api/console").join(",");
+    report("C11: the first owner only by the one-time CLI: a weak password refused; with no owner it creates one; a second run refused; no web route for it",
+      weak.status !== 0 && made.status === 0 && !!owner && again.status !== 0 && /already exists/.test(again.stderr) && !/bootstrap|owner/i.test(noRoute),
+      `weak ${weak.status}, first ${made.status}, second ${again.status}`);
+    await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } });
+  }
 
   // ── C10 ──
   const [rows, events] = await Promise.all([prisma.platformAuditLog.count(), prisma.domainEventOutbox.count({ where: { eventType: "PlatformActionRecorded" } })]);
