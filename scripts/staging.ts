@@ -2,7 +2,7 @@
  * Supabase staging database commands (docs/STAGING_SUPABASE.md).
  *
  *   npm run staging:migrate              prisma migrate deploy (via DIRECT_URL)
- *   STAGING_CONFIRM=yes npm run staging:seed   demo seed (refuses without the flag)
+ *   npm run staging:seed                 refused (decision 3a: demo data is local only)
  *   npm run staging:check                connectivity, Postgres version,
  *                                        migration status, pgvector placement
  *   STAGING_CONFIRM=yes npm run staging:document
@@ -25,9 +25,9 @@ import { PrismaClient } from "@prisma/client";
 import { createHash } from "node:crypto";
 import { ROOT, StagingError, applyStorageEnv, loadStagingStorage, readStagingEnvFile, scrub } from "./lib/stagingEnv";
 import { readQrCodes } from "./lib/pdfQr";
+import { demoAccounts, platformAccountsNotFromCli } from "../src/lib/platform/demoGuard";
 
 const PRISMA = path.join(ROOT, "node_modules", ".bin", "prisma");
-const TSX = path.join(ROOT, "node_modules", ".bin", "tsx");
 
 /** host:port/database, never credentials. */
 function describe(url: URL): string {
@@ -90,16 +90,12 @@ async function migrate() {
 }
 
 async function seed() {
-  const { urls, secrets } = loadStaging();
-  if (process.env.STAGING_CONFIRM !== "yes") {
-    throw new StagingError(
-      "Refusing to seed staging without STAGING_CONFIRM=yes. The seed creates demo accounts with well-known passwords. " +
-        "Run: STAGING_CONFIRM=yes npm run staging:seed"
-    );
-  }
-  console.log(`staging:seed → ${describe(urls.DATABASE_URL)} (transaction pooler)`);
-  const code = await run(TSX, ["prisma/seed.ts"], childEnv(urls), secrets);
-  if (code !== 0) throw new StagingError(`Seed exited with ${code}.`);
+  // Decision 3a: the seed creates demo accounts with well-known passwords and a demo console owner: local only.
+  // (prisma/seed.ts also refuses any non-localhost DATABASE_URL/DIRECT_URL.)
+  throw new StagingError(
+    "staging:seed is refused: the demo seed (well-known passwords, a demo console owner) runs only on a local database. " +
+      "Staging's first platform owner comes from npm run platform:bootstrap-owner; its schema from npm run staging:migrate."
+  );
 }
 
 async function check() {
@@ -132,6 +128,20 @@ async function check() {
     problems.push(`Could not query staging through DATABASE_URL: ${scrub(err instanceof Error ? err.message : String(err), secrets)}`);
   } finally {
     await client.$disconnect();
+  }
+
+  // Decision 3a: no platform account the bootstrap CLI didn't create, and no demo account.
+  const pre = new PrismaClient({ datasources: { db: { url: urls.DATABASE_URL.toString() } } });
+  try {
+    const notCli = await platformAccountsNotFromCli(pre);
+    if (notCli.length) problems.push(`${notCli.length} platform account(s) not created by platform:bootstrap-owner (remove them): ${notCli.slice(0, 5).join(", ")}`);
+    const demo = await demoAccounts(pre);
+    if (demo.count) problems.push(`${demo.count} demo account(s) present (well-known passwords): ${demo.examples.join(", ")}`);
+    console.log(`\nPlatform accounts: ${notCli.length ? "NOT all from platform:bootstrap-owner" : "all from platform:bootstrap-owner ✓"}; demo accounts: ${demo.count || "none ✓"}`);
+  } catch (err) {
+    problems.push(`Could not check platform accounts: ${scrub(err instanceof Error ? err.message : String(err), secrets)}`);
+  } finally {
+    await pre.$disconnect();
   }
 
   console.log(`\nMigration status (direct/session connection): ${describe(urls.DIRECT_URL)}`);
@@ -197,9 +207,9 @@ export async function generateAndCheckDocument(secrets: string[]) {
     if (!(adapter instanceof S3StorageAdapter)) throw new StagingError("The storage adapter is not S3; check the STORAGE_S3_* values.");
 
     const facility = await prisma.facility.findFirst({ where: { name: "Aarogya Medical Centre" } });
-    if (!facility) throw new StagingError('Seeded facility "Aarogya Medical Centre" not found. Run STAGING_CONFIRM=yes npm run staging:seed first.');
+    if (!facility) throw new StagingError('Seeded facility "Aarogya Medical Centre" not found. staging:seed is refused (decision 3a); set up a synthetic facility and patient through the app first.');
     const patient = await prisma.patient.findFirst({ where: { facilityId: facility.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-    if (!patient) throw new StagingError("No seeded patient found. Run STAGING_CONFIRM=yes npm run staging:seed first.");
+    if (!patient) throw new StagingError("No seeded patient found. staging:seed is refused (decision 3a); set up a synthetic facility and patient through the app first.");
 
     const doc = await generateAndStoreDocument(
       {

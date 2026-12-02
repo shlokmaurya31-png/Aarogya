@@ -6,6 +6,7 @@
  */
 import { PrismaClient, Role, Course, LearningTrack, VerificationStatus, VerificationMethod } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
+import { demoSeedRefusal } from "../src/lib/platform/demoGuard";
 import { allCaseDefs } from "./seedData";
 import { buildCase } from "./seedData/builder";
 import { seedHospital } from "./seedData/hospital";
@@ -113,6 +114,9 @@ async function seedUsers() {
   await upsertStudentProfile(studentNursing.id, "Priya Nair", Course.BSC_NURSING, LearningTrack.NURSING, 2, true);
   await upsertStudentProfile(studentPharmacy.id, "Farhan Sheikh", Course.PHARM_D, LearningTrack.PHARMACY, 1, true);
 
+  // Decision 3a: the demo platform admin is the local demo console owner (local only: assertSeedAllowed).
+  const demoAdmin = await prisma.user.findUniqueOrThrow({ where: { email: "admin@demo.aarogya" }, select: { id: true } });
+  await prisma.platformMember.upsert({ where: { userId: demoAdmin.id }, update: {}, create: { userId: demoAdmin.id, role: "PLATFORM_OWNER" } });
   console.log("Seeded demo users:");
   console.log("  student@demo.aarogya         / Scholar@123  (STUDENT, MBBS final year, verified)");
   console.log("  student.firstyear@demo.aarogya / Scholar@123 (STUDENT, MBBS year 1, verified)");
@@ -190,6 +194,9 @@ async function seedCases() {
  * heuristic, since host/name patterns are easy to get wrong.
  */
 function assertSeedAllowed() {
+  // Decision 3a: demo accounts and the demo console owner only on this machine (never staging or anywhere else).
+  const notLocal = demoSeedRefusal();
+  if (notLocal) { console.error(notLocal); process.exit(1); }
   const isProduction = process.env.NODE_ENV === "production";
   const explicitlyAllowed = process.env.ALLOW_DATABASE_SEED === "true";
   if (isProduction && !explicitlyAllowed) {
