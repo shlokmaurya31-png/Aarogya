@@ -58,6 +58,7 @@ import { mockControl, setDocumentProvidersForTest, getDocumentProviders, type Do
 import { carries } from "./lib/payloadValues";
 import { pageSplitStep, resumeStalledDocumentSteps, runForUpload } from "../src/lib/documents/pipeline";
 import { claimStep } from "../src/lib/documents/pipelineState";
+import { consoleSwitchForTests } from "./lib/platformSwitches";
 import { documentProcessingPermit } from "../src/lib/ai/realData";
 import type { ProcessingPermit } from "../src/lib/ai/documents";
 import { bulkReview, confirmFact, confirmFactField, correctFact, listOwnFacts, rejectFact } from "../src/lib/documents/review";
@@ -132,6 +133,8 @@ function recording(inner: DocumentProviders, opts: { crashOnPage?: string } = {}
 }
 
 async function main() {
+  // Platform console: real data needs the console's key as well as the environment variable; on here, as before it existed.
+  await consoleSwitchForTests("REAL_DATA");
   registerAllConsumers();
   const storage = getStorageAdapter();
   const mocks = getDocumentProviders({});

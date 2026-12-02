@@ -1,7 +1,7 @@
 "use client";
 
 import { StaffAi } from "@/components/ai/StaffAi";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { news2, NEWS2_STATUS, type Consciousness } from "@/lib/clinical/news2";
 import { dropFromOutbox, getDeviceId, loadPack, outbox, queue, savePack, setDeviceId, wipe, type OutboxCommand } from "@/lib/ward/store";
 
@@ -64,6 +64,34 @@ export function WardApp() {
 
   const refreshOutbox = useCallback(async () => setPending(await outbox()), []);
 
+  // Decision 2c: the screen lock. This session is bound to the registered tablet; after 5 minutes without a touch (or
+  // when the server says it's locked) the screen locks until the nurse enters their password or authenticator code.
+  // Records already queued stay queued; unlocking needs the network (the server checks the password).
+  const LOCK_AFTER_MS = 5 * 60_000;
+  const lastTouch = useRef(0);
+  const [locked, setLocked] = useState(false);
+  const [unlockSecret, setUnlockSecret] = useState("");
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!deviceId || !nurseName) return;
+    void fetch("/api/hospital/offline/device-session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceId }) }).catch(() => undefined);
+  }, [deviceId, nurseName]);
+  useEffect(() => {
+    const touch = () => { lastTouch.current = Date.now(); };
+    touch();
+    const events = ["pointerdown", "keydown", "touchstart"] as const;
+    for (const e of events) window.addEventListener(e, touch, { passive: true });
+    const t = setInterval(() => { if (nurseName && Date.now() - lastTouch.current > LOCK_AFTER_MS) setLocked(true); }, 10_000);
+    return () => { for (const e of events) window.removeEventListener(e, touch); clearInterval(t); };
+  }, [nurseName, LOCK_AFTER_MS]);
+  async function unlock(e: React.FormEvent) {
+    e.preventDefault(); setUnlockError(null);
+    const body = /^\d{6}$/.test(unlockSecret.replace(/\s+/g, "")) ? { code: unlockSecret.replace(/\s+/g, "") } : { password: unlockSecret };
+    const r = await fetch("/api/hospital/offline/unlock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+    if (r?.ok) { setLocked(false); setUnlockSecret(""); lastTouch.current = Date.now(); return; }
+    setUnlockError(!r ? "Unlocking needs the network. Your records stay on this tablet." : r.status === 401 ? "Signed out: sign in again." : (await r.json().catch(() => null))?.error ?? "That didn't match.");
+  }
+
   useEffect(() => {
     void (async () => {
       setDevice(await getDeviceId());
@@ -90,6 +118,7 @@ export function WardApp() {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ deviceId, commands: items.map(({ cmd }) => { const { label: _label, ...c } = cmd; return c; }) }),
         });
+        if (res.status === 401 && nurseName) { setLocked(true); return; }
         if (!res.ok) { setMessage((await res.json().catch(() => null))?.error ?? "Sync didn't go through; it will try again."); return; }
         const body = await res.json() as { results: { clientOperationId: string; outcome: string; conflicts: unknown[] }[] };
         const answered = new Set(body.results.map((r) => r.clientOperationId));
@@ -105,7 +134,7 @@ export function WardApp() {
       setBusy(false);
       await refreshOutbox();
     }
-  }, [deviceId, refreshOutbox]);
+  }, [deviceId, refreshOutbox, nurseName]);
 
   useEffect(() => {
     const goOffline = () => { setOnline(false); setOfflineSince((s) => s ?? Date.now()); };
@@ -154,6 +183,22 @@ export function WardApp() {
         <p className="mt-1 text-[13px] text-text-secondary">Enter the device code the hospital admin gave when registering this tablet.</p>
         <input aria-label="Device code" value={deviceInput} onChange={(e) => setDeviceInput(e.target.value.trim())} className="mt-3 w-full rounded-md border border-hairline bg-card px-3 py-2 text-[14px]" />
         <button disabled={!deviceInput} onClick={async () => { await setDeviceId(deviceInput); setDevice(deviceInput); }} className="mt-3 rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-50">Save</button>
+      </main>
+    );
+  }
+
+  if (locked) {
+    return (
+      <main className="mx-auto max-w-md p-6">
+        <h1 className="text-[20px] font-semibold">Tablet locked</h1>
+        <p className="mt-1 text-[13px] text-text-secondary">Locked after 5 minutes without use. {pending.length ? `${pending.length} record(s) are waiting safely on this tablet.` : ""}</p>
+        <form onSubmit={unlock} className="mt-3 space-y-3" aria-label="Unlock the tablet">
+          <label className="block text-[13px]">Your password, or your authenticator code
+            <input type="password" required value={unlockSecret} onChange={(e) => setUnlockSecret(e.target.value)} autoComplete="current-password" className="mt-1 w-full rounded-md border border-hairline bg-card px-3 py-2 text-[14px]" />
+          </label>
+          {unlockError ? <p role="alert" className="text-[12.5px] text-red">{unlockError}</p> : null}
+          <button type="submit" className="rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-ink">Unlock</button>
+        </form>
       </main>
     );
   }

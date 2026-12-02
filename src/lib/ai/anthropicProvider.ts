@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { switchOn } from "@/lib/platform/switches";
 import { AIUnavailableError, type AIProvider, type AssistantInput, type AssistantPermit, type CaseFactSheet } from "./provider";
 import { assertAssistantPermit } from "./assistantPermit";
 import { providerMayReceive } from "./dataPolicy";
@@ -55,6 +56,8 @@ export class AnthropicAIProvider implements AIProvider {
     assertAssistantPermit(permit);
     // Real data also needs this provider's own flag (ADR 0005 part C; default off).
     if (!providerMayReceive("ANTHROPIC", permit.real)) throw new AIUnavailableError("DATA_POLICY");
+    // Platform console: the console's key to this provider's PHI flag too (both keys, fail closed).
+    if (permit.real && !(await switchOn("PHI_ANTHROPIC"))) throw new AIUnavailableError("DATA_POLICY");
     return this.complete(buildAssistantPrompt(input), input.message, 512);
   }
 }

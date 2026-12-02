@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { switchOn } from "@/lib/platform/switches";
 import { z } from "zod";
 import { aiModel } from "@/lib/ai/models";
 import { MODES, type AiMode } from "@/lib/rag/modes";
@@ -104,6 +105,8 @@ export function claudeRecordAnswer(apiKey: string, opts: { model?: string; clien
       assertAiPermit(permit);
       // Real data also needs this provider's own flag (ADR 0005 part C; default off).
       if (!providerMayReceive("ANTHROPIC", permit.real)) throw new RecordAiUnavailableError("DATA_POLICY");
+      // Platform console: the console's key to this provider's PHI flag too (both keys, fail closed).
+      if (permit.real && !(await switchOn("PHI_ANTHROPIC"))) throw new RecordAiUnavailableError("DATA_POLICY");
       const model = opts.model ?? aiModel(MODES[req.mode].model);
       let res: Anthropic.Message;
       try {

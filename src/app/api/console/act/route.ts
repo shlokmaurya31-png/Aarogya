@@ -1,0 +1,51 @@
+import { NextRequest, NextResponse } from "next/server";
+import { ConsoleError, requireConsole } from "@/lib/platform/access";
+import { approveDangerous, cancelDangerous, requestDangerous } from "@/lib/platform/actions";
+import * as ops from "@/lib/platform/operations";
+import { rateLimit } from "@/lib/auth/rateLimit";
+import { BadRequestError, ConflictError, NotFoundError } from "@/lib/auth/rbac";
+
+/**
+ * Platform console: every action (docs/PLATFORM_CONSOLE_DESIGN.md §3–5). POST { op, ... }. Each op checks the
+ * member's role on the server (operations.ts, actions.ts); a viewer is refused every one. 60 a minute per member.
+ */
+type Body = Record<string, unknown>;
+const s = (b: Body, k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
+
+export async function POST(req: NextRequest) {
+  try {
+    const actor = await requireConsole("VIEW");
+    const limit = await rateLimit(`console:${actor.userId}`, 60, 60_000);
+    if (!limit.allowed) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+    const b = ((await req.json().catch(() => null)) ?? {}) as Body;
+    let result: unknown = { ok: true };
+    switch (b.op) {
+      case "dangerous.request": result = await requestDangerous(actor, b.kind, b.params, b.reason, b.code); break;
+      case "dangerous.approve": await approveDangerous(actor, s(b, "id"), b.code); break;
+      case "dangerous.cancel": await cancelDangerous(actor, s(b, "id")); break;
+      case "ai.pause": await ops.pauseAi(actor, b.reason); break;
+      case "maintenance": await ops.setMaintenance(actor, b.on === true, b.reason); break;
+      case "switch.off": await ops.switchOff(actor, b.key, b.reason); break;
+      case "member.add": await ops.addMember(actor, b.email, b.role); break;
+      case "member.remove": await ops.removeMember(actor, s(b, "memberId")); break;
+      case "session.revoke": await ops.revokeConsoleSession(actor, s(b, "sessionId")); break;
+      case "hospitalAdmin.lock": await ops.lockHospitalAdmin(actor, s(b, "userId"), b.locked === true, b.reason); break;
+      case "hospitalAdmin.mfaReset": await ops.resetHospitalAdminMfa(actor, s(b, "userId"), b.reason); break;
+      case "patient.lookup": result = { account: await ops.lookupPatientAccount(actor, { personId: b.personId, phone: b.phone, reason: b.reason }) }; break;
+      case "patient.lock": await ops.setPatientLocked(actor, s(b, "personId"), b.locked === true, b.reason); break;
+      case "patient.closure": await ops.decideClosure(actor, s(b, "personId"), b.decision, b.reason); break;
+      case "doctor.decide": result = await ops.decideDoctor(actor, s(b, "caseId"), { decision: b.decision, reasonCode: b.reasonCode, registrationYear: b.registrationYear }); break;
+      case "hospital.onboard": result = await ops.onboardHospital(actor, { organization: { name: s(b, "orgName"), slug: s(b, "orgSlug") }, facility: { name: s(b, "facilityName"), slug: s(b, "facilitySlug") }, adminEmail: s(b, "adminEmail") }); break;
+      case "incident.declare": result = await ops.declareIncident(actor, b.title, b.severity); break;
+      case "incident.entry": await ops.addIncidentEntry(actor, s(b, "incidentId"), b.text, b.resolve === true); break;
+      default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+    }
+    return NextResponse.json(result ?? { ok: true }, { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    if (err instanceof ConsoleError) return NextResponse.json({ error: err.message, code: err.code }, { status: err.status });
+    if (err instanceof BadRequestError) return NextResponse.json({ error: err.message }, { status: 400 });
+    if (err instanceof NotFoundError) return NextResponse.json({ error: "Not found." }, { status: 404 });
+    if (err instanceof ConflictError) return NextResponse.json({ error: err.message }, { status: 409 });
+    throw err;
+  }
+}

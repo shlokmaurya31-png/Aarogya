@@ -26,8 +26,8 @@ export const LEXICON: readonly Concept[] = [
   c("C_ASTHMA", "CONDITION", { en: ["asthma", "bronchial asthma"], hi: ["दमा", "अस्थमा"], mr: ["दमा", "अस्थमा"], bn: ["হাঁপানি", "অ্যাজমা"], ta: ["ஆஸ்துமா", "இழுப்பு"], te: ["ఉబ్బసం", "ఆస్తమా"], kn: ["ಅಸ್ತಮಾ", "ಉಬ್ಬಸ"], ml: ["ആസ്ത്മ"], gu: ["દમ", "અસ્થમા"], or: ["ଆଜମା"], ur: ["دمہ"] }),
   c("C_FEVER", "SYMPTOM", { en: ["fever", "pyrexia"], hi: ["बुखार", "ज्वर"], mr: ["ताप"], bn: ["জ্বর"], ta: ["காய்ச்சல்", "ஜுரம்"], te: ["జ్వరం"], kn: ["ಜ್ವರ"], ml: ["പനി"], gu: ["તાવ"], or: ["ଜ୍ୱର"], ur: ["بخار"] }),
   c("C_TUBERCULOSIS", "CONDITION", { en: ["tuberculosis"], hi: ["क्षय रोग", "तपेदिक", "टीबी"], mr: ["क्षयरोग", "टीबी"], bn: ["যক্ষ্মা"], ta: ["காசநோய்"], te: ["క్షయ"], kn: ["ಕ್ಷಯ"], ml: ["ക്ഷയം"], gu: ["ક્ષય"], or: ["ଯକ୍ଷ୍ମା"], ur: ["تپ دق"] }),
-  c("C_ANAEMIA", "CONDITION", { en: ["anaemia", "anemia"], hi: ["खून की कमी", "एनीमिया", "रक्ताल्पता"], mr: ["रक्तक्षय"], bn: ["রক্তাল্পতা", "অ্যানিমিয়া"], ta: ["இரத்த சோகை"], te: ["రక్తహీనత"], kn: ["ರಕ್ತಹೀನತೆ"], ml: ["വിളർച്ച"], gu: ["પાંડુરોગ", "એનિમિયા"], or: ["ରକ୍ତହୀନତା"], ur: ["خون کی کمی"] }),
-  c("C_JAUNDICE", "CONDITION", { en: ["jaundice"], hi: ["पीलिया"], mr: ["कावीळ"], bn: ["জন্ডিস", "ন্যাবা"], ta: ["மஞ்சள் காமாலை"], te: ["పచ్చకామెర్లు"], kn: ["ಕಾಮಾಲೆ"], ml: ["മഞ്ഞപ്പിത്തം"], gu: ["કમળો"], or: ["କାମଳ"], ur: ["یرقان"] }),
+  c("C_ANAEMIA", "CONDITION", { en: ["anaemia", "anemia", /* romanised Telugu, decision 2d */ "rakthaheenatha", "raktaheenata"], hi: ["खून की कमी", "एनीमिया", "रक्ताल्पता"], mr: ["रक्तक्षय"], bn: ["রক্তাল্পতা", "অ্যানিমিয়া"], ta: ["இரத்த சோகை"], te: ["రక్తహీనత"], kn: ["ರಕ್ತಹೀನತೆ"], ml: ["വിളർച്ച"], gu: ["પાંડુરોગ", "એનિમિયા"], or: ["ରକ୍ତହୀନତା"], ur: ["خون کی کمی"] }),
+  c("C_JAUNDICE", "CONDITION", { en: ["jaundice", /* romanised Tamil, decision 2d */ "manjal kamalai"], hi: ["पीलिया"], mr: ["कावीळ"], bn: ["জন্ডিস", "ন্যাবা"], ta: ["மஞ்சள் காமாலை"], te: ["పచ్చకామెర్లు"], kn: ["ಕಾಮಾಲೆ"], ml: ["മഞ്ഞപ്പിത്തം"], gu: ["કમળો"], or: ["କାମଳ"], ur: ["یرقان"] }),
   c("C_DIARRHOEA", "SYMPTOM", { en: ["diarrhoea", "diarrhea", "loose motions"], hi: ["दस्त", "डायरिया"], mr: ["जुलाब", "अतिसार"], bn: ["ডায়রিয়া", "পাতলা পায়খানা"], ta: ["வயிற்றுப்போக்கு"], te: ["విరేచనాలు"], kn: ["ಅತಿಸಾರ", "ಭೇದಿ"], ml: ["വയറിളക്കം"], gu: ["ઝાડા"], or: ["ଝାଡ଼ା"], ur: ["اسہال"] }),
   c("C_PNEUMONIA", "CONDITION", { en: ["pneumonia"], hi: ["निमोनिया"], mr: ["न्यूमोनिया"], bn: ["নিউমোনিয়া"], ta: ["நிமோனியா"], te: ["న్యుమోనియా"], kn: ["ನ್ಯುಮೋನಿಯಾ"], ml: ["ന്യുമോണിയ"], gu: ["ન્યુમોનિયા"], or: ["ନିମୋନିଆ"], ur: ["نمونیا"] }),
   c("C_MALARIA", "CONDITION", { en: ["malaria"], hi: ["मलेरिया"], mr: ["मलेरिया", "हिवताप"], bn: ["ম্যালেরিয়া"], ta: ["மலேரியா"], te: ["మలేరియా"], kn: ["ಮಲೇರಿಯಾ"], ml: ["മലേറിയ"], gu: ["મેલેરિયા"], or: ["ମ୍ୟାଲେରିଆ"], ur: ["ملیریا"] }),
@@ -99,4 +99,34 @@ export function lexiconTerms(question: string, opts: { romanized?: boolean } = {
   const out = new Set<string>();
   for (const concept of conceptsIn(question, opts)) for (const names of Object.values(concept.names)) for (const n of names!) for (const w of words(n)) if (!have.has(w) && !STOP.has(w)) out.add(w);
   return [...out];
+}
+
+/** Decision 2d: romanised forms added to the lexicon's Latin names (they are romanisations, not English). */
+const ROMANISED_FORMS = new Set(["manjal kamalai", "rakthaheenatha", "raktaheenata"]);
+
+/**
+ * Decision 2d: a romanised or transliterated question ("dast hone par kya dein") reaches passages in their own script
+ * through the concepts it names. Its rerank variants: the question itself, and for each script, the names of those
+ * concepts in that script ("दस्त डायरिया …"); a passage keeps its best score over the variants. A question naming no
+ * concept only by romanisation has one variant, itself. Thresholds, the coverage rule and the subject gate are not
+ * touched.
+ */
+export function rerankVariants(question: string): string[] {
+  if (!words(question).some((w) => LATIN.test(w))) return [question];
+  const plain = new Set(conceptsIn(question).filter((c) => !(c.names.en ?? []).some((n) => ROMANISED_FORMS.has(n) && ` ${words(question).join(" ")} `.includes(` ${words(n).join(" ")} `))).map((c) => c.id));
+  const romanisedOnly = conceptsIn(question, { romanized: true }).filter((c) => !plain.has(c.id));
+  if (!romanisedOnly.length) return [question];
+  const byScript = new Map<string, string[]>();
+  for (const c of romanisedOnly) for (const [lang, names] of Object.entries(c.names)) {
+    if (lang === "en") continue;
+    byScript.set(lang, [...(byScript.get(lang) ?? []), ...(names ?? [])]);
+  }
+  return [question, ...[...byScript.values()].map((ns) => [...new Set(ns)].join(" "))];
+}
+
+/** Decision 2d: rerank with every variant; each document keeps its best score. */
+export async function rerankBest<P>(rerank: (q: string, docs: string[], permit: P) => Promise<{ index: number; score: number }[]>, question: string, docs: string[], permit: P): Promise<{ index: number; score: number }[]> {
+  const variants = rerankVariants(question);
+  const all = await Promise.all(variants.map((v) => rerank(v, docs, permit)));
+  return docs.map((_, index) => ({ index, score: Math.max(...all.map((r) => r.find((x) => x.index === index)?.score ?? 0)) }));
 }

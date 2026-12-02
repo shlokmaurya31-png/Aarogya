@@ -64,7 +64,8 @@ async function main() {
   const children: ChildProcess[] = [];
   let code = 1;
   try {
-    const app = await startServer();
+    // Platform console: its host is 127.0.0.1; every other journey runs on localhost (another host, as in production).
+    const app = await startServer({ ADMIN_HOST: "127.0.0.1" });
     children.push(app.child);
     const worker = spawn(BIN("tsx"), ["scripts/worker.ts"], { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
     let workerLog = "";
@@ -75,7 +76,7 @@ async function main() {
     const args = process.argv.slice(2).filter((a) => a !== "--no-build");
     const config = args.find((a) => a.startsWith("--config="))?.slice(9) ?? "playwright.config.ts";
     const pw = spawnSync(BIN("playwright"), ["test", "--config", config, ...args.filter((a) => !a.startsWith("--config="))], {
-      cwd: ROOT, stdio: "inherit", env: { ...process.env, E2E_BASE_URL: app.base, E2E_FIXTURE: path.join(OUT, "fixture.json") },
+      cwd: ROOT, stdio: "inherit", env: { ...process.env, E2E_BASE_URL: app.base.replace("127.0.0.1", "localhost"), E2E_CONSOLE_URL: app.base, E2E_FIXTURE: path.join(OUT, "fixture.json") },
     });
     code = pw.status ?? 1;
     if (code !== 0) console.log(`\n── app log (tail) ──\n${app.serverLog().slice(-3000)}\n── worker log (tail) ──\n${workerLog.slice(-2000)}`);

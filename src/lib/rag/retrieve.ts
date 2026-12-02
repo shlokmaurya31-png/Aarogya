@@ -1,4 +1,5 @@
 import { Prisma, type RagOrigin, type RagSourceType } from "@prisma/client";
+import { rerankBest } from "./lexicon";
 import { tokenEconomy } from "./economy";
 import { countTokens, familyFor } from "./tokens";
 import { prisma } from "@/lib/db";
@@ -290,7 +291,7 @@ export async function retrieve(access: AiAccess, input: { question?: string; vis
     const fused = fuse(candidates).slice(0, c.rerank);
     const rows = new Map((await prisma.ragChunk.findMany({ where: { id: { in: fused.map((f) => f.chunkId) } }, select: CHUNK_SELECT })).map((r) => [r.id, toRow(r)]));
     const top = fused.map((f) => rows.get(f.chunkId)).filter((r): r is ChunkRow => !!r);
-    const reranked = provider.rerank ? await provider.rerank(query, top.map((r) => `${r.context}\n${r.text}`), access.permit) : top.map((_, index) => ({ index, score: fused[index].rrf * RRF_K / 2 }));
+    const reranked = provider.rerank ? await rerankBest(provider.rerank.bind(provider), query, top.map((r) => `${r.context}\n${r.text}`), access.permit) : top.map((_, index) => ({ index, score: fused[index].rrf * RRF_K / 2 }));
     usage.rerankUnits += provider.rerank ? top.length : 0;
     const topScore = reranked.length ? Math.max(...reranked.map((r) => r.score)) : null;
     const covered = terms.length > 0 && candidates.some((x) => x.matchedTerms >= terms.length);
@@ -340,7 +341,7 @@ export async function retrieve(access: AiAccess, input: { question?: string; vis
   const given = new Set(structured.map((f) => f.chunkId));
   const live = allLive.filter((l) => !given.has(l.chunkId));
   // Live facts are evidence too ("Is she on warfarin?" never depends on the index, §7.4): scored by the same reranker.
-  const liveScores = input.question && live.length && provider.rerank ? await provider.rerank(query, live.map((l) => `${l.context}\n${l.text}`), access.permit) : [];
+  const liveScores = input.question && live.length && provider.rerank ? await rerankBest(provider.rerank.bind(provider), query, live.map((l) => `${l.context}\n${l.text}`), access.permit) : [];
   usage.rerankUnits += liveScores.length;
   const best = Math.max(topScore ?? -1, ...liveScores.map((x) => x.score));
 

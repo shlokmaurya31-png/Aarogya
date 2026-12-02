@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { aiPaused } from "@/lib/platform/switches";
 import { assertPersonTokenBudget, PersonTokenBudgetExceededError } from "./personTokenBudget";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -124,6 +125,8 @@ async function gate(actor: ChatActor): Promise<{ real: boolean; personId: string
 /** The record-free assistant. */
 export async function chatGeneral(actor: ChatActor, input: { message: string; page?: string }): Promise<ChatResult> {
   const started = Date.now();
+  // Platform console: the global AI kill switch (and maintenance mode) bites on the next request (no cache).
+  if (await aiPaused()) throw new AskError(503, "AI_PAUSED");
   const limitActor = actor.kind === "STAFF" ? actor : { kind: "PATIENT" as const, userId: actor.userId };
   try {
     await checkLimits(limitActor);

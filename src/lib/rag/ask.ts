@@ -1,4 +1,5 @@
 import { cleanAnswerText } from "./sanitize";
+import { aiPaused } from "@/lib/platform/switches";
 import { subjectGate, traceAnswer } from "./subjectGate";
 import { prisma } from "@/lib/db";
 import { resolveEffectiveInternal } from "@/lib/config/resolver";
@@ -219,6 +220,8 @@ export interface AskHooks {
  */
 export async function askAi(actor: AiActor, req: AskRequest, hooks: AskHooks = {}): Promise<AskResult> {
   const started = Date.now();
+  // Platform console: the global AI kill switch (and maintenance mode) bites on the next request (no cache).
+  if (await aiPaused()) throw new AskError(503, "AI_PAUSED");
   // ── Step 1 is the caller's: `actor` comes from the session. Step 2: rate limits and the facility's request budget. ──
   try {
     await checkLimits(actor);

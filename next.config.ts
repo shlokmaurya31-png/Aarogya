@@ -14,6 +14,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Platform console: in development, Next serves its own assets and live reload only to localhost unless told
+  // otherwise; the console's host (ADMIN_HOST, e.g. 127.0.0.1) needs them too, or its pages never become interactive.
+  // Development only (production ignores this setting).
+  allowedDevOrigins: process.env.ADMIN_HOST ? [process.env.ADMIN_HOST.split(":")[0]] : [],
   // The document pipeline renders PDF pages with pdf.js on @napi-rs/canvas (a
   // native addon); both load from node_modules at runtime, not bundled.
   // (sharp is already on Next's built-in list.)

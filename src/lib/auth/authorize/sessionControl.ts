@@ -146,17 +146,45 @@ export const unconfiguredMfaProvider: MfaProvider = {
   },
 };
 
+/**
+ * Decision 2b (after RAG Phase 7b): the real provider, the account's authenticator app (TOTP, src/lib/auth/totp.ts).
+ * VERIFIED only for a current code from the account's own enrolled secret, accepted once (a replay, a wrong or old
+ * code: FAILED); an account with no authenticator: NOT_CONFIGURED. There is no stub anywhere that reports success:
+ * verification is the real computation against the stored secret.
+ */
+export const totpMfaProvider: MfaProvider = {
+  name: "totp",
+  async status(userId) {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { mfaEnabledAt: true } });
+    return u?.mfaEnabledAt ? { state: "CONFIGURED", message: "An authenticator app is on for this account." } : { state: "NOT_CONFIGURED", message: "No authenticator app on this account." };
+  },
+  async challenge(userId) {
+    const s = await this.status(userId);
+    return s.state === "CONFIGURED" ? { state: "CHALLENGE_REQUIRED", message: "Enter the current code from your authenticator app." } : s;
+  },
+  async verify(userId, response) {
+    const s = await this.status(userId);
+    if (s.state !== "CONFIGURED") return s;
+    const { verifyTotp } = await import("../totp");
+    return (await verifyTotp(userId, String(response ?? "").replace(/\s+/g, "")))
+      ? { state: "VERIFIED", message: "Verified." }
+      : { state: "FAILED", message: "That code didn't work." };
+  },
+};
+
 export function getMfaProvider(): MfaProvider {
-  // Deliberately no environment switch: there is nothing to switch to, and a
-  // config flag would imply otherwise.
-  return unconfiguredMfaProvider;
+  // Decision 2b: the authenticator app. (The unconfigured provider stays, for an environment with none.)
+  return totpMfaProvider;
+}
+
+/** Decision 2b: a dangerous action's step-up: a fresh code from the account's own authenticator, verified now. */
+export async function stepUpVerified(userId: string, code: unknown): Promise<boolean> {
+  return (await getMfaProvider().verify(userId, typeof code === "string" ? code : "")).state === "VERIFIED";
 }
 
 /**
- * Describe step-up capability for the security dashboard.
- *
- * Reports honestly that the enforced mechanism is re-authentication recency,
- * not MFA, so nobody reads the UI as "MFA is on".
+ * Describe step-up capability for the security dashboard: the authenticator for the console's dangerous actions and
+ * changes to one's own sign-in details; sign-in recency for the authorization engine's step-up policies.
  */
 export async function describeStepUp(userId: string) {
   const provider = getMfaProvider();
@@ -165,9 +193,9 @@ export async function describeStepUp(userId: string) {
     mfaProvider: provider.name,
     mfaState: status.state,
     mfaMessage: status.message,
-    enforcedMechanism: "AUTHENTICATION_RECENCY",
-    note:
-      "Sensitive actions require a recently authenticated session. This is not MFA. " +
-      "No multi-factor provider is configured, and no action reports MFA as verified.",
+    enforcedMechanism: status.state === "CONFIGURED" ? "AUTHENTICATOR_CODE" : "AUTHENTICATION_RECENCY",
+    note: status.state === "CONFIGURED"
+      ? "Dangerous console actions and changes to your sign-in details need a fresh code from your authenticator app."
+      : "No authenticator app on this account: sensitive actions require a recently authenticated session.",
   };
 }

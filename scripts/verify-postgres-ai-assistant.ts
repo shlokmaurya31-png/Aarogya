@@ -58,6 +58,7 @@ import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { dispatchPendingDomainEvents } from "../src/lib/events/dispatcher";
 import { phrase } from "../src/lib/rag/phrases";
 import { linkAccountForGate } from "./lib/personFixture";
+import { consoleSwitchForTests } from "./lib/platformSwitches";
 
 let pass = 0;
 let fail = 0;
@@ -87,6 +88,8 @@ async function patientWithPerson(tag: string, facilityId: string) {
 }
 
 async function main() {
+  // Platform console: real data needs the console's key as well as the environment variable; on here, as before it existed.
+  await consoleSwitchForTests("REAL_DATA");
   setAIProviderForTest(capturing);
   const PUNE = "fac-amc-pune";
 
