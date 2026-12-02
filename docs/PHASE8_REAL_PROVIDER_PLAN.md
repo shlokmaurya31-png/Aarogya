@@ -1,5 +1,7 @@
 # Phase 8: what runs the day keys and staging exist
 
+**One command:** `REAL_PROVIDER_CONFIRM=yes npm run phase8:real` runs steps 1–6 below in order and stops at the first that doesn't pass, writing `.verify-report/real/<time>/` and adding the run to the console's evaluation history (`eval/rag/real-runs.json`). Step 3 (the sealed split) runs only on real providers, never on the harness's mock transport. Step 4 needs `PHASE8_VECTORS` (the vectors files made on the Mumbai machine); without them the run stops there as pending.
+
 RAG Phase 8a. Everything in Phase 8 that needs no real provider keys and no staging is done (Phase 8a's pull request). This is the rest, **in order**, so the day an Anthropic key with credit, a `VOYAGE_API_KEY` and `.env.staging.local` exist, nobody has to work out what comes first.
 
 **Preconditions, all of them:**
@@ -15,7 +17,7 @@ RAG Phase 8a. Everything in Phase 8 that needs no real provider keys and no stag
 
 **Why first:** the offline contract (`src/lib/ai/claudeContract.test.ts`, built from Anthropic's documentation on 2026-11-24) is only as good as that reading. If the real API refuses a shape, every later step would measure failures.
 
-**How:** a real-API mode for the contract test, **to be written** that day (an env flag that swaps the recording fetch for the real one; ~30 requests, cents). Pass: every request 200, every body valid.
+**How:** `REAL_PROVIDER_CONFIRM=yes npm run provider:contract:real` (`src/lib/ai/contract/realContract.ts`): 16 synthetic requests, each built by the app's own code through the real SDKs (every record-answer mode on its configured model, the five document helpers, Voyage's two embedding shapes and rerank). It refuses without the confirmation and while the real-data switch is on, and prints PASS/FAIL per shape, never a key. Pass: every shape accepted and parsed. `-- --mock` runs it against a local stand-in for each API, to test the harness itself.
 
 ## 2. `eval:rag` and `eval:rag:indic` with real models
 
