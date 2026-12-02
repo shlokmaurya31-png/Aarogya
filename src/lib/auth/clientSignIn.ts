@@ -7,7 +7,14 @@ export async function signInRequest(credentials: { email: string; password: stri
   const res = await fetch("/api/scholar-auth/login", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials),
   });
-  if (!res.ok) return res;
+  if (!res.ok) {
+    // Decision 2a: a role that must have an authenticator, past its window: set it up, then sign in.
+    if (res.status === 403) {
+      const d = await res.clone().json().catch(() => null);
+      if (d?.code === "MFA_ENROLMENT_REQUIRED") { window.location.assign(d.enrolUrl ?? "/enrol-authenticator"); return res; }
+    }
+    return res;
+  }
   const data = await res.clone().json().catch(() => null);
   if (!data?.mfaRequired) return res;
   for (let tries = 0; tries < 3; tries++) {

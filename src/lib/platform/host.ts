@@ -13,7 +13,7 @@ export function isConsoleHost(host: string | null | undefined, env: Record<strin
 
 /** The console is /console (the public site already uses /platform/*). Paths the console host serves (everything else there is 404), and the console's own paths (404 on any other host). */
 export const CONSOLE_PATH = /^\/console(\/|$)|^\/api\/console(\/|$)/;
-export const CONSOLE_HOST_ALLOWED = /^\/console(\/|$)|^\/api\/console(\/|$)|^\/api\/scholar-auth\/(login|mfa|logout|me)$|^\/api\/account\/(mfa|sessions)$|^\/_next\/|^\/favicon\.ico$|^\/icon\.png$/;
+export const CONSOLE_HOST_ALLOWED = /^\/console(\/|$)|^\/api\/console(\/|$)|^\/api\/scholar-auth\/(login|mfa|enrol|logout|me)$|^\/api\/account\/(mfa|sessions)$|^\/_next\/|^\/favicon\.ico$|^\/icon\.png$/;
 
 /** The console's own CSP: nothing from anywhere else. */
 export function consoleCspFor(nonce: string, opts: { dev: boolean; https: boolean }): string {

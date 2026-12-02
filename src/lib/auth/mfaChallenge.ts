@@ -8,21 +8,30 @@ import { createHmac, timingSafeEqual } from "crypto";
 export const MFA_CHALLENGE_COOKIE = "aarogya_mfa_challenge";
 export const MFA_CHALLENGE_TTL_MS = 5 * 60_000;
 
-const sign = (payload: string) => {
+/**
+ * Decision 2a: the enrolment challenge. A role that must have an authenticator, past its 14-day window, gets no session
+ * at sign-in: only this 15-minute note, which opens nothing but /api/scholar-auth/enrol (set the app up, then sign in).
+ */
+export const MFA_ENROL_COOKIE = "aarogya_mfa_enrol";
+export const MFA_ENROL_TTL_MS = 15 * 60_000;
+type Purpose = "mfa-challenge" | "mfa-enrol";
+
+const sign = (payload: string, purpose: Purpose = "mfa-challenge") => {
   const s = process.env.AUTH_SECRET;
   if (!s) throw new Error("AUTH_SECRET is not configured.");
-  return createHmac("sha256", s).update(`mfa-challenge:${payload}`).digest("base64url");
+  return createHmac("sha256", s).update(`${purpose}:${payload}`).digest("base64url");
 };
 
-export function mintMfaChallenge(userId: string, now = Date.now()): string {
-  const payload = Buffer.from(JSON.stringify({ u: userId, e: now + MFA_CHALLENGE_TTL_MS })).toString("base64url");
-  return `${payload}.${sign(payload)}`;
+export function mintMfaChallenge(userId: string, now = Date.now(), purpose: Purpose = "mfa-challenge"): string {
+  const ttl = purpose === "mfa-enrol" ? MFA_ENROL_TTL_MS : MFA_CHALLENGE_TTL_MS;
+  const payload = Buffer.from(JSON.stringify({ u: userId, e: now + ttl })).toString("base64url");
+  return `${payload}.${sign(payload, purpose)}`;
 }
 
-export function readMfaChallenge(token: string | undefined, now = Date.now()): string | null {
+export function readMfaChallenge(token: string | undefined, now = Date.now(), purpose: Purpose = "mfa-challenge"): string | null {
   const [payload, sig] = (token ?? "").split(".");
   if (!payload || !sig) return null;
-  const a = Buffer.from(sig), b = Buffer.from(sign(payload));
+  const a = Buffer.from(sig), b = Buffer.from(sign(payload, purpose));
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
     const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { u?: unknown; e?: unknown };

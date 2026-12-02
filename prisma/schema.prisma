@@ -118,14 +118,17 @@ model User {
 
   /// RAG Phase 7b (OWASP ASVS V3.3): the account's sessions, one row per sign-in (idle and absolute timeouts, a list
   /// the person can see, one device signed out). See src/lib/auth/session.ts.
-  sessions       UserSession[]
+  sessions         UserSession[]
   /// RAG Phase 7b (OWASP ASVS V2.7/V2.8): an authenticator app (TOTP, RFC 6238) as a second sign-in factor. The secret
   /// is encrypted at rest (AES-256-GCM, a key derived from AUTH_SECRET for this purpose only); never returned after
   /// enrolment. The last time step used, so a code is accepted only once.
-  mfaTotpSecret  String?
-  mfaTotpPending String?
-  mfaEnabledAt   DateTime?
-  mfaLastStep    Int?
+  mfaTotpSecret    String?
+  mfaTotpPending   String?
+  mfaEnabledAt     DateTime?
+  mfaLastStep      Int?
+  /// Decision 2a: when this account's role first had to have an authenticator (its first sign-in after the rule): it
+  /// has 14 days from then to enrol (src/lib/auth/mfaPolicy.ts).
+  mfaRequiredSince DateTime?
 
   /// Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): a console account's role. Only an AAROGYA_ADMIN account may
   /// hold one (a database trigger refuses any other).
