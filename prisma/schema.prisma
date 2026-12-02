@@ -13387,13 +13387,24 @@ model PlatformSwitch {
   updatedByUserId String?
 }
 
+enum PlatformIncidentSeverity {
+  SEV1
+  SEV2
+  SEV3
+}
+
+enum PlatformIncidentStatus {
+  OPEN
+  RESOLVED
+}
+
 /// A declared incident and its timeline (later the post-mortem).
 model PlatformIncident {
-  id               String                  @id @default(cuid())
+  id               String                   @id @default(cuid())
   title            String
-  severity         String
-  status           String                  @default("OPEN")
-  declaredAt       DateTime                @default(now())
+  severity         PlatformIncidentSeverity
+  status           PlatformIncidentStatus   @default(OPEN)
+  declaredAt       DateTime                 @default(now())
   declaredByUserId String
   resolvedAt       DateTime?
   entries          PlatformIncidentEntry[]
