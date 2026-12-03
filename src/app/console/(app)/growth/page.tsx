@@ -33,7 +33,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
         <Card title={`Hospital staff active, week of ${d.staffWeekly.week ?? "—"}`}><Breakdown caption="Staff weekly active by hospital" dim="Hospital" data={d.staffWeekly.data} link={(k) => (k === "<5" ? null : `/console/hospitals/${k}`)} /></Card>
       </div>
       <Card title="Weekly sign-up cohorts: retention (active = any patient action; counts under 5 shown as <5)">
-        <div className="overflow-x-auto" data-testid="cohort-table">
+        <div className="overflow-x-auto" data-testid="cohort-table" tabIndex={0} role="region" aria-label="Weekly sign-up cohorts">
           <table className="min-w-full text-left text-xs">
             <caption className="sr-only">Weekly cohorts and retention</caption>
             <thead><tr><th scope="col" className="px-2 py-1">Sign-up week</th><th scope="col" className="px-2 py-1">Size</th>{Array.from({ length: 12 }, (_, i) => <th key={i} scope="col" className="px-2 py-1">W{i + 1}</th>)}</tr></thead>

@@ -46,7 +46,17 @@ test("console 3: every console screen works at phone width (no sideways scroll, 
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    if (overflow > 1) problems.push(`${path}: the page scrolls sideways by ${overflow}px`);
+    if (overflow > 1) {
+      // Name the element that sticks out (the deepest one past the screen's edge), so a failure says where to look.
+      const culprit = await page.evaluate(() => {
+        const w = document.documentElement.clientWidth;
+        const clipped = (e: Element) => { for (let p = e.parentElement; p; p = p.parentElement) if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowX)) return true; return false; };
+        const out = [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().right > w + 1 && !clipped(e) && ![...e.children].some((c) => c.getBoundingClientRect().right > w + 1));
+        const e = out[0];
+        return e ? `<${e.tagName.toLowerCase()} class="${(e.getAttribute("class") ?? "").slice(0, 60)}"> "${(e.textContent ?? "").trim().slice(0, 40)}" right ${Math.round(e.getBoundingClientRect().right)}` : "none found in main";
+      });
+      problems.push(`${path}: the page scrolls sideways by ${overflow}px (${culprit})`);
+    }
     const buttons = page.locator("main button:visible, main a[href]:visible");
     for (let i = 0; i < (await buttons.count()); i++) {
       const b = buttons.nth(i);

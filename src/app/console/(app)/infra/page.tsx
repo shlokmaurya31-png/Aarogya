@@ -35,7 +35,7 @@ export default async function Infra() {
         <Table caption="Monthly cost" columns={["Month", ...["VERCEL", "SUPABASE", "STORAGE", "AI", "EMAIL", "SMS", "OTHER"].map((c) => c.toLowerCase())]} rows={months.map((m) => [m, ...["VERCEL", "SUPABASE", "STORAGE", "AI", "EMAIL", "SMS", "OTHER"].map((c) => `${cell(m, c, "ACTUAL")} / ${cell(m, c, "BUDGET")}`)])} empty="No costs entered yet." />
         {may(me.role, "CHANGE") ? <ConsoleAction op="cost.enter" label="Enter a cost" fields={[{ name: "month", label: "Month (YYYY-MM-01)" }, { name: "component", label: "Component", type: "select", options: ["VERCEL", "SUPABASE", "STORAGE", "AI", "EMAIL", "SMS", "OTHER"] }, { name: "kind", label: "Kind", type: "select", options: ["ACTUAL", "BUDGET", "FORECAST"] }, { name: "amountUsd", label: "Amount (USD)" }, { name: "note", label: "Note", required: false }]} /> : null}
       </Card>
-      <Card title="Starting forecast (docs/COST_BENCHMARK.md, pending owner confirmation)"><pre className="overflow-x-auto text-xs">{forecast.join("\n") || "—"}</pre></Card>
+      <Card title="Starting forecast (docs/COST_BENCHMARK.md, pending owner confirmation)"><pre className="overflow-x-auto text-xs" tabIndex={0} aria-label="Starting forecast">{forecast.join("\n") || "—"}</pre></Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <MetricChart title="Database size (MB, hourly)" points={dbHours.map((h) => ({ t: h.hour.toISOString().slice(0, 13), value: Math.round(Number(h.value) / 1_048_576) }))} />
         <MetricChart title="Outbox backlog (events, hourly)" points={backlog.map((h) => ({ t: `${h.hour.toISOString().slice(0, 13)} ${(h.dims as Record<string, string>).lane}`, value: Number(h.value) }))} kind="bar" />

@@ -62,7 +62,7 @@ export function KpiGrid({ children }: { children: ReactNode }) {
 export function Breakdown({ caption, dim, data, unit, link }: { caption: string; dim: string; data: { cells: ShownCell[]; total: Shown }; unit?: "usd"; link?: (key: string) => string | null }) {
   const withSum = data.cells.some((c) => c.sum !== undefined && c.sum !== 0);
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" data-testid={`breakdown-${caption.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
+    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" data-testid={`breakdown-${caption.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} tabIndex={0} role="region" aria-label={caption}>
       <table className="min-w-full text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-slate-50 text-xs uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300"><tr><th scope="col" className="px-3 py-2">{dim}</th><th scope="col" className="px-3 py-2 text-right">Count</th>{withSum ? <th scope="col" className="px-3 py-2 text-right">{unit === "usd" ? "Cost" : "Sum"}</th> : null}</tr></thead>
