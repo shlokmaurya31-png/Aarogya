@@ -9,7 +9,7 @@ import { LEAD_STAGES, ONBOARDING_CHECKLIST } from "@/lib/platform/console2";
 export default async function Pipeline({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const me = await consoleOrRedirect();
   const view = (await searchParams).view === "list" ? "list" : "board";
-  const leads = await prisma.platformLead.findMany({ orderBy: [{ dueAt: "asc" }, { updatedAt: "desc" }], select: { id: true, name: true, city: true, state: true, stage: true, nextStep: true, dueAt: true, organizationId: true, checklist: true, events: { orderBy: { at: "desc" }, take: 1, select: { at: true } } } });
+  const leads = await prisma.platformLead.findMany({ orderBy: [{ dueAt: "asc" }, { updatedAt: "desc" }], select: { id: true, name: true, city: true, stateName: true, stage: true, nextStep: true, dueAt: true, organizationId: true, checklist: true, events: { orderBy: { at: "desc" }, take: 1, select: { at: true } } } });
   const change = may(me.role, "CHANGE");
   const done = (c: unknown) => ONBOARDING_CHECKLIST.filter((k) => (c as Record<string, boolean>)[k]).length;
   const edit = (l: (typeof leads)[number]) => change ? (
@@ -32,7 +32,7 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
               {leads.filter((l) => l.stage === s).map((l) => (
                 <article key={l.id} id={l.id} data-testid={`lead-${l.name}`} className="mb-2 rounded border border-slate-200 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-800">
                   <p className="font-medium">{l.organizationId ? <a href={`/console/hospitals/${l.organizationId}`} className="underline">{l.name}</a> : l.name}</p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">{[l.city, l.state].filter(Boolean).join(", ")}{l.nextStep ? ` · next: ${l.nextStep}` : ""}{l.dueAt ? ` · due ${l.dueAt.toISOString().slice(0, 10)}` : ""}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">{[l.city, l.stateName].filter(Boolean).join(", ")}{l.nextStep ? ` · next: ${l.nextStep}` : ""}{l.dueAt ? ` · due ${l.dueAt.toISOString().slice(0, 10)}` : ""}</p>
                   <p className="text-xs">checklist {done(l.checklist)}/{ONBOARDING_CHECKLIST.length}</p>
                   {edit(l)}
                 </article>

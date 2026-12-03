@@ -10,14 +10,15 @@ export function RangeBar({ path, range, filters, filterOptions = {} }: { path: s
   const keys = [...Object.keys(RANGES), "custom"] as const;
   const d = (x: Date) => x.toISOString().slice(0, 10);
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900" data-testid="range-bar">
+    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-900" data-testid="range-bar" aria-label="Time range and filters" role="group">
       <nav aria-label="Time range" className="flex flex-wrap gap-1">
         {keys.filter((k) => k !== "custom").map((k) => (
           <Link key={k} href={`${path}?${qs({ ...filters, range: k })}`} aria-current={range.key === k ? "page" : undefined}
             className={`rounded px-2 py-1 ${range.key === k ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900" : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"}`}>{k === "today" ? "Today" : k}</Link>
         ))}
       </nav>
-      <form method="get" action={path} className="flex flex-wrap items-end gap-2" aria-label="Custom range and filters">
+      {/* A read-only filter (GET), not an action: labelled as a search region, not as an action form. */}
+      <form method="get" action={path} className="flex flex-wrap items-end gap-2" role="search">
         <input type="hidden" name="range" value="custom" />
         <label className="text-xs text-slate-700 dark:text-slate-300">From<input type="date" name="from" defaultValue={d(range.from)} className="ml-1 rounded border border-slate-300 px-1 py-0.5 dark:border-slate-600 dark:bg-slate-800" /></label>
         <label className="text-xs text-slate-700 dark:text-slate-300">To<input type="date" name="to" defaultValue={d(range.to)} className="ml-1 rounded border border-slate-300 px-1 py-0.5 dark:border-slate-600 dark:bg-slate-800" /></label>
@@ -41,16 +42,12 @@ export function fmt(v: Shown, unit?: "usd"): string {
 }
 
 export function Kpi({ label, value, prev, change, href, unit, testId }: { label: string; value: Shown; prev?: Shown; change?: number | null; href?: string; unit?: "usd"; testId?: string }) {
-  const body = (
-    <>
-      <dt className="text-xs text-slate-600 dark:text-slate-300">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-50">{fmt(value, unit)}</dd>
-      {prev !== undefined ? <dd className="text-xs text-slate-600 dark:text-slate-300">before: {fmt(prev, unit)}{change !== null && change !== undefined ? <span className={change >= 0 ? " text-emerald-800 dark:text-emerald-300" : " text-red-800 dark:text-red-300"}> ({change >= 0 ? "+" : ""}{change}%)</span> : null}</dd> : null}
-    </>
-  );
+  // A term and its values (dt, dd) directly in their group; the drill-down link sits inside the term.
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900" data-testid={testId}>
-      {href ? <Link href={href} className="block hover:underline">{body}</Link> : body}
+      <dt className="text-xs text-slate-600 dark:text-slate-300">{href ? <Link href={href} className="underline-offset-2 hover:underline">{label}</Link> : label}</dt>
+      <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-50">{fmt(value, unit)}</dd>
+      {prev !== undefined ? <dd className="text-xs text-slate-600 dark:text-slate-300">before: {fmt(prev, unit)}{change !== null && change !== undefined ? <span className={change >= 0 ? " text-emerald-800 dark:text-emerald-300" : " text-red-800 dark:text-red-300"}> ({change >= 0 ? "+" : ""}{change}%)</span> : null}</dd> : null}
     </div>
   );
 }

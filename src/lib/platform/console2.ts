@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, SupportTicketStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { emitDomainEvent } from "@/lib/events/emit";
 import { sendEmail } from "@/lib/email/send";
@@ -40,7 +40,7 @@ export async function createLead(actor: ConsoleActor, b: Record<string, unknown>
   need(actor, "CHANGE");
   const name = text(b.name, "A hospital name", 160);
   return act({ actor, action: "lead.create", targetType: "PlatformLead" }, async (tx) => {
-    const lead = await tx.platformLead.create({ data: { name, city: opt(b.city, 80), state: opt(b.state, 80), stage: "LEAD", ownerUserId: actor.userId, nextStep: opt(b.nextStep), dueAt: date(b.dueAt), notes: opt(b.notes, 2000), contacts: contactsOf(b.contacts) } });
+    const lead = await tx.platformLead.create({ data: { name, city: opt(b.city, 80), stateName: opt(b.state, 80), stage: "LEAD", ownerUserId: actor.userId, nextStep: opt(b.nextStep), dueAt: date(b.dueAt), notes: opt(b.notes, 2000), contacts: contactsOf(b.contacts) } });
     await tx.platformLeadEvent.create({ data: { leadId: lead.id, fromStage: null, toStage: "LEAD", byUserId: actor.userId } });
     return lead;
   });
@@ -115,7 +115,7 @@ export async function createTicket(actor: ConsoleActor, b: Record<string, unknow
 }
 export async function updateTicket(actor: ConsoleActor, id: string, b: Record<string, unknown>) {
   need(actor, "SUPPORT");
-  const status = typeof b.status === "string" && ["OPEN", "WAITING", "RESOLVED", "CLOSED"].includes(b.status) ? b.status : undefined;
+  const status = typeof b.status === "string" && ["OPEN", "WAITING", "RESOLVED", "CLOSED"].includes(b.status) ? (b.status as SupportTicketStatus) : undefined;
   const comment = opt(b.comment, 2000);
   await act({ actor, action: status ? `ticket.${status.toLowerCase()}` : "ticket.comment", targetType: "SupportTicket", targetId: id }, async (tx) => {
     await tx.supportTicket.update({ where: { id }, data: { ...(status ? { status, resolvedAt: status === "RESOLVED" || status === "CLOSED" ? new Date() : null } : {}), ...(b.ownerUserId !== undefined ? { ownerUserId: opt(b.ownerUserId, 40) } : {}) } });

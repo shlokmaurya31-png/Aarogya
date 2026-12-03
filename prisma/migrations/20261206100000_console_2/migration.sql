@@ -1,6 +1,15 @@
--- Console 2 (docs/PLATFORM_CONSOLE_DESIGN.md §8-15): rollup tables, Facility.state and the console's own tables. Additive only.
+-- Console 2 (docs/PLATFORM_CONSOLE_DESIGN.md §8-15): rollup tables, Facility.stateName and the console's own tables. Additive only.
+-- CreateEnum
+CREATE TYPE "LaunchItemStatus" AS ENUM ('OPEN', 'IN_PROGRESS', 'DONE', 'BLOCKED', 'WAIVED');
+
+-- CreateEnum
+CREATE TYPE "SupportTicketStatus" AS ENUM ('OPEN', 'WAITING', 'RESOLVED', 'CLOSED');
+
+-- CreateEnum
+CREATE TYPE "AnnouncementStatus" AS ENUM ('DRAFT', 'PENDING_APPROVAL', 'SENT', 'CANCELLED');
+
 -- AlterTable
-ALTER TABLE "Facility" ADD COLUMN     "state" TEXT;
+ALTER TABLE "Facility" ADD COLUMN     "stateName" TEXT;
 
 -- CreateTable
 CREATE TABLE "PlatformMetricDaily" (
@@ -46,7 +55,7 @@ CREATE TABLE "PlatformLead" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "city" TEXT,
-    "state" TEXT,
+    "stateName" TEXT,
     "stage" TEXT NOT NULL,
     "ownerUserId" TEXT,
     "nextStep" TEXT,
@@ -94,7 +103,7 @@ CREATE TABLE "LaunchItem" (
     "ownerUserId" TEXT,
     "ownerLabel" TEXT,
     "dueAt" TIMESTAMP(3),
-    "status" TEXT NOT NULL,
+    "status" "LaunchItemStatus" NOT NULL DEFAULT 'OPEN',
     "blocking" BOOLEAN NOT NULL DEFAULT false,
     "progress" INTEGER NOT NULL DEFAULT 0,
     "evidenceUrl" TEXT,
@@ -122,7 +131,7 @@ CREATE TABLE "SupportTicket" (
     "source" TEXT NOT NULL,
     "organizationId" TEXT,
     "accountId" TEXT,
-    "status" TEXT NOT NULL,
+    "status" "SupportTicketStatus" NOT NULL DEFAULT 'OPEN',
     "ownerUserId" TEXT,
     "tags" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "slaHours" INTEGER NOT NULL DEFAULT 48,
@@ -150,7 +159,7 @@ CREATE TABLE "Announcement" (
     "body" TEXT NOT NULL,
     "audience" TEXT NOT NULL,
     "organizationIds" TEXT[] DEFAULT ARRAY[]::TEXT[],
-    "status" TEXT NOT NULL,
+    "status" "AnnouncementStatus" NOT NULL DEFAULT 'DRAFT',
     "maintenance" BOOLEAN NOT NULL DEFAULT false,
     "createdByUserId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

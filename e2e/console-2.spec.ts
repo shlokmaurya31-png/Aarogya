@@ -60,7 +60,7 @@ test.beforeAll(() => { rare = hospitalStep<{ rare: string }>("console-metrics").
 test("console 2: drill-down from an overview tile to a hospital's page", async ({ browser }) => {
   test.setTimeout(180_000);
   const { context, page } = await signIn(browser, fixture().console.owner);
-  await page.getByTestId("kpi-organisations").getByRole("link").click();
+  await page.getByTestId("kpi-organisations").getByRole("link", { name: "Organisations" }).click();
   await page.waitForURL((u) => u.pathname === "/console/hospitals");
   const first = page.getByRole("table", { name: "Organisations" }).getByRole("link").first();
   const name = (await first.innerText()).trim();
@@ -166,8 +166,8 @@ test("console 2: a viewer sees every new screen and can change nothing", async (
   for (const path of ["/console", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/ai", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    // The only forms a viewer gets: the range/filter bar, CSV export (a read), and the search/saved views of the frame.
-    await expect(page.locator("main form[aria-label]:not([aria-label='Custom range and filters']):not([aria-label='Export as CSV'])")).toHaveCount(0);
+    // No action form: the range bar is a search region (a read), and CSV export is a button until used (also a read).
+    await expect(page.locator("main form[aria-label]")).toHaveCount(0);
     await axe(page, path);
   }
   for (const op of [{ op: "lead.create", name: "x" }, { op: "launch.sync" }, { op: "announcement.draft", title: "x", body: "y" }, { op: "flag.define", key: "a.b", description: "x" }, { op: "cost.enter" }]) {

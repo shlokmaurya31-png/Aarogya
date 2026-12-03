@@ -1026,8 +1026,8 @@ model Facility {
   id               String         @id @default(cuid())
   name             String
   city             String?
-  /// Console 2: the state (for the console's breakdowns by state; set at onboarding; null until then).
-  state            String?
+  /// Console 2: the Indian state or union territory it's in (for the console's breakdowns; set at onboarding).
+  stateName        String?
   /// Stable per-organization identifier (see Organization.slug). Nullable for
   /// the same backfill reason.
   slug             String?
@@ -13567,7 +13567,7 @@ model PlatformLead {
   id             String    @id @default(cuid())
   name           String
   city           String?
-  state          String?
+  stateName      String?
   stage          String // LEAD | CONTACTED | DEMO | PILOT_AGREED | ONBOARDING | LIVE | PAUSED | CHURNED
   ownerUserId    String?
   nextStep       String?
@@ -13617,7 +13617,7 @@ model LaunchItem {
   ownerUserId  String?
   ownerLabel   String?
   dueAt        DateTime?
-  status       String // OPEN | IN_PROGRESS | DONE | BLOCKED | WAIVED
+  status       LaunchItemStatus @default(OPEN)
   blocking     Boolean   @default(false)
   progress     Int       @default(0)
   evidenceUrl  String?
@@ -13647,7 +13647,7 @@ model SupportTicket {
   source         String // HOSPITAL | PATIENT | INTERNAL
   organizationId String?
   accountId      String?
-  status         String // OPEN | WAITING | RESOLVED | CLOSED
+  status         SupportTicketStatus @default(OPEN)
   ownerUserId    String?
   tags           String[]  @default([])
   slaHours       Int       @default(48)
@@ -13677,7 +13677,7 @@ model Announcement {
   body         String
   audience     String // ALL | ORGANIZATIONS
   organizationIds String[] @default([])
-  status       String // DRAFT | PENDING_APPROVAL | SENT | CANCELLED
+  status       AnnouncementStatus @default(DRAFT)
   maintenance  Boolean   @default(false)
   createdByUserId String
   createdAt    DateTime  @default(now())
@@ -13729,4 +13729,26 @@ model ConsoleSavedView {
   createdAt DateTime @default(now())
 
   @@unique([userId, name])
+}
+
+enum LaunchItemStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+  BLOCKED
+  WAIVED
+}
+
+enum SupportTicketStatus {
+  OPEN
+  WAITING
+  RESOLVED
+  CLOSED
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  PENDING_APPROVAL
+  SENT
+  CANCELLED
 }

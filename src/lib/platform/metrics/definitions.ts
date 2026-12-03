@@ -65,7 +65,7 @@ export const DAILY: Record<string, (b: Bucket) => Promise<MetricRow[]>> = {
   "patients.accounts": async (b) => {
     const r = await rows<{ language: string | null; dob: Date | null; state: string | null }>(Prisma.sql`
       SELECT p."preferredLanguage" language, p."dateOfBirth" dob,
-        (SELECT f.state FROM "PersonPatientLink" l JOIN "Patient" pt ON pt.id = l."patientId" JOIN "Facility" f ON f.id = pt."facilityId" WHERE l."personId" = p.id AND l.status::text = 'ACTIVE' ORDER BY l."createdAt" LIMIT 1) state
+        (SELECT f."stateName" FROM "PersonPatientLink" l JOIN "Patient" pt ON pt.id = l."patientId" JOIN "Facility" f ON f.id = pt."facilityId" WHERE l."personId" = p.id AND l.status::text = 'ACTIVE' ORDER BY l."createdAt" LIMIT 1) state
       FROM "PersonAccount" a JOIN "Person" p ON p.id = a."personId"
       WHERE a."createdAt" < ${b.end} AND (a."endedAt" IS NULL OR a."endedAt" >= ${b.end})`);
     return group(r.map((x) => ({ language: x.language ?? "unknown", ageBand: ageBand(x.dob, b.end), state: x.state ?? "unknown" })));

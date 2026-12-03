@@ -21,7 +21,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
   const { id } = await params;
   const q = await searchParams;
   const range = parseRange(q);
-  const org = await prisma.organization.findUnique({ where: { id }, select: { id: true, name: true, status: true, createdAt: true, facilities: { select: { id: true, name: true, city: true, state: true, status: true, timeZone: true, aiSwitch: { select: { enabled: true } }, wards: { select: { offlineEnabled: true } } } } } });
+  const org = await prisma.organization.findUnique({ where: { id }, select: { id: true, name: true, status: true, createdAt: true, facilities: { select: { id: true, name: true, city: true, stateName: true, status: true, timeZone: true, aiSwitch: { select: { enabled: true } }, wards: { select: { offlineEnabled: true } } } } } });
   if (!org) notFound();
   const facilityIds = org.facilities.map((f) => f.id);
   const [lead, members, integrations, knowledge, tickets, audit, notes, m] = await Promise.all([
@@ -59,7 +59,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
         <Card title="Staff by role"><Table caption="Staff by role" columns={["Role", "Staff"]} rows={[...byRole].sort().map(([r, c]) => [r.toLowerCase().replace(/_/g, " "), c])} /></Card>
       </div>
       <Card title="Facilities: AI, offline wards">
-        <Table caption="Facilities" columns={["Facility", "City, state", "Status", "AI", "Offline wards", ""]} rows={org.facilities.map((f) => [f.name, [f.city, f.state].filter(Boolean).join(", ") || "—", f.status.toLowerCase(), f.aiSwitch?.enabled === false ? "off" : "on", `${f.wards.filter((w) => w.offlineEnabled).length} of ${f.wards.length}`,
+        <Table caption="Facilities" columns={["Facility", "City, state", "Status", "AI", "Offline wards", ""]} rows={org.facilities.map((f) => [f.name, [f.city, f.stateName].filter(Boolean).join(", ") || "—", f.status.toLowerCase(), f.aiSwitch?.enabled === false ? "off" : "on", `${f.wards.filter((w) => w.offlineEnabled).length} of ${f.wards.length}`,
           change ? <ConsoleAction key={f.id} op="facility.ai" label={f.aiSwitch?.enabled === false ? "Turn AI back on" : "Turn AI off"} danger={f.aiSwitch?.enabled !== false} fixed={{ facilityId: f.id, enabled: f.aiSwitch?.enabled === false }} fields={[REASON]} /> : "—"])} />
       </Card>
       <div className={grid2}>
