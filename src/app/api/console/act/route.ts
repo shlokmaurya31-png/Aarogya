@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConsoleError, requireConsole } from "@/lib/platform/access";
-import { approveDangerous, cancelDangerous, requestDangerous } from "@/lib/platform/actions";
+import { approveDangerous, cancelDangerous, dangerousMode, prepareDangerous, requestDangerous } from "@/lib/platform/actions";
+import * as keys from "@/lib/platform/passkeys";
 import * as ops from "@/lib/platform/operations";
 import * as c2 from "@/lib/platform/console2";
 import * as bg from "@/lib/platform/breakGlass";
@@ -23,7 +24,14 @@ export async function POST(req: NextRequest) {
     const b = ((await req.json().catch(() => null)) ?? {}) as Body;
     let result: unknown = { ok: true };
     switch (b.op) {
-      case "dangerous.request": result = await requestDangerous(actor, b.kind, b.params, b.reason, b.code); break;
+      case "dangerous.request": result = await requestDangerous(actor, b.kind, b.params, b.reason, b.code, b.passkey); break;
+      // Command centre §16: which path a request will take, and (single owner) the passkey challenge bound to it.
+      case "dangerous.mode": { const d = prepareDangerous(b.kind, b.params); result = { mode: await dangerousMode(actor, d.kind) }; break; }
+      case "dangerous.passkeyOptions": { const d = prepareDangerous(b.kind, b.params); result = await keys.stepUpOptions(actor, d.kind, d.params); break; }
+      case "passkey.options": result = await keys.registrationOptions(actor, b.code); break;
+      case "passkey.add": result = await keys.finishRegistration(actor, b); break;
+      case "passkey.rename": await keys.renamePasskey(actor, s(b, "id"), b.name); break;
+      case "passkey.revoke": await keys.revokePasskey(actor, s(b, "id"), b.code); break;
       case "dangerous.approve": await approveDangerous(actor, s(b, "id"), b.code); break;
       case "dangerous.cancel": await cancelDangerous(actor, s(b, "id")); break;
       case "ai.pause": await ops.pauseAi(actor, b.reason); break;

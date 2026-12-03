@@ -120,23 +120,23 @@ model User {
 
   /// RAG Phase 7b (OWASP ASVS V3.3): the account's sessions, one row per sign-in (idle and absolute timeouts, a list
   /// the person can see, one device signed out). See src/lib/auth/session.ts.
-  sessions         UserSession[]
+  sessions                 UserSession[]
   /// RAG Phase 7b (OWASP ASVS V2.7/V2.8): an authenticator app (TOTP, RFC 6238) as a second sign-in factor. The secret
   /// is encrypted at rest (AES-256-GCM, MFA_ENCRYPTION_KEY since RAG Phase 8b; see mfaTotpKeyVersion); never returned after
   /// enrolment. The last time step used, so a code is accepted only once.
-  mfaTotpSecret    String?
-  mfaTotpPending   String?
+  mfaTotpSecret            String?
+  mfaTotpPending           String?
   /// RAG Phase 8b, decision 2a: the MFA_ENCRYPTION_KEY version that sealed mfaTotpSecret / mfaTotpPending (null: the
   /// legacy AUTH_SECRET-derived key, until npm run mfa:rekey moves it).
   mfaTotpKeyVersion        Int?
   mfaTotpPendingKeyVersion Int?
-  mfaEnabledAt     DateTime?
-  mfaLastStep      Int?
+  mfaEnabledAt             DateTime?
+  mfaLastStep              Int?
   /// Decision 2a: when this account's role first had to have an authenticator (its first sign-in after the rule): it
   /// has 14 days from then to enrol (src/lib/auth/mfaPolicy.ts).
-  mfaRequiredSince DateTime?
+  mfaRequiredSince         DateTime?
   // Decision 3b: the 7-day and 1-day reminders to set up the authenticator (email and in-app).
-  mfaReminders     MfaReminder[]
+  mfaReminders             MfaReminder[]
 
   /// Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): a console account's role. Only an AAROGYA_ADMIN account may
   /// hold one (a database trigger refuses any other).
@@ -1025,7 +1025,7 @@ model Organization {
 }
 
 model Facility {
-  id               String         @id @default(cuid())
+  id               String            @id @default(cuid())
   name             String
   city             String?
   /// Console 2: the Indian state or union territory it's in (for the console's breakdowns; set at onboarding).
@@ -1033,23 +1033,23 @@ model Facility {
   /// Stable per-organization identifier (see Organization.slug). Nullable for
   /// the same backfill reason.
   slug             String?
-  organization     Organization   @relation(fields: [organizationId], references: [id])
+  organization     Organization      @relation(fields: [organizationId], references: [id])
   organizationId   String
   // Phase D1 — facility lifecycle. Independent of the organization's: an
   // organization can be ACTIVE while one of its facilities is SUSPENDED. A
   // non-ACTIVE facility (or one under a non-ACTIVE organization) refuses normal
   // operations at the tenant-context boundary; clinical data is never deleted.
-  status           FacilityStatus @default(ACTIVE)
+  status           FacilityStatus    @default(ACTIVE)
   /// Flagship 2a: the facility's IANA time zone. Clinic sessions, "today",
   /// check-in windows and summaries are computed in it, never in the server's
   /// own zone (src/lib/time/zone.ts). Every facility today is in India.
-  timeZone         String         @default("Asia/Kolkata")
+  timeZone         String            @default("Asia/Kolkata")
   /// Flagship 2, step 5: how long an offline ward pack (and its dose leases) lasts, in hours (1–12; decided 4).
-  offlinePackHours Int            @default(4)
+  offlinePackHours Int               @default(4)
   /// RAG Phase 8b, decision 2d: AI turned off for this facility (no row: on).
   aiSwitch         FacilityAiSwitch?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @default(now()) @updatedAt
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @default(now()) @updatedAt
   suspendedAt      DateTime?
   deactivatedAt    DateTime?
 
@@ -12710,8 +12710,8 @@ model WardDevice {
   revokedAt          DateTime?
   lastSeenAt         DateTime?
 
-  packs  WardPack[]
-  leases DoseLease[]
+  packs            WardPack[]
+  leases           DoseLease[]
   /// Decision 3c: offline unlock verifiers issued to this tablet.
   offlineVerifiers WardOfflineVerifier[]
 
@@ -13386,20 +13386,26 @@ enum PlatformActionStatus {
 
 /// A dangerous console action waiting for a second owner or admin (or, with only one owner, 24 hours).
 model PlatformPendingAction {
-  id                String               @id @default(cuid())
-  kind              String
+  id                  String               @id @default(cuid())
+  kind                String
   /// The executor's parameters (identifiers and settings only; never clinical text).
-  params            Json
-  reason            String
-  requestedByUserId String
-  requestedAt       DateTime             @default(now())
+  params              Json
+  reason              String
+  requestedByUserId   String
+  requestedAt         DateTime             @default(now())
   /// Set when no second approver exists: the action runs at the first tick after this, unless cancelled.
-  executeAfter      DateTime?
-  status            PlatformActionStatus @default(PENDING)
-  decidedByUserId   String?
-  decidedAt         DateTime?
-  executedAt        DateTime?
-  failure           String?
+  executeAfter        DateTime?
+  status              PlatformActionStatus @default(PENDING)
+  decidedByUserId     String?
+  decidedAt           DateTime?
+  executedAt          DateTime?
+  failure             String?
+  /// Command centre §16.2: TWO_PERSON (§4) or SINGLE_OWNER (passkey + fresh code + 1-hour wait).
+  mode                String               @default("TWO_PERSON")
+  /// The passkey that verified a single-owner request (its credential id; never key material).
+  passkeyCredentialId String?
+  ownerNotifiedAt     DateTime?
+  executedNotifiedAt  DateTime?
 
   @@index([status, executeAfter])
 }
@@ -13473,20 +13479,20 @@ model MfaReminder {
 /// limit), when the user's tokenVersion moves on (a password change, sign-out everywhere, role change or revocation),
 /// when the account is locked, when the device is revoked, or when a newer one replaces it.
 model WardOfflineVerifier {
-  id            String     @id @default(cuid())
-  device        WardDevice @relation(fields: [deviceId], references: [id])
-  deviceId      String
-  userId        String
-  facilityId    String
-  salt          String
-  logN          Int
-  r             Int
-  p             Int
-  keyLength     Int
-  tokenVersion  Int
-  issuedAt      DateTime   @default(now())
-  expiresAt     DateTime
-  replacedAt    DateTime?
+  id           String     @id @default(cuid())
+  device       WardDevice @relation(fields: [deviceId], references: [id])
+  deviceId     String
+  userId       String
+  facilityId   String
+  salt         String
+  logN         Int
+  r            Int
+  p            Int
+  keyLength    Int
+  tokenVersion Int
+  issuedAt     DateTime   @default(now())
+  expiresAt    DateTime
+  replacedAt   DateTime?
 
   @@index([deviceId, userId])
 }
@@ -13531,13 +13537,13 @@ model FacilityAiSwitch {
 /// account id (organisation and facility ids are the only ids allowed). Recomputed from the source per day, so a
 /// re-run changes nothing (src/lib/platform/metrics/rollup.ts).
 model PlatformMetricDaily {
-  id      String   @id @default(cuid())
-  metric  String
-  day     DateTime @db.Date
-  dimKey  String
-  dims    Json
-  value   BigInt
-  sum     BigInt?
+  id         String   @id @default(cuid())
+  metric     String
+  day        DateTime @db.Date
+  dimKey     String
+  dims       Json
+  value      BigInt
+  sum        BigInt?
   computedAt DateTime @default(now())
 
   @@unique([metric, day, dimKey])
@@ -13546,13 +13552,13 @@ model PlatformMetricDaily {
 
 /// The same per hour (operational metrics: the outbox, the database size, AI requests).
 model PlatformMetricHourly {
-  id      String   @id @default(cuid())
-  metric  String
-  hour    DateTime
-  dimKey  String
-  dims    Json
-  value   BigInt
-  sum     BigInt?
+  id         String   @id @default(cuid())
+  metric     String
+  hour       DateTime
+  dimKey     String
+  dims       Json
+  value      BigInt
+  sum        BigInt?
   computedAt DateTime @default(now())
 
   @@unique([metric, hour, dimKey])
@@ -13572,21 +13578,23 @@ model DirectorySearchMiss {
 
 /// The hospital pipeline (CRM). Business contacts on the hospital's side only.
 model PlatformLead {
-  id             String    @id @default(cuid())
-  name           String
-  city           String?
-  stateName      String?
-  stage          String // LEAD | CONTACTED | DEMO | PILOT_AGREED | ONBOARDING | LIVE | PAUSED | CHURNED
-  ownerUserId    String?
-  nextStep       String?
-  dueAt          DateTime?
-  notes          String?
-  contacts       Json      @default("[]")
-  organizationId String?   @unique
-  checklist      Json      @default("{}")
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  events         PlatformLeadEvent[]
+  id                        String              @id @default(cuid())
+  name                      String
+  city                      String?
+  stateName                 String?
+  stage                     String // LEAD | CONTACTED | DEMO | PILOT_AGREED | ONBOARDING | LIVE | PAUSED | CHURNED
+  ownerUserId               String?
+  nextStep                  String?
+  dueAt                     DateTime?
+  notes                     String?
+  contacts                  Json                @default("[]")
+  organizationId            String?             @unique
+  checklist                 Json                @default("{}")
+  /// Command centre §18.8: the expected monthly contract value, in paise (optional; pipeline value by stage).
+  expectedMonthlyValueMinor Int?
+  createdAt                 DateTime            @default(now())
+  updatedAt                 DateTime            @updatedAt
+  events                    PlatformLeadEvent[]
 
   @@index([stage])
 }
@@ -13618,20 +13626,20 @@ model PlatformNote {
 /// Launch readiness trackers: the pre-launch checklist, ASVS fails, clinical sign-off, native-speaker review,
 /// legal review, external applications, the real-provider plan.
 model LaunchItem {
-  id           String    @id @default(cuid())
-  tracker      String // CHECKLIST | ASVS | CLINICAL_SIGNOFF | NATIVE_REVIEW | LEGAL | EXTERNAL | REAL_PROVIDER
-  key          String
-  title        String
-  ownerUserId  String?
-  ownerLabel   String?
-  dueAt        DateTime?
-  status       LaunchItemStatus @default(OPEN)
-  blocking     Boolean   @default(false)
-  progress     Int       @default(0)
-  evidenceUrl  String?
-  reviewer     String?
-  updatedAt    DateTime  @updatedAt
-  events       LaunchItemEvent[]
+  id          String            @id @default(cuid())
+  tracker     String // CHECKLIST | ASVS | CLINICAL_SIGNOFF | NATIVE_REVIEW | LEGAL | EXTERNAL | REAL_PROVIDER
+  key         String
+  title       String
+  ownerUserId String?
+  ownerLabel  String?
+  dueAt       DateTime?
+  status      LaunchItemStatus  @default(OPEN)
+  blocking    Boolean           @default(false)
+  progress    Int               @default(0)
+  evidenceUrl String?
+  reviewer    String?
+  updatedAt   DateTime          @updatedAt
+  events      LaunchItemEvent[]
 
   @@unique([tracker, key])
   @@index([tracker, status])
@@ -13650,16 +13658,16 @@ model LaunchItemEvent {
 
 /// Internal support tickets: by hospital or account id, never clinical content.
 model SupportTicket {
-  id             String    @id @default(cuid())
+  id             String               @id @default(cuid())
   subject        String
   source         String // HOSPITAL | PATIENT | INTERNAL
   organizationId String?
   accountId      String?
-  status         SupportTicketStatus @default(OPEN)
+  status         SupportTicketStatus  @default(OPEN)
   ownerUserId    String?
-  tags           String[]  @default([])
-  slaHours       Int       @default(48)
-  openedAt       DateTime  @default(now())
+  tags           String[]             @default([])
+  slaHours       Int                  @default(48)
+  openedAt       DateTime             @default(now())
   resolvedAt     DateTime?
   events         SupportTicketEvent[]
 
@@ -13680,36 +13688,36 @@ model SupportTicketEvent {
 
 /// Announcements to hospital admins (in-app and email). Sending to every hospital is two-person.
 model Announcement {
-  id           String    @id @default(cuid())
-  title        String
-  body         String
-  audience     String // ALL | ORGANIZATIONS
-  organizationIds String[] @default([])
-  status       AnnouncementStatus @default(DRAFT)
-  maintenance  Boolean   @default(false)
+  id              String             @id @default(cuid())
+  title           String
+  body            String
+  audience        String // ALL | ORGANIZATIONS
+  organizationIds String[]           @default([])
+  status          AnnouncementStatus @default(DRAFT)
+  maintenance     Boolean            @default(false)
   createdByUserId String
-  createdAt    DateTime  @default(now())
-  sentAt       DateTime?
+  createdAt       DateTime           @default(now())
+  sentAt          DateTime?
 
   @@index([status, createdAt])
 }
 
 /// Per-hospital feature rollout. A dangerous flag keeps the two-person rule.
 model FeatureFlag {
-  key         String   @id
+  key         String            @id
   description String
-  dangerous   Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  dangerous   Boolean           @default(false)
+  createdAt   DateTime          @default(now())
   facilities  FacilityFeature[]
 }
 
 model FacilityFeature {
-  flag       FeatureFlag @relation(fields: [flagKey], references: [key])
-  flagKey    String
+  flag           FeatureFlag @relation(fields: [flagKey], references: [key])
+  flagKey        String
   organizationId String
-  enabled    Boolean
-  byUserId   String
-  at         DateTime    @default(now())
+  enabled        Boolean
+  byUserId       String
+  at             DateTime    @default(now())
 
   @@id([flagKey, organizationId])
 }
@@ -13763,13 +13771,13 @@ enum AnnouncementStatus {
 
 /// Console 3 (§14 i): Vercel deploy history, imported hourly with a read-only VERCEL_TOKEN (when one is set). No secret.
 model VercelDeployment {
-  uid        String   @id
+  uid        String            @id
   createdAt  DateTime
   state      VercelDeployState
   target     String?
   url        String?
   commitSha  String?
-  importedAt DateTime @default(now())
+  importedAt DateTime          @default(now())
 
   @@index([createdAt])
 }
@@ -13899,4 +13907,158 @@ model DeletionLedgerEntry {
   objectCount Int
 
   @@index([personId])
+}
+
+// ── Command centre (docs/PLATFORM_CONSOLE_DESIGN.md §16–20). Additive; no patient data in any of these. ──────────
+
+/// §16.3: a platform member's passkey or hardware security key (WebAuthn). The public key only (COSE); no secret.
+model PlatformPasskey {
+  id           String    @id @default(cuid())
+  userId       String
+  /// The credential id, base64url.
+  credentialId String    @unique
+  publicKey    Bytes
+  alg          Int
+  signCount    BigInt    @default(0)
+  transports   String[]  @default([])
+  name         String
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
+
+  @@index([userId, revokedAt])
+}
+
+/// §16.3: a WebAuthn challenge, used once within 5 minutes. A step-up challenge is bound to one action (binding).
+model PlatformWebAuthnChallenge {
+  id        String    @id @default(cuid())
+  userId    String
+  purpose   String // REGISTER | STEP_UP
+  challenge String
+  binding   String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+/// §17.4: a member's console preferences: sidebar, theme, favourites, recent items, home layout, notification reads.
+model ConsoleUserPref {
+  userId    String   @id
+  prefs     Json     @default("{}")
+  updatedAt DateTime @updatedAt
+}
+
+/// §19: a generated internal report (a version): the built, already-suppressed sections. Aggregates only.
+model PlatformReport {
+  id                String   @id @default(cuid())
+  template          String
+  version           Int
+  rangeFrom         DateTime
+  rangeTo           DateTime
+  filters           Json     @default("{}")
+  data              Json
+  generatedByUserId String?
+  scheduleId        String?
+  createdAt         DateTime @default(now())
+
+  @@index([template, createdAt])
+  @@index([createdAt])
+}
+
+/// §19: a weekly or monthly report schedule. Recipients are console members (user ids); emails carry a sign-in link only.
+model PlatformReportSchedule {
+  id               String    @id @default(cuid())
+  template         String
+  cadence          String // WEEKLY | MONTHLY
+  filters          Json      @default("{}")
+  recipientUserIds String[]  @default([])
+  nextRunAt        DateTime
+  lastRunAt        DateTime?
+  active           Boolean   @default(true)
+  createdByUserId  String
+  createdAt        DateTime  @default(now())
+
+  @@index([active, nextRunAt])
+}
+
+/// §18.3: one row per tick (cron or worker): duration, outcome and each step's counts (numbers only). Kept 30 days.
+model PlatformJobRun {
+  id         String   @id @default(cuid())
+  job        String
+  startedAt  DateTime
+  durationMs Int
+  outcome    String // OK | FAILED
+  counts     Json     @default("{}")
+  errorCode  String?
+
+  @@index([job, startedAt])
+  @@index([startedAt])
+}
+
+/// §18.4: errors grouped by kind, route and class or code. Never the message: a fingerprint of it after scrubbing.
+model PlatformErrorGroup {
+  id          String   @id @default(cuid())
+  kind        String
+  route       String
+  errorClass  String
+  fingerprint String
+  count       Int      @default(0)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  @@unique([kind, route, errorClass, fingerprint])
+  @@index([lastSeenAt])
+}
+
+/// §18.5: rate-limit hits per bucket prefix per hour (the prefix only; never the address or the account).
+model RateLimitHit {
+  prefix String
+  hour   DateTime
+  hits   Int      @default(0)
+
+  @@id([prefix, hour])
+  @@index([hour])
+}
+
+/// §18.7: CI workflow runs (GitHub API, read-only token) and gate results (the .verify-report import).
+model EngineeringRun {
+  id         String   @id
+  source     String // GITHUB | VERIFY
+  name       String
+  branch     String?
+  commitSha  String?
+  status     String
+  startedAt  DateTime
+  durationMs Int?
+  url        String?
+  tests      Int?
+  importedAt DateTime @default(now())
+
+  @@index([startedAt])
+}
+
+model EngineeringGateResult {
+  id         String   @id @default(cuid())
+  runId      String
+  gate       String
+  status     String // PASS | FAIL | SKIP
+  durationMs Int?
+  commitSha  String?
+  at         DateTime
+
+  @@unique([runId, gate])
+  @@index([gate, at])
+}
+
+model EngineeringPr {
+  number     Int      @id
+  title      String
+  branch     String
+  draft      Boolean  @default(false)
+  createdAt  DateTime
+  updatedAt  DateTime
+  url        String
+  importedAt DateTime @default(now())
 }
