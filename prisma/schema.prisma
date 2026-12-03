@@ -1026,6 +1026,8 @@ model Facility {
   id               String         @id @default(cuid())
   name             String
   city             String?
+  /// Console 2: the state (for the console's breakdowns by state; set at onboarding; null until then).
+  state            String?
   /// Stable per-organization identifier (see Organization.slug). Nullable for
   /// the same backfill reason.
   slug             String?
@@ -13511,4 +13513,220 @@ model FacilityAiSwitch {
   changedByUserId String
   changedVia      String // HOSPITAL_ADMIN | CONSOLE (CHECK constraint)
   changedAt       DateTime @default(now())
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Console 2 (docs/PLATFORM_CONSOLE_DESIGN.md §8-15): aggregate rollups and the console's own tables. No patient data.
+// ─────────────────────────────────────────────────────────────────────────
+
+/// A metric per India day and dimension value: counts and sums only. dims never hold a person, patient, user or
+/// account id (organisation and facility ids are the only ids allowed). Recomputed from the source per day, so a
+/// re-run changes nothing (src/lib/platform/metrics/rollup.ts).
+model PlatformMetricDaily {
+  id      String   @id @default(cuid())
+  metric  String
+  day     DateTime @db.Date
+  dimKey  String
+  dims    Json
+  value   BigInt
+  sum     BigInt?
+  computedAt DateTime @default(now())
+
+  @@unique([metric, day, dimKey])
+  @@index([metric, day])
+}
+
+/// The same per hour (operational metrics: the outbox, the database size, AI requests).
+model PlatformMetricHourly {
+  id      String   @id @default(cuid())
+  metric  String
+  hour    DateTime
+  dimKey  String
+  dims    Json
+  value   BigInt
+  sum     BigInt?
+  computedAt DateTime @default(now())
+
+  @@unique([metric, hour, dimKey])
+  @@index([metric, hour])
+}
+
+/// A directory search that found no doctor: specialty, language and city only (never who searched).
+model DirectorySearchMiss {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  specialty String?
+  language  String?
+  city      String?
+
+  @@index([at])
+}
+
+/// The hospital pipeline (CRM). Business contacts on the hospital's side only.
+model PlatformLead {
+  id             String    @id @default(cuid())
+  name           String
+  city           String?
+  state          String?
+  stage          String // LEAD | CONTACTED | DEMO | PILOT_AGREED | ONBOARDING | LIVE | PAUSED | CHURNED
+  ownerUserId    String?
+  nextStep       String?
+  dueAt          DateTime?
+  notes          String?
+  contacts       Json      @default("[]")
+  organizationId String?   @unique
+  checklist      Json      @default("{}")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  events         PlatformLeadEvent[]
+
+  @@index([stage])
+}
+
+model PlatformLeadEvent {
+  id        String       @id @default(cuid())
+  lead      PlatformLead @relation(fields: [leadId], references: [id])
+  leadId    String
+  fromStage String?
+  toStage   String
+  byUserId  String
+  at        DateTime     @default(now())
+  note      String?
+
+  @@index([leadId, at])
+}
+
+/// The team's notes on a hospital.
+model PlatformNote {
+  id             String   @id @default(cuid())
+  organizationId String
+  text           String
+  byUserId       String
+  at             DateTime @default(now())
+
+  @@index([organizationId, at])
+}
+
+/// Launch readiness trackers: the pre-launch checklist, ASVS fails, clinical sign-off, native-speaker review,
+/// legal review, external applications, the real-provider plan.
+model LaunchItem {
+  id           String    @id @default(cuid())
+  tracker      String // CHECKLIST | ASVS | CLINICAL_SIGNOFF | NATIVE_REVIEW | LEGAL | EXTERNAL | REAL_PROVIDER
+  key          String
+  title        String
+  ownerUserId  String?
+  ownerLabel   String?
+  dueAt        DateTime?
+  status       String // OPEN | IN_PROGRESS | DONE | BLOCKED | WAIVED
+  blocking     Boolean   @default(false)
+  progress     Int       @default(0)
+  evidenceUrl  String?
+  reviewer     String?
+  updatedAt    DateTime  @updatedAt
+  events       LaunchItemEvent[]
+
+  @@unique([tracker, key])
+  @@index([tracker, status])
+}
+
+model LaunchItemEvent {
+  id       String     @id @default(cuid())
+  item     LaunchItem @relation(fields: [itemId], references: [id])
+  itemId   String
+  byUserId String
+  at       DateTime   @default(now())
+  change   Json
+
+  @@index([itemId, at])
+}
+
+/// Internal support tickets: by hospital or account id, never clinical content.
+model SupportTicket {
+  id             String    @id @default(cuid())
+  subject        String
+  source         String // HOSPITAL | PATIENT | INTERNAL
+  organizationId String?
+  accountId      String?
+  status         String // OPEN | WAITING | RESOLVED | CLOSED
+  ownerUserId    String?
+  tags           String[]  @default([])
+  slaHours       Int       @default(48)
+  openedAt       DateTime  @default(now())
+  resolvedAt     DateTime?
+  events         SupportTicketEvent[]
+
+  @@index([status, openedAt])
+  @@index([organizationId])
+}
+
+model SupportTicketEvent {
+  id       String        @id @default(cuid())
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id])
+  ticketId String
+  byUserId String
+  at       DateTime      @default(now())
+  text     String
+
+  @@index([ticketId, at])
+}
+
+/// Announcements to hospital admins (in-app and email). Sending to every hospital is two-person.
+model Announcement {
+  id           String    @id @default(cuid())
+  title        String
+  body         String
+  audience     String // ALL | ORGANIZATIONS
+  organizationIds String[] @default([])
+  status       String // DRAFT | PENDING_APPROVAL | SENT | CANCELLED
+  maintenance  Boolean   @default(false)
+  createdByUserId String
+  createdAt    DateTime  @default(now())
+  sentAt       DateTime?
+
+  @@index([status, createdAt])
+}
+
+/// Per-hospital feature rollout. A dangerous flag keeps the two-person rule.
+model FeatureFlag {
+  key         String   @id
+  description String
+  dangerous   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  facilities  FacilityFeature[]
+}
+
+model FacilityFeature {
+  flag       FeatureFlag @relation(fields: [flagKey], references: [key])
+  flagKey    String
+  organizationId String
+  enabled    Boolean
+  byUserId   String
+  at         DateTime    @default(now())
+
+  @@id([flagKey, organizationId])
+}
+
+/// Monthly infrastructure cost by component (entered or imported by owners; AI cost comes from the rollups).
+model CostEntry {
+  id        String   @id @default(cuid())
+  month     DateTime @db.Date
+  component String // VERCEL | SUPABASE | STORAGE | AI | EMAIL | SMS | OTHER
+  amountUsd Decimal  @db.Decimal(12, 2)
+  kind      String // ACTUAL | BUDGET | FORECAST
+  note      String?
+  byUserId  String
+  at        DateTime @default(now())
+
+  @@unique([month, component, kind])
+}
+
+/// A console member's saved view: a screen with its range and filters.
+model ConsoleSavedView {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  path      String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, name])
 }
