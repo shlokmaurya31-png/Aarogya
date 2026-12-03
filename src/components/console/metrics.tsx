@@ -6,6 +6,8 @@ import type { Shown, ShownCell } from "@/lib/platform/metrics/suppress";
 /** Console 2 (§12): the time-range bar, filters, KPI tiles and suppressed breakdowns (server components). */
 const qs = (o: Record<string, string | undefined>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
 
+const FILTER_LABEL: Record<string, string> = { organizationId: "Organisation", facilityId: "Facility", state: "State", city: "City", language: "Language", role: "Role" };
+
 export function RangeBar({ path, range, filters, filterOptions = {} }: { path: string; range: Range; filters: Filters; filterOptions?: Partial<Record<(typeof FILTER_KEYS)[number], { value: string; label: string }[]>> }) {
   const keys = [...Object.keys(RANGES), "custom"] as const;
   const d = (x: Date) => x.toISOString().slice(0, 10);
@@ -23,7 +25,7 @@ export function RangeBar({ path, range, filters, filterOptions = {} }: { path: s
         <label className="text-xs text-slate-700 dark:text-slate-300">From<input type="date" name="from" defaultValue={d(range.from)} className="ml-1 rounded border border-slate-300 px-1 py-0.5 dark:border-slate-600 dark:bg-slate-800" /></label>
         <label className="text-xs text-slate-700 dark:text-slate-300">To<input type="date" name="to" defaultValue={d(range.to)} className="ml-1 rounded border border-slate-300 px-1 py-0.5 dark:border-slate-600 dark:bg-slate-800" /></label>
         {Object.entries(filterOptions).map(([k, opts]) => (
-          <label key={k} className="text-xs text-slate-700 dark:text-slate-300">{k.replace(/Id$/, "")}
+          <label key={k} className="text-xs text-slate-700 dark:text-slate-300">{FILTER_LABEL[k] ?? k}
             <select name={k} defaultValue={filters[k as keyof Filters] ?? ""} className="ml-1 rounded border border-slate-300 px-1 py-0.5 dark:border-slate-600 dark:bg-slate-800">
               <option value="">All</option>{opts!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>

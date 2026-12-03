@@ -6,6 +6,7 @@ import { MetricChart } from "@/components/console/MetricChart";
 import { ExportCsv } from "@/components/console/ExportCsv";
 import { pendingActions, health } from "@/lib/platform/views";
 import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
+import { filterOptions } from "@/lib/platform/metrics/filters";
 import { overviewData } from "@/lib/platform/metrics/screens";
 import { failedSignInSummary } from "@/lib/auth/failedSignIns";
 import { demoAccounts } from "@/lib/platform/demoGuard";
@@ -30,7 +31,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const link = (p: string) => `${p}${query ? `?${query}` : ""}`;
   return (
     <Page title="Overview" intro="The company at a glance, from the rollups (patients and doctors as suppressed aggregates only). Every number opens its detail page.">
-      <RangeBar path="/console" range={range} filters={filters} />
+      <RangeBar path="/console" range={range} filters={filters} filterOptions={await filterOptions("overview")} />
       <section aria-label="Alerts" data-testid="alerts-strip" className={`rounded-lg border p-3 text-sm ${alerts.length ? "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100" : "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"}`}>
         {alerts.length ? <ul className="list-disc pl-5">{alerts.map((a) => <li key={a}>{a}</li>)}</ul> : <p>No alerts.</p>}
       </section>

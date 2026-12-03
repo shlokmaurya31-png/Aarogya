@@ -7,7 +7,8 @@ import { Breakdown, Kpi, KpiGrid } from "@/components/console/metrics";
 import { MetricChart } from "@/components/console/MetricChart";
 import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { ConsoleAction, REASON } from "@/components/console/ConsoleAction";
-import { parseRange } from "@/lib/platform/metrics/query";
+import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
+import { filterOptions } from "@/lib/platform/metrics/filters";
 import { hospitalMetrics, hospitalStaffWeekly } from "@/lib/platform/metrics/screens";
 import { MFA_REQUIRED_ROLES } from "@/lib/auth/mfaPolicy";
 
@@ -20,7 +21,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
   const me = await consoleOrRedirect();
   const { id } = await params;
   const q = await searchParams;
-  const range = parseRange(q);
+  const range = parseRange(q), filters = parseFilters(q);
   const org = await prisma.organization.findUnique({ where: { id }, select: { id: true, name: true, status: true, createdAt: true, facilities: { select: { id: true, name: true, city: true, stateName: true, status: true, timeZone: true, aiSwitch: { select: { enabled: true } }, wards: { select: { offlineEnabled: true } } } } } });
   if (!org) notFound();
   const facilityIds = org.facilities.map((f) => f.id);
@@ -34,7 +35,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
     prisma.platformNote.findMany({ where: { organizationId: id }, orderBy: { at: "desc" }, take: 30, select: { at: true, text: true } }),
     hospitalMetrics(id, range),
   ]);
-  const staffWeekly = await hospitalStaffWeekly(id, range);
+  const staffWeekly = await hospitalStaffWeekly(id, range, filters);
   const pendingKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, approvalStatus: "SUBMITTED" } });
   const failedKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, ingestionStatus: "FAILED" } });
   const byRole = new Map<string, number>();
@@ -43,7 +44,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
   const enrolled = required.filter((x) => x.user.mfaEnabledAt).length;
   const change = may(me.role, "CHANGE"), support = may(me.role, "SUPPORT");
   return (
-    <MetricsScreen title={org.name} intro={`Status ${org.status.toLowerCase()} · onboarded ${when(org.createdAt)}. Counts and settings only; no patient appears here.`} path={`/console/hospitals/${id}`} range={range} filters={{}} query={queryOf(q)}>
+    <MetricsScreen title={org.name} intro={`Status ${org.status.toLowerCase()} · onboarded ${when(org.createdAt)}. Counts and settings only; no patient appears here.`} path={`/console/hospitals/${id}`} range={range} filters={filters} filterOptions={await filterOptions("hospital")} query={queryOf(q)}>
       <KpiGrid>
         {Object.entries(m.activity).map(([k, v]) => <Kpi key={k} label={k.replace(/([A-Z])/g, " $1").toLowerCase()} value={v.value} prev={v.prev} change={v.change} />)}
         <Kpi label="AI questions" value={m.ai.value} prev={m.ai.prev} change={m.ai.change} />

@@ -11,6 +11,9 @@
  *   R6  the console's metrics screens answer within the perf budget (300 ms p95 over 5 requests) on this database
  *   R7  weekly cohorts (Console 3): a cohort of 6 sign-ups with 5 active in week 1 shows 5 (83%); a cohort of 3 with 2
  *       active shows <5 and no percentage, on the screen and in the export; staff activity holds only week and hospital
+ *   R8  filters (Console 3): each screen offers the dropdowns for the dimensions it has (organisation, facility,
+ *       state, city, role, language) and no others; a role filter changes a hospital's weekly staff count (6 nurses
+ *       and 2 doctors: 8, nurses 6, doctors <5); a saved view keeps the filters
  *
  * Usage: through `npm run verify:all`.
  */
@@ -41,6 +44,19 @@ async function main() {
   for (let i = 0; i < 3; i++) {
     const reg = await registerPatientAccount({ facilityId: "fac-amc-pune", fullName: `Metrics Rare ${i} ${tag}`, email: `cm-rare-${i}-${tag}@verify.aarogya`, passwordHash: "x", sex: "F", dob: new Date("1990-01-01") });
     if (reg.status === "LINKED_NEW") { const pid = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId; await prisma.person.update({ where: { id: pid }, data: { preferredLanguage: RARE, dataClassification: "SYNTHETIC" } }); }
+  }
+
+  // R8 fixtures: a hospital of its own with 6 nurses and 2 doctors seen last week.
+  const r8Org = await prisma.organization.create({ data: { name: `Filters gate network ${tag}` } });
+  const r8Fac = await prisma.facility.create({ data: { name: `Filters gate hospital ${tag}`, organizationId: r8Org.id, dataClassification: "SYNTHETIC", city: "Nashik", stateName: "Maharashtra" } });
+  {
+    const { weekStart: ws } = await import("../src/lib/platform/metrics/definitions");
+    const lastWeek = new Date(ws(new Date()).getTime() - 3 * 86_400_000);
+    for (const [role, k] of [["NURSE", 6], ["DOCTOR", 2]] as const) for (let i = 0; i < k; i++) {
+      const su = await prisma.user.create({ data: { email: `cm-staff-${role}-${i}-${tag}@verify.aarogya`, passwordHash: "x", role, displayName: `Filters ${role} ${i}` } });
+      await prisma.facilityMembership.create({ data: { userId: su.id, facilityId: r8Fac.id } });
+      await prisma.userSession.create({ data: { userId: su.id, tokenHash: createHash("sha256").update(`staff-${role}-${i}-${tag}`).digest("hex"), expiresAt: new Date(lastWeek.getTime() + 86_400_000), createdAt: lastWeek, lastSeenAt: lastWeek } });
+    }
   }
 
   // R7 fixtures: two sign-up cohorts 10 and 11 weeks back (weeks nobody else signed up in), with week-1 sessions.
@@ -133,6 +149,33 @@ async function main() {
     const staffOk = staffDims.every((x) => Object.keys(x.dims as object).sort().join() === "organizationId,role,week");
     report("R7: cohorts: 6 sign-ups with 5 back in week 1 show 5 (83%); 3 with 2 show <5 and no percentage, on screen and in the export; staff activity has only week and hospital",
       aOk && bOk && csvOk && staffOk, `cohort A ${aOk}, cohort B ${bOk}, export ${csvOk}, staff dims ${staffOk}`);
+
+    // ── R8 ──
+    const { SCREEN_FILTERS } = await import("../src/lib/platform/metrics/filters");
+    const { hospitalStaffWeekly } = await import("../src/lib/platform/metrics/screens");
+    const { parseRange } = await import("../src/lib/platform/metrics/query");
+    const pages: Record<string, string> = { overview: "/console", growth: "/console/growth", network: "/console/network", records: "/console/records", ai: "/console/ai", hospital: `/console/hospitals/${r8Org.id}` };
+    const wrongDropdowns: string[] = [];
+    for (const [screen, keys] of Object.entries(SCREEN_FILTERS)) {
+      const html = await (await get(pages[screen])).text();
+      for (const k of ["organizationId", "facilityId", "state", "city", "language", "role"]) {
+        const has = new RegExp(`<select[^>]*name="${k}"`).test(html);
+        if (has !== (keys as string[]).includes(k)) wrongDropdowns.push(`${screen}:${k}=${has}`);
+      }
+    }
+    const r30 = parseRange({ range: "30d" });
+    const lastOf = (pts: { value: number | "<5" }[]) => pts[pts.length - 1]?.value;
+    const all8 = lastOf(await hospitalStaffWeekly(r8Org.id, r30)), nurses = lastOf(await hospitalStaffWeekly(r8Org.id, r30, { role: "NURSE" })), doctors = lastOf(await hospitalStaffWeekly(r8Org.id, r30, { role: "DOCTOR" }));
+    const filtered = await (await get(`/console/hospitals/${r8Org.id}?range=30d&role=NURSE`)).text();
+    const selected = /<option[^>]*value="NURSE"[^>]*selected/.test(filtered);
+    const viewPath = `/console/growth?range=90d&state=Maharashtra&role=NURSE&organizationId=${r8Org.id}`;
+    const sv = await fetch(`${base}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ op: "view.save", name: `Filters ${tag}`, path: viewPath }) });
+    const saved = await prisma.consoleSavedView.findFirst({ where: { userId: u.id, name: `Filters ${tag}` } });
+    const reopened = saved ? await (await get(saved.path)).text() : "";
+    const keeps = !!saved && saved.path === viewPath && new RegExp(`<option[^>]*value="${r8Org.id}"[^>]*selected|<option[^>]*selected[^>]*value="${r8Org.id}"`).test(reopened);
+    report("R8: each screen has the dropdowns for its dimensions and no others; a role filter changes a hospital's weekly staff (8, nurses 6, doctors <5); a saved view keeps the filters",
+      wrongDropdowns.length === 0 && all8 === 8 && nurses === 6 && doctors === "<5" && selected && sv.ok && keeps,
+      `dropdowns ${wrongDropdowns.join(" ") || "as declared"}; staff ${all8}/${nurses}/${doctors}; save ${sv.status}; view keeps filters ${keeps}`);
 
     // ── R6 ──
     const slow: string[] = [];

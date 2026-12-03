@@ -10,8 +10,8 @@ import { suppressBreakdown, suppressSeries, showCount, type Shown, type ShownCel
 export const RANGES = { today: 1, "7d": 7, "30d": 30, "90d": 90, "12m": 365 } as const;
 export type RangeKey = keyof typeof RANGES | "custom";
 export interface Range { key: RangeKey; from: Date; to: Date; days: number; prevFrom: Date; prevTo: Date; label: string }
-export type Filters = Partial<Record<"organizationId" | "facilityId" | "state" | "language" | "role", string>>;
-export const FILTER_KEYS = ["organizationId", "facilityId", "state", "language", "role"] as const;
+export type Filters = Partial<Record<"organizationId" | "facilityId" | "state" | "city" | "language" | "role", string>>;
+export const FILTER_KEYS = ["organizationId", "facilityId", "state", "city", "language", "role"] as const;
 
 /** From the URL: ?range=7d, or ?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD (India dates, inclusive). */
 export function parseRange(q: Record<string, string | string[] | undefined>, now = new Date()): Range {

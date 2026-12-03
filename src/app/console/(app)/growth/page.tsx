@@ -4,7 +4,7 @@ import { Breakdown, Kpi, KpiGrid } from "@/components/console/metrics";
 import { MetricChart } from "@/components/console/MetricChart";
 import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
-import { AI_LANGUAGES } from "@/lib/ai/languages";
+import { filterOptions } from "@/lib/platform/metrics/filters";
 import { growthData } from "@/lib/platform/metrics/screens";
 
 /** Console 2 (§14 d): growth and patients, aggregates only, every breakdown suppressed. */
@@ -15,7 +15,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const d = await growthData(range, filters);
   return (
     <MetricsScreen title="Growth and patients" intro="Aggregates only: no person appears here. Any count under 5 shows as <5, and a total that would reveal one is suppressed too." path="/console/growth" view="growth" range={range} filters={filters} query={queryOf(q)}
-      filterOptions={{ language: AI_LANGUAGES.map((l) => ({ value: l, label: l })) }}>
+      filterOptions={await filterOptions("growth")}>
       <KpiGrid>
         <Kpi label="Daily active (last day)" value={d.dau.value} prev={d.dau.prev} change={d.dau.change} />
         <Kpi label="Weekly active" value={d.wau.value} prev={d.wau.prev} change={d.wau.change} />

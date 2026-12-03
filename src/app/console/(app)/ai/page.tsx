@@ -6,6 +6,7 @@ import { Breakdown, Kpi, KpiGrid } from "@/components/console/metrics";
 import { MetricChart } from "@/components/console/MetricChart";
 import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
+import { filterOptions } from "@/lib/platform/metrics/filters";
 import { aiData } from "@/lib/platform/metrics/screens";
 import { prisma } from "@/lib/db";
 
@@ -19,7 +20,7 @@ export default async function Ai({ searchParams }: { searchParams: Promise<Recor
     prisma.facilityAiSwitch.findMany({ where: { enabled: false }, select: { facilityId: true, changedAt: true, changedVia: true } })]);
   const evalPoints = a.evaluations.map((e) => ({ t: `p${String(e.phase)} ${String(e.ranAt ?? "").slice(0, 10)}`, value: Math.round(Number(e.recall8 ?? 0) * 1000) }));
   return (
-    <MetricsScreen title="AI and quality" intro="Usage and cost from the rollups (counts under 5 shown as <5), abstentions and refusals, the full evaluation history, and the per-language and per-facility switches." path="/console/ai" view="ai" range={range} filters={filters} query={queryOf(q)}>
+    <MetricsScreen title="AI and quality" intro="Usage and cost from the rollups (counts under 5 shown as <5), abstentions and refusals, the full evaluation history, and the per-language and per-facility switches." path="/console/ai" view="ai" range={range} filters={filters} query={queryOf(q)} filterOptions={await filterOptions("ai")}>
       <KpiGrid><Kpi label="AI questions" value={d.cost.value} prev={d.cost.prev} change={d.cost.change} /><Kpi label="Cost" value={d.cost.sum} unit="usd" /></KpiGrid>
       <div className={grid2}>
         <MetricChart title="AI questions per day" points={d.requests} />
