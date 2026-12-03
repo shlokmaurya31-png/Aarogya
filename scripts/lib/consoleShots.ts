@@ -39,15 +39,19 @@ async function main() {
     for (const [w, h, tag] of [[1440, 900, "desktop"], [390, 844, "phone"]] as const) {
       await page.setViewportSize({ width: w, height: h });
       for (const p of paths.split(",")) {
-        await page.goto(p, { waitUntil: "networkidle" });
+        const t0 = Date.now();
+        await page.goto(p, { waitUntil: "load" });
+        await page.locator("main h1").first().waitFor();
+        await page.waitForTimeout(600); // charts settle (no animation)
+        const ms = Date.now() - t0;
         const name = `${(p.replace(/^\/console\/?/, "") || "home").replace(/[/?=&]/g, "_")}-${theme}-${tag}.png`;
         await page.screenshot({ path: `${out}/${name}`, fullPage: true });
         const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         const culprits = sideways > 0 ? await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("body *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 60)} r=${Math.round(e.getBoundingClientRect().right)}`).slice(-4)) : [];
-        console.log(`${name}${sideways > 0 ? ` SIDEWAYS ${sideways}px ${culprits.join(" | ")}` : ""}`);
+        console.log(`${name} ${ms} ms${sideways > 0 ? ` SIDEWAYS ${sideways}px ${culprits.join(" | ")}` : ""}`);
       }
       if (flags.includes("--palette")) {
-        await page.goto("/console", { waitUntil: "networkidle" });
+        await page.goto("/console", { waitUntil: "load" }); await page.locator("main h1").first().waitFor();
         await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
         await page.keyboard.type("hosp");
         await page.waitForTimeout(600);
