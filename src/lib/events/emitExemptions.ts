@@ -160,6 +160,10 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/auth/session.ts#getSessionAllowingLock": { category: "BOOKKEEPING", reason: "reads a session's state for unlocking (its shared helper can refresh last-active time; this caller doesn't)" },
   "src/lib/platform/audit.ts#writeAuditRow": { category: "BOOKKEEPING", reason: "the platform audit row; every caller emits its PlatformActionRecorded event in the same transaction" },
   "src/lib/platform/signIn.ts#recordConsoleSignInFailure": { category: "ACCOUNT_SECURITY", reason: "failed console sign-ins counted, and the 30-minute lock; audited" },
+  // Command centre §16.3: WebAuthn challenges (one-use protocol state; the add, revoke and step-up they serve are audited with events).
+  "src/lib/platform/passkeys.ts#newChallenge": { category: "ACCOUNT_SECURITY", reason: "a one-use WebAuthn challenge (5 minutes); protocol state, never an event (it is about a credential)" },
+  "src/lib/platform/passkeys.ts#claimChallenge": { category: "ACCOUNT_SECURITY", reason: "marks a WebAuthn challenge used, once; the action it authorises emits its own event" },
+  "src/lib/platform/passkeys.ts#purgeWebAuthnChallenges": { category: "BOOKKEEPING", reason: "housekeeping: expired WebAuthn challenges deleted after a day" },
   "src/lib/platform/signIn.ts#clearConsoleSignInFailures": { category: "ACCOUNT_SECURITY", reason: "a successful console sign-in clears the failure count" },
   "src/lib/auth/credentials.ts#replacePasswordHash": { category: "ACCOUNT_SECURITY", reason: "password change and reset; audited (security.password.*), never an event: events must not carry credentials" },
   "src/lib/hospital/admission.ts#updateDischargePlan": { category: "OPERATIONAL_DETAIL", reason: "staff readiness flags and expected discharge time, read only by finalizeDischarge; a hold (DischargeHoldChanged) is the event-bearing block" },

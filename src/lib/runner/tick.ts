@@ -31,6 +31,7 @@ import { backfillShadowText } from "@/lib/rag/shadow";
 import { sweepRetrievalCache } from "@/lib/rag/retrievalCache";
 import { sweepEndedSessions } from "@/lib/auth/sessions";
 import { runDueActions } from "@/lib/platform/actions";
+import { purgeWebAuthnChallenges } from "@/lib/platform/passkeys";
 
 /**
  * Workflow spine §3.1 — one bounded unit of background work, used by the local
@@ -93,8 +94,10 @@ export interface RunTickResult {
   retrievalCacheSwept: number;
   /** RAG Phase 7b (ASVS V3.3): session rows ended more than 30 days ago. */
   sessionsSwept: number;
-  /** Platform console: dangerous actions past their 24-hour wait (one owner, no second approver). */
+  /** Platform console: dangerous actions past their wait (command centre §16.2: 1 hour, single owner). */
   consoleActionsRun: number;
+  /** Command centre §16.3: WebAuthn challenges expired more than a day ago. */
+  webauthnChallengesPurged: number;
   /** Decision 3b: authenticator setup reminders queued and emailed. */
   mfaReminders: { created: number; emailed: number };
   /** Decision 2b (Phase 8b): failed sign-in rows past their 90 days. */
@@ -159,6 +162,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   const retrievalCacheSwept = Date.now() - started < budgetMs ? await sweepRetrievalCache(opts.now ?? new Date()) : 0;
   const sessionsSwept = Date.now() - started < budgetMs ? await sweepEndedSessions(opts.now ?? new Date()) : 0;
   const consoleActionsRun = Date.now() - started < budgetMs ? await runDueActions(opts.now ?? new Date()) : 0;
+  const webauthnChallengesPurged = Date.now() - started < budgetMs ? await purgeWebAuthnChallenges(opts.now ?? new Date()) : 0;
   const mfaReminders = Date.now() - started < budgetMs ? await sweepMfaReminders({ now: opts.now }) : { created: 0, emailed: 0 };
   const failedSignInsPurged = Date.now() - started < budgetMs ? await purgeFailedSignIns(opts.now ?? new Date()) : 0;
   // Security wave 1: rate-limit and lockout counters whose window and block have ended.
@@ -188,6 +192,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     retrievalCacheSwept,
     sessionsSwept,
     consoleActionsRun,
+    webauthnChallengesPurged,
     mfaReminders,
     failedSignInsPurged,
     rateLimitBucketsPurged,

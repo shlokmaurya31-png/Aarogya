@@ -11,8 +11,8 @@
  *   C4  the platform audit log is append-only, even to SQL: update, delete and truncate are refused
  *   C5  two people, for every dangerous kind (13): the requester can't approve; support and viewer can't request;
  *       a second owner or admin approves and the change happens; a fresh authenticator code each time
- *   C6  one owner, nobody else: the action waits 24 hours, everyone with console access is emailed, it can be cancelled,
- *       and after 24 hours the tick runs it
+ *   C6  one owner, nobody else, no passkey: a guarded action is refused and nothing waits (command centre §16.2; the
+ *       passkey, code and 1-hour path is verify-postgres-single-owner)
  *   C7  the AI kill switch bites on the next request on every AI path (record, knowledge, operations, assistant, HTTP)
  *       and resuming (two-person) brings it back
  *   C8  canary crawl: synthetic clinical canaries (a patient's name, diagnosis, allergy, phone) and a secret's value
@@ -32,7 +32,7 @@ import { rollupDay } from "../src/lib/platform/metrics/rollup";
 import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
-import { approveDangerous, cancelDangerous, requestDangerous, runDueActions, DANGEROUS_KINDS, type DangerousKind } from "../src/lib/platform/actions";
+import { approveDangerous, requestDangerous, runDueActions, DANGEROUS_KINDS, type DangerousKind } from "../src/lib/platform/actions";
 import { pauseAi, switchOff } from "../src/lib/platform/operations";
 import { switchOn } from "../src/lib/platform/switches";
 import type { ConsoleActor } from "../src/lib/platform/access";
@@ -91,18 +91,17 @@ async function main() {
   // ── C6 first: one owner, nobody else who could approve. ──
   await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } }); // no stray members from earlier runs
   const A = await platformAccount("ownerA", "PLATFORM_OWNER");
-  const r1 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path", await code(A));
-  const mailsA = (await readFile(EMAIL_OUTBOX_FILE, "utf8")).trim().split("\n").map((l) => JSON.parse(l) as { to: string; subject: string }).filter((m) => m.to === A.email && /24 hours/.test(m.subject));
-  const waits = !!r1.executeAfter && Math.abs(r1.executeAfter.getTime() - Date.now() - 24 * 3600_000) < 60_000;
-  await cancelDangerous(A, r1.id);
-  const cancelled = (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r1.id } })).status === "CANCELLED";
-  const r2 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path, run", await code(A));
-  const early = await runDueActions(new Date());
-  const notYet = !(await switchOn("REAL_DATA"));
+  // Command centre §16.2 replaced the 24-hour wait: a single owner's guarded action needs a passkey, a fresh code and
+  // 1 hour (the full path is verify-postgres-single-owner). Here: without a passkey it is refused and nothing waits,
+  // nobody is emailed, and the switch stays off even after the old 24 hours.
+  const mailsBefore = (await readFile(EMAIL_OUTBOX_FILE, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).length;
+  const r1 = await refused(requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, no passkey", await code(A)));
+  const waiting = await prisma.platformPendingAction.count({ where: { requestedByUserId: A.userId, status: "PENDING" } });
+  const mailsAfter = (await readFile(EMAIL_OUTBOX_FILE, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).length;
   const later = await runDueActions(new Date(Date.now() + 25 * 3600_000));
-  report("C6: one owner: waits 24 hours, everyone emailed, cancellable, then the tick runs it",
-    waits && mailsA.length >= 1 && cancelled && early === 0 && notYet && later === 1 && (await switchOn("REAL_DATA")) && (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r2.id } })).status === "EXECUTED",
-    `waits ${waits}, emails ${mailsA.length}, cancelled ${cancelled}, ran early ${early}, ran after 24 h ${later}`);
+  report("C6: one owner, no passkey: the guarded action is refused; nothing waits, nobody is emailed, nothing runs later",
+    r1 === "PASSKEY_REQUIRED" && waiting === 0 && mailsAfter === mailsBefore && later === 0 && !(await switchOn("REAL_DATA")),
+    `request ${r1}, waiting ${waiting}, emails ${mailsAfter - mailsBefore}, ran later ${later}`);
   await switchOff(A, "REAL_DATA", "Gate: back off");
 
   // ── Members for the rest. ──

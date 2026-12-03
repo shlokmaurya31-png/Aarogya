@@ -23,8 +23,10 @@ async function audit(r: ConsoleActionRecord) { await prisma.$transaction((tx) =>
 
 /** The relying party of this request (the console host, checked by requireConsole already). */
 export async function currentRp(): Promise<{ rpId: string; origin: string }> {
-  const h = await headers();
-  return relyingParty(h.get("host") ?? "", h.get("x-forwarded-proto"));
+  let h: Awaited<ReturnType<typeof headers>> | null = null;
+  try { h = await headers(); } catch { h = null; } // outside a request (the tick, a gate): the first ADMIN_HOST entry
+  if (h?.get("host")) return relyingParty(h.get("host")!, h.get("x-forwarded-proto"));
+  return relyingParty((process.env.ADMIN_HOST ?? "").split(",")[0].trim(), null);
 }
 
 /** Keys are for the members who make dangerous requests: owners and admins (a viewer or support member changes nothing). */
