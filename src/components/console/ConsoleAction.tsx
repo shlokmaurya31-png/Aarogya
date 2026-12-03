@@ -33,17 +33,17 @@ export function ConsoleAction({ op, label, fixed = {}, fields = [], danger = fal
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label={label}>
       {fields.map((f) => (
-        <label key={f.name} className="flex flex-col text-xs text-slate-700">
+        <label key={f.name} className="flex flex-col text-xs text-slate-700 dark:text-slate-300">
           {f.label}
           {f.type === "select" ? (
-            <select required={f.required ?? true} value={values[f.name] ?? ""} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm">
+            <select required={f.required ?? true} value={values[f.name] ?? ""} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800">
               <option value="">Choose…</option>
               {f.options!.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           ) : (
             <input type={f.type ?? "text"} required={f.required ?? true} value={values[f.name] ?? ""} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
               autoComplete={f.type === "password" ? "one-time-code" : "off"} inputMode={f.name === "code" ? "numeric" : undefined}
-              className="mt-1 w-44 rounded border border-slate-300 px-2 py-1 text-sm" />
+              className="mt-1 w-44 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800" />
           )}
         </label>
       ))}

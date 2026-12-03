@@ -20,6 +20,7 @@ export async function overviewData(r: Range, f: Filters) {
   return {
     asOf,
     tiles: {
+      organisations: (await breakdown("orgs.byStatus", "status", r)).cells.reduce((a, c) => a + (typeof c.value === "number" ? c.value : 0), 0),
       hospitalsLive: stageOf("LIVE"), hospitalsPilot: stageOf("PILOT_AGREED"), hospitalsOnboarding: stageOf("ONBOARDING"),
       doctors, accounts, wau, uploads, aiQuestions: ai, aiCostMicroUsd: ai.sum,
       errorRate, openIncidents: incidents, launchBlockers: blockers,

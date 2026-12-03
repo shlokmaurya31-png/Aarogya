@@ -22,7 +22,7 @@ export default async function Launch() {
         return (
           <Card key={t} title={`${title} · ${pct}%`}>
             <Table caption={title} columns={["Item", "Status", "Owner", "Due", "Blocking", "Progress", "Evidence", ""]} rows={rows.map((i) => [i.title, <span key="s" data-testid={`launch-status-${i.key}`}>{i.status.toLowerCase().replace("_", " ")}</span>, i.ownerLabel ?? "—", i.dueAt ? i.dueAt.toISOString().slice(0, 10) : "—", i.blocking ? "yes" : "no", `${i.progress}%`, i.evidenceUrl ?? "—",
-              change ? <ConsoleAction key={i.id} op="launch.update" label="Update" fixed={{ id: i.id }} fields={[{ name: "status", label: "Status", type: "select", options: [i.status, ...LAUNCH_STATUSES.filter((s) => s !== i.status)] }, { name: "ownerLabel", label: "Owner", required: false }, { name: "dueAt", label: "Due (YYYY-MM-DD)", required: false }, { name: "progress", label: "Progress %", required: false }, { name: "evidenceUrl", label: "Evidence link", required: false }]} /> : "—"])} empty="None yet: add them from the docs." />
+              change ? <ConsoleAction key={i.id} op="launch.update" label="Update" fixed={{ id: i.id }} fields={[{ name: "status", label: "Status", type: "select", required: false, options: [i.status, ...LAUNCH_STATUSES.filter((s) => s !== i.status)] }, { name: "ownerLabel", label: "Owner", required: false }, { name: "dueAt", label: "Due (YYYY-MM-DD)", required: false }, { name: "progress", label: "Progress %", required: false }, { name: "evidenceUrl", label: "Evidence link", required: false }]} /> : "—"])} empty="None yet: add them from the docs." />
           </Card>
         );
       })}

@@ -35,6 +35,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         {alerts.length ? <ul className="list-disc pl-5">{alerts.map((a) => <li key={a}>{a}</li>)}</ul> : <p>No alerts.</p>}
       </section>
       <KpiGrid>
+        <Kpi testId="kpi-organisations" label="Organisations" value={t.organisations} href="/console/hospitals" />
         <Kpi testId="kpi-hospitals-live" label="Hospitals live" value={t.hospitalsLive} href="/console/pipeline" />
         <Kpi label="Hospitals in pilot" value={t.hospitalsPilot} href="/console/pipeline" />
         <Kpi label="Hospitals onboarding" value={t.hospitalsOnboarding} href="/console/pipeline" />

@@ -14,9 +14,9 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
   const done = (c: unknown) => ONBOARDING_CHECKLIST.filter((k) => (c as Record<string, boolean>)[k]).length;
   const edit = (l: (typeof leads)[number]) => change ? (
     <ConsoleAction key={l.id} op="lead.update" label="Update" fixed={{ id: l.id }} fields={[
-      { name: "stage", label: "Stage", type: "select", options: [l.stage, ...LEAD_STAGES.filter((s) => s !== l.stage)] },
+      { name: "stage", label: "Stage", type: "select", required: false, options: [l.stage, ...LEAD_STAGES.filter((s) => s !== l.stage)] },
       { name: "nextStep", label: "Next step", required: false }, { name: "dueAt", label: "Due (YYYY-MM-DD)", required: false },
-      ...ONBOARDING_CHECKLIST.map((k) => ({ name: `cl_${k}`, label: k.replace(/([A-Z])/g, " $1").toLowerCase(), type: "select" as const, options: [(l.checklist as Record<string, boolean>)[k] ? "yes" : "no", (l.checklist as Record<string, boolean>)[k] ? "no" : "yes"] })),
+      ...ONBOARDING_CHECKLIST.map((k) => ({ name: `cl_${k}`, label: k.replace(/([A-Z])/g, " $1").toLowerCase(), type: "select" as const, required: false, options: [(l.checklist as Record<string, boolean>)[k] ? "yes" : "no", (l.checklist as Record<string, boolean>)[k] ? "no" : "yes"] })),
       { name: "note", label: "Note on the change", required: false },
     ]} />
   ) : null;

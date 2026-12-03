@@ -54,7 +54,7 @@ export async function updateLead(actor: ConsoleActor, id: string, b: Record<stri
   if (b.checklist && typeof b.checklist === "object") for (const k of ONBOARDING_CHECKLIST) if (k in (b.checklist as object)) checklist[k] = (b.checklist as Record<string, unknown>)[k] === true;
   // The console's form sends each item as cl_<item> = "yes" | "no".
   for (const k of ONBOARDING_CHECKLIST) if (b[`cl_${k}`] === "yes" || b[`cl_${k}`] === "no") checklist[k] = b[`cl_${k}`] === "yes";
-  const toStage = typeof b.stage === "string" ? b.stage : lead.stage;
+  const toStage = typeof b.stage === "string" && b.stage ? b.stage : lead.stage;
   if (!(LEAD_STAGES as readonly string[]).includes(toStage)) throw new ConsoleError(400, "BAD_PARAMS", "Unknown stage.");
   if (toStage === "LIVE" && toStage !== lead.stage && !ONBOARDING_CHECKLIST.every((k) => checklist[k])) throw new ConsoleError(409, "CHECKLIST", "A hospital moves to live only with the onboarding checklist complete.");
   return act({ actor, action: toStage !== lead.stage ? `lead.stage.${toStage}` : "lead.update", targetType: "PlatformLead", targetId: id, reason: opt(b.note, 300) ?? undefined }, async (tx) => {
@@ -83,12 +83,12 @@ export async function updateLaunchItem(actor: ConsoleActor, id: string, b: Recor
   const item = await prisma.launchItem.findUnique({ where: { id } });
   if (!item) throw new ConsoleError(404, "NOT_FOUND", "Item not found.");
   const change: Record<string, unknown> = {};
-  if (typeof b.status === "string") { if (!(LAUNCH_STATUSES as readonly string[]).includes(b.status)) throw new ConsoleError(400, "BAD_PARAMS", "Unknown status."); change.status = b.status; }
-  if (b.ownerLabel !== undefined) change.ownerLabel = opt(b.ownerLabel, 120);
-  if (b.dueAt !== undefined) change.dueAt = date(b.dueAt);
-  if (b.evidenceUrl !== undefined) { const u = opt(b.evidenceUrl, 500); if (u && !/^https?:\/\/|^docs\//.test(u)) throw new ConsoleError(400, "BAD_PARAMS", "Evidence is a link (https://… or docs/…)."); change.evidenceUrl = u; }
-  if (b.reviewer !== undefined) change.reviewer = opt(b.reviewer, 120);
-  if (b.progress !== undefined) { const p = Number(b.progress); if (!Number.isInteger(p) || p < 0 || p > 100) throw new ConsoleError(400, "BAD_PARAMS", "Progress is 0 to 100."); change.progress = p; }
+  if (typeof b.status === "string" && b.status) { if (!(LAUNCH_STATUSES as readonly string[]).includes(b.status)) throw new ConsoleError(400, "BAD_PARAMS", "Unknown status."); change.status = b.status; }
+  if (b.ownerLabel !== undefined && b.ownerLabel !== "") change.ownerLabel = opt(b.ownerLabel, 120);
+  if (b.dueAt !== undefined && b.dueAt !== "") change.dueAt = date(b.dueAt);
+  if (b.evidenceUrl !== undefined && b.evidenceUrl !== "") { const u = opt(b.evidenceUrl, 500); if (u && !/^https?:\/\/|^docs\//.test(u)) throw new ConsoleError(400, "BAD_PARAMS", "Evidence is a link (https://… or docs/…)."); change.evidenceUrl = u; }
+  if (b.reviewer !== undefined && b.reviewer !== "") change.reviewer = opt(b.reviewer, 120);
+  if (b.progress !== undefined && b.progress !== "") { const p = Number(b.progress); if (!Number.isInteger(p) || p < 0 || p > 100) throw new ConsoleError(400, "BAD_PARAMS", "Progress is 0 to 100."); change.progress = p; }
   if (b.blocking !== undefined) change.blocking = b.blocking === true;
   if (!Object.keys(change).length) throw new ConsoleError(400, "BAD_PARAMS", "Nothing to change.");
   await act({ actor, action: "launch.update", targetType: "LaunchItem", targetId: id }, async (tx) => {
