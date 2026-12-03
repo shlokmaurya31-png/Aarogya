@@ -25,6 +25,7 @@ export default async function Network({ searchParams }: { searchParams: Promise<
         <Card title="By state (from pincode)"><Breakdown caption="Doctors by state" dim="State" data={d.byState} /></Card>
         <Card title="By language"><Breakdown caption="Doctors by language" dim="Language" data={d.byLanguage} /></Card>
         <MetricChart title="Bookings per day" points={d.bookings} kind="bar" />
+        <Card title="Top gaps: searches that found nobody (specialty · language)"><Breakdown caption="Top directory gaps" dim="Specialty · language" data={d.topGaps} /></Card>
         <Card title="No-result searches by specialty"><Breakdown caption="No-result by specialty" dim="Specialty" data={d.noResultBySpecialty} /></Card>
         <Card title="No-result searches by city"><Breakdown caption="No-result by city" dim="City" data={d.noResultByCity} /></Card>
       </div>

@@ -106,3 +106,11 @@ export async function cohortTable(r: Range) {
     return { cohortWeek: w, size: showCount(size), cells };
   });
 }
+
+/** Console 3: a breakdown keyed on several dimensions at once (e.g. specialty and language), suppressed like any other. */
+export async function breakdownKeyed(metric: string, key: (dims: Record<string, string>) => string, r: Range, filters: Filters = {}, top = 10) {
+  const rows = aggregate(await load(metric, r.from, r.to, filters), metric, r.to);
+  const by = new Map<string, number>();
+  for (const x of rows) { const k = key(x.dims); by.set(k, (by.get(k) ?? 0) + Number(x.value)); }
+  return suppressBreakdown([...by].sort((a, b) => b[1] - a[1]).slice(0, top).map(([k, value]) => ({ key: k, value })), { withTotal: false });
+}

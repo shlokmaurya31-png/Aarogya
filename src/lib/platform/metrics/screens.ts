@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { breakdown, cohortTable, freshness, series, snapshotRows, total, type Filters, type Range } from "./query";
+import { breakdown, breakdownKeyed, cohortTable, freshness, series, snapshotRows, total, type Filters, type Range } from "./query";
 import { suppressBreakdown } from "./suppress";
 import type { Shown } from "./suppress";
 
@@ -56,6 +56,7 @@ export async function doctorsData(r: Range, f: Filters) {
     completeness: await breakdown("doctors.complete", "status", r),
     bookings: await series("activity", r, f, { kind: "bookings" }), noShows: await total("activity", r, f, { kind: "noShows" }), bookingsTotal: await total("activity", r, f, { kind: "bookings" }),
     noResultBySpecialty: await breakdown("directory.noResult", "specialty", r, f), noResultByCity: await breakdown("directory.noResult", "city", r, f),
+    topGaps: await breakdownKeyed("directory.noResult", (d) => `${d.specialty ?? "any"} · ${d.language ?? "any"}`, r, f),
   };
 }
 
