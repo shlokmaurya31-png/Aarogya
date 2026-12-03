@@ -14024,26 +14024,26 @@ model RateLimitHit {
 
 /// §18.7: CI workflow runs (GitHub API, read-only token) and gate results (the .verify-report import).
 model EngineeringRun {
-  id         String   @id
+  id         String               @id
   source     String // GITHUB | VERIFY
   name       String
   branch     String?
   commitSha  String?
-  status     String
+  status     EngineeringRunStatus
   startedAt  DateTime
   durationMs Int?
   url        String?
   tests      Int?
-  importedAt DateTime @default(now())
+  importedAt DateTime             @default(now())
 
   @@index([startedAt])
 }
 
 model EngineeringGateResult {
-  id         String   @id @default(cuid())
+  id         String                @id @default(cuid())
   runId      String
   gate       String
-  status     String // PASS | FAIL | SKIP
+  status     EngineeringGateStatus
   durationMs Int?
   commitSha  String?
   at         DateTime
@@ -14061,4 +14061,20 @@ model EngineeringPr {
   updatedAt  DateTime
   url        String
   importedAt DateTime @default(now())
+}
+
+/// §18.7: a CI run's outcome (GitHub's conclusions, mapped; anything new is OTHER).
+enum EngineeringRunStatus {
+  QUEUED
+  IN_PROGRESS
+  SUCCESS
+  FAILURE
+  CANCELLED
+  OTHER
+}
+
+enum EngineeringGateStatus {
+  PASS
+  FAIL
+  SKIP
 }

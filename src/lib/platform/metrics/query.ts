@@ -48,7 +48,8 @@ async function load(metric: string, from: Date, to: Date, filters: Filters, wher
 }
 
 /** Point-in-time metrics (accounts, doctors, households…) are read on the last day; flows are summed over the days. */
-export const SNAPSHOT = new Set(["orgs.byStatus", "hospitals.byStage", "doctors.verified", "doctors.byLanguage", "doctors.queue", "doctors.complete", "patients.accounts", "households.members", "app.language", "patients.active", "persons.closing", "consents", "cohort.retained", "staff.weeklyActive", "ai.facilityBudget", "ai.providerLastOk"]);
+import { SNAPSHOT_CC } from "./definitionsCc";
+export const SNAPSHOT = new Set([...SNAPSHOT_CC, "orgs.byStatus", "hospitals.byStage", "doctors.verified", "doctors.byLanguage", "doctors.queue", "doctors.complete", "patients.accounts", "households.members", "app.language", "patients.active", "persons.closing", "consents", "cohort.retained", "staff.weeklyActive", "ai.facilityBudget", "ai.providerLastOk"]);
 
 function aggregate(rows: Row[], metric: string, to: Date) {
   const use = SNAPSHOT.has(metric) ? rows.filter((r) => r.day.getTime() === Math.max(...rows.map((x) => x.day.getTime()), 0) && r.day <= to) : rows;

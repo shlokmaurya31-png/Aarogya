@@ -15,14 +15,18 @@ export const SCREEN_FILTERS: Record<string, Key[]> = {
   records: ["language"],
   ai: ["organizationId", "facilityId"],
   hospital: ["role"],
+  // Command centre §18
+  operations: ["organizationId", "facilityId"],
+  operationsHospital: ["facilityId"],
+  patientPlatform: ["organizationId", "facilityId", "language"],
 };
 const ROLES = ["HOSPITAL_ADMIN", "MEDICAL_SUPERINTENDENT", "QUALITY_LEAD", "DOCTOR", "NURSE", "PHARMACIST", "LAB_TECHNICIAN", "RADIOLOGY_TECHNICIAN", "FRONT_DESK", "BILLING_OFFICER"];
 
-export async function filterOptions(screen: keyof typeof SCREEN_FILTERS) {
+export async function filterOptions(screen: keyof typeof SCREEN_FILTERS, within: { organizationId?: string } = {}) {
   const keys = SCREEN_FILTERS[screen];
   const [orgs, facilities] = await Promise.all([
     keys.includes("organizationId") ? prisma.organization.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true }, take: 500 }) : [],
-    keys.some((k) => k === "facilityId" || k === "state" || k === "city") ? prisma.facility.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, city: true, stateName: true }, take: 2000 }) : [],
+    keys.some((k) => k === "facilityId" || k === "state" || k === "city") ? prisma.facility.findMany({ where: within.organizationId ? { organizationId: within.organizationId } : {}, orderBy: { name: "asc" }, select: { id: true, name: true, city: true, stateName: true }, take: 2000 }) : [],
   ]);
   const opts: Partial<Record<Key, { value: string; label: string }[]>> = {};
   for (const k of keys) {

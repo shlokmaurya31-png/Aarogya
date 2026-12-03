@@ -1,4 +1,10 @@
 -- Command centre (docs/PLATFORM_CONSOLE_DESIGN.md §16–20): passkeys, single-owner mode, preferences, reports, job runs, error groups, rate-limit hits, engineering imports. Additive only.
+-- CreateEnum
+CREATE TYPE "EngineeringRunStatus" AS ENUM ('QUEUED', 'IN_PROGRESS', 'SUCCESS', 'FAILURE', 'CANCELLED', 'OTHER');
+
+-- CreateEnum
+CREATE TYPE "EngineeringGateStatus" AS ENUM ('PASS', 'FAIL', 'SKIP');
+
 -- AlterTable
 ALTER TABLE "PlatformPendingAction" ADD COLUMN     "executedNotifiedAt" TIMESTAMP(3),
 ADD COLUMN     "mode" TEXT NOT NULL DEFAULT 'TWO_PERSON',
@@ -123,7 +129,7 @@ CREATE TABLE "EngineeringRun" (
     "name" TEXT NOT NULL,
     "branch" TEXT,
     "commitSha" TEXT,
-    "status" TEXT NOT NULL,
+    "status" "EngineeringRunStatus" NOT NULL,
     "startedAt" TIMESTAMP(3) NOT NULL,
     "durationMs" INTEGER,
     "url" TEXT,
@@ -138,7 +144,7 @@ CREATE TABLE "EngineeringGateResult" (
     "id" TEXT NOT NULL,
     "runId" TEXT NOT NULL,
     "gate" TEXT NOT NULL,
-    "status" TEXT NOT NULL,
+    "status" "EngineeringGateStatus" NOT NULL,
     "durationMs" INTEGER,
     "commitSha" TEXT,
     "at" TIMESTAMP(3) NOT NULL,

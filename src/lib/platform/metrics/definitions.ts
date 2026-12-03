@@ -11,7 +11,9 @@ export interface MetricRow { dims: Dims; value: number; sum?: number }
 export interface Bucket { start: Date; end: Date }
 
 /** Every dimension any metric may use. organizationId and facilityId are the only ids. */
-export const DIMENSIONS = ["status", "stage", "specialty", "language", "state", "ageBand", "step", "outcome", "documentType", "reason", "mode", "model", "organizationId", "facilityId", "surface", "memberType", "device", "os", "kind", "lane", "city", "cohortWeek", "weekOffset", "week", "role"] as const;
+export const DIMENSIONS = ["status", "stage", "specialty", "language", "state", "ageBand", "step", "outcome", "documentType", "reason", "mode", "model", "organizationId", "facilityId", "surface", "memberType", "device", "os", "kind", "lane", "city", "cohortWeek", "weekOffset", "week", "role",
+  // Command centre §18: duration bands, sign-up source, share and consent categories, event types and consumers, table names.
+  "band", "source", "category", "eventType", "consumer", "table", "bucket"] as const;
 
 const n = (v: unknown) => Number(v ?? 0);
 const IST_MS = 330 * 60_000;

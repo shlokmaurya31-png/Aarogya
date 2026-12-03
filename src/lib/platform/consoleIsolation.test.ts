@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  */
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const DIRS = ["src/app/console", "src/app/api/console", "src/components/console", "src/lib/platform"];
-const ALLOWED = new Set(["src/lib/platform/metrics/definitions.ts", "src/lib/platform/operations.ts", "src/lib/platform/demoGuard.ts"]);
+const ALLOWED = new Set(["src/lib/platform/metrics/definitions.ts", "src/lib/platform/metrics/definitionsCc.ts", "src/lib/platform/operations.ts", "src/lib/platform/demoGuard.ts"]);
 const FORBIDDEN = ["person", "personAccount", "personContact", "personDocument", "personPatientLink", "patient", "encounter", "admission", "labOrder", "labResult", "medicationOrder", "clinicalDocument", "documentProcessing", "documentProcessingStep", "extractedFact", "extractedText", "aiInteraction", "recordShare", "household", "householdMember", "appointment", "invoice", "personConsent", "personAccessLogEntry"];
 function files(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(path.join(ROOT, dir))) {

@@ -26,6 +26,21 @@ export const TILES: TileMeta[] = [
   { id: "chart.ai", area: "AI", title: "AI questions per day", size: "M", source: "overview", href: "/console/ai" },
   { id: "list.alerts", area: "Overview", title: "Alerts", size: "L", source: "notices", href: "/console/notifications" },
   { id: "list.approvals", area: "Overview", title: "Waiting for approval", size: "M", source: "pending", href: "/console/approvals" },
+  // Command centre §18.1: hospital operations (all hospitals; each opens the operations screen, then a hospital)
+  { id: "ops.opdVisits", area: "Operations", title: "OPD visits", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.opdWaitAvg", area: "Operations", title: "OPD wait", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.edTriageAvg", area: "Operations", title: "ED time to triage", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.bedOccupancy", area: "Operations", title: "Bed occupancy", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.otUtilisation", area: "Operations", title: "OT utilisation", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.labTatAvg", area: "Operations", title: "Lab turnaround", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.criticalAckAvg", area: "Operations", title: "Critical result acknowledgement", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.medRoundCompletion", area: "Operations", title: "Medication-round completion", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.noShowRate", area: "Operations", title: "No-show rate", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.billsRaisedMinor", area: "Operations", title: "Billed", size: "S", source: "ops", href: "/console/operations" },
+  { id: "ops.byHospital", area: "Operations", title: "Operations by hospital", size: "L", source: "ops", href: "/console/operations" },
+  // §18.2: the patient platform
+  { id: "pp.linkSuccess", area: "Patients", title: "Linking success", size: "S", source: "pp", href: "/console/patient-platform" },
+  { id: "pp.dsr", area: "Compliance", title: "Data-subject requests open", size: "S", source: "pp", href: "/console/patient-platform" },
 ];
 
 export const TILE_IDS: ReadonlySet<string> = new Set(TILES.map((t) => t.id));

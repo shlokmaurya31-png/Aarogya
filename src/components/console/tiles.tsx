@@ -6,6 +6,8 @@ import { TILES, type TileMeta } from "@/lib/platform/tiles";
 import { overviewData } from "@/lib/platform/metrics/screens";
 import { pendingActions } from "@/lib/platform/views";
 import { notices } from "@/lib/platform/notifications";
+import { opsData, patientPlatformData, type OpsSummary } from "@/lib/platform/metrics/screensCc";
+import { OPS_MEASURES, OpsTable } from "./OpsView";
 import type { Filters, Range } from "@/lib/platform/metrics/query";
 import type { Shown } from "@/lib/platform/metrics/suppress";
 
@@ -20,6 +22,8 @@ export const SOURCES: Sources = {
   overview: (c) => overviewData(c.range, c.filters),
   pending: () => pendingActions(),
   notices: () => notices(),
+  ops: (c) => opsData(c.range, c.filters),
+  pp: (c) => patientPlatformData(c.range, c.filters),
 };
 
 const v = (x: Shown) => x as number | string;
@@ -33,7 +37,20 @@ const kpi = (pick: (t: Record<string, unknown>, d: { trends: Record<string, { t:
 const LEGACY_IDS: Record<string, string> = { "kpi.organisations": "kpi-organisations", "kpi.hospitalsLive": "kpi-hospitals-live", "kpi.doctors": "kpi-doctors", "kpi.accounts": "kpi-accounts", "kpi.aiQuestions": "kpi-ai", "kpi.launchBlockers": "kpi-launch" };
 const trio = (x: { value: Shown; prev: Shown; change: number | null }) => ({ value: v(x.value), prev: v(x.prev), change: x.change });
 
+function opsKpi(key: keyof OpsSummary): Render {
+  return function renderOps(d: Awaited<ReturnType<typeof opsData>>, m, c) {
+    const meas = OPS_MEASURES.find((x) => x.key === key)!;
+    const fmt = (v: unknown) => (typeof v !== "number" ? (v as string | null) : meas.unit === "min" ? `${v} min` : meas.unit === "pct" ? `${v}%` : meas.unit === "inr" ? `₹${Math.round(v / 100).toLocaleString("en-IN")}` : v);
+    const a = d.all[key], p = d.prev[key];
+    return <KpiTile label={m.title} value={fmt(a)} prev={fmt(p)} change={typeof a === "number" && typeof p === "number" && p > 0 ? Math.round(((a - p) / p) * 1000) / 10 : null} goodWhen={meas.goodWhen} href={c.link(m.href)} testId={`tile-${m.id}`} />;
+  };
+}
+
 export const RENDER: Record<string, Render> = {
+  ...Object.fromEntries((["opdVisits", "opdWaitAvg", "edTriageAvg", "bedOccupancy", "otUtilisation", "labTatAvg", "criticalAckAvg", "medRoundCompletion", "noShowRate", "billsRaisedMinor"] as (keyof OpsSummary)[]).map((k) => [`ops.${k}`, opsKpi(k)])),
+  "ops.byHospital": (d: Awaited<ReturnType<typeof opsData>>, _m, c) => <OpsTable caption="Operations by hospital" rows={d.rows} hrefFor={(k) => c.link(`/console/operations/${k}`)} testId="tile-ops-table" />,
+  "pp.linkSuccess": (d: Awaited<ReturnType<typeof patientPlatformData>>, m, c) => <KpiTile label={m.title} value={d.linkSuccess} unit="pct" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "pp.dsr": (d: Awaited<ReturnType<typeof patientPlatformData>>, m, c) => <KpiTile label={m.title} value={d.dsr.total} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
   "kpi.organisations": kpi((t) => ({ value: t.organisations as number })),
   "kpi.hospitalsLive": kpi((t) => ({ value: t.hospitalsLive as number })),
   "kpi.hospitalsPilot": kpi((t) => ({ value: t.hospitalsPilot as number })),
