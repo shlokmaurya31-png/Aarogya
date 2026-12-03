@@ -1936,6 +1936,12 @@ export const EVENT_CONTRACTS: EventContract[] = [
     payload: z.object({ shiftId: id, wardId: id }).strict(),
   }),
   // ── Platform console (docs/PLATFORM_CONSOLE_DESIGN.md): every console action, in the transaction of its change. ──
+  // Console 2 (docs/PLATFORM_CONSOLE_DESIGN.md §10) — the hourly rollup request, on the bulk lane.
+  contract({
+    type: "MetricsRollupRequested", version: 1, bulk: true, aggregateType: "PLATFORM_METRICS", scope: "PLATFORM",
+    sensitivity: "LOW", producer: "platform metrics (requestMetricsRollup: the tick, at most once an hour; the metrics-rollup consumer recomputes the rollups)",
+    payload: z.object({ hour: z.string().min(10).max(40) }).strict(),
+  }),
   contract({
     type: "PlatformActionRecorded", version: 1, aggregateType: "PLATFORM_ACTION", scope: "PLATFORM",
     sensitivity: "LOW", producer: "platform console (src/lib/platform/audit.ts: every console action; the reason stays in the append-only platform audit log, never in the event)",

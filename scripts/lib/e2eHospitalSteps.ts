@@ -210,6 +210,18 @@ async function main() {
       const u = new URL(qr.url);
       return out({ path: `${u.pathname}${u.search}`, label: `E2E counter ${run}` });
     }
+    case "console-metrics": {
+      // Console 2: three accounts with a rare app language (a group under 5), then the rollups, so the console has data.
+      const { registerPatientAccount } = await import("../../src/lib/patient/selfRegistration");
+      const { rollupDay } = await import("../../src/lib/platform/metrics/rollup");
+      const rare = `z${run.slice(-4)}`;
+      for (let i = 0; i < 3; i++) {
+        const reg = await registerPatientAccount({ facilityId: PUNE, fullName: `Console Metrics ${i} ${run}`, email: `cm-${i}-${run}@e2e.aarogya`, passwordHash: "x", sex: "F", dob: new Date("1991-01-01") });
+        if (reg.status === "LINKED_NEW") { const pid = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId; await prisma.person.update({ where: { id: pid }, data: { preferredLanguage: rare, dataClassification: "SYNTHETIC" } }); }
+      }
+      await rollupDay(new Date());
+      return out({ rare });
+    }
     default:
       throw new Error(`unknown step ${cmd}`);
   }

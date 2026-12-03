@@ -1,4 +1,5 @@
 import type { PlatformRole, Prisma } from "@prisma/client";
+import { sendAnnouncement, setFlag } from "./console2";
 import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
 import { stepUpVerified } from "@/lib/auth/authorize/sessionControl";
@@ -40,6 +41,8 @@ export const DANGEROUS_KINDS = [
   "REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON",
   "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD",
   "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "AI_RESUME", "FACILITY_TIME_ZONE",
+  // Console 2: an announcement to every hospital; a feature flag marked dangerous turned on for a hospital.
+  "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS",
 ] as const;
 export type DangerousKind = (typeof DANGEROUS_KINDS)[number];
 export const WAIT_MS = 24 * 3600_000;
@@ -61,6 +64,8 @@ function validate(kind: DangerousKind, p: P): P {
       return { userId: str(p, "userId"), role };
     }
     case "MEMBER_REMOVE_PRIVILEGED": return { memberId: str(p, "memberId") };
+    case "ANNOUNCE_ALL": return { announcementId: str(p, "announcementId") };
+    case "FLAG_ON_DANGEROUS": return { flagKey: str(p, "flagKey"), organizationId: str(p, "organizationId") };
     case "FACILITY_TIME_ZONE": {
       const decision = str(p, "decision");
       if (decision !== "APPROVE" && decision !== "REJECT") throw new ConsoleError(400, "BAD_PARAMS", "decision must be APPROVE or REJECT.");
@@ -104,6 +109,8 @@ async function execute(kind: DangerousKind, p: P, by: { userId: string; role: Pl
       await publishOverride(m, { ...scope, key: "ai.knowledge.external_providers", reason: `platform console action ${id}` });
       break;
     }
+    case "ANNOUNCE_ALL": await sendAnnouncement(by, String(p.announcementId), true); break;
+    case "FLAG_ON_DANGEROUS": await setFlag(by, String(p.flagKey), String(p.organizationId), true, true); break;
     case "LANGUAGE_ON": await setLanguageSwitch({ userId: by.userId }, { language: p.language, enabled: true, evaluationId: p.evaluationId, reason: `platform console action ${id}` }); break;
     case "CLINICAL_SIGNOFF_RECORD": await recordClinicalSignOff({ userId: by.userId }, { advisorName: p.advisorName, reference: p.reference, signedOffAt: p.signedOffAt }); break;
     case "CLINICAL_SIGNOFF_REVOKE": await revokeClinicalSignOff({ userId: by.userId }, String(p.signOffId), { reason: p.revokeReason }); break;

@@ -1,16 +1,38 @@
 import { consoleOrRedirect } from "@/lib/platform/page";
-import { Card, Page, Table, money, when } from "@/components/console/ui";
+import { Card, Table, when } from "@/components/console/ui";
 import { aiView } from "@/lib/platform/views";
 
-export default async function Ai() {
+import { Breakdown, Kpi, KpiGrid } from "@/components/console/metrics";
+import { MetricChart } from "@/components/console/MetricChart";
+import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
+import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
+import { aiData } from "@/lib/platform/metrics/screens";
+import { prisma } from "@/lib/db";
+
+/** Console 2 (§14 g): usage and cost from the rollups (suppressed), the evaluation history, and the AI switches. */
+export default async function Ai({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await consoleOrRedirect();
-  const a = await aiView();
+  const q = await searchParams;
+  const range = parseRange(q), filters = parseFilters(q);
+  const [a, d, languages, facilitiesOff] = await Promise.all([aiView(), aiData(range, filters),
+    prisma.aiLanguageSwitch.findMany({ orderBy: { language: "asc" }, select: { language: true, enabled: true, evaluationId: true, changedAt: true } }),
+    prisma.facilityAiSwitch.findMany({ where: { enabled: false }, select: { facilityId: true, changedAt: true, changedVia: true } })]);
+  const evalPoints = a.evaluations.map((e) => ({ t: `p${String(e.phase)} ${String(e.ranAt ?? "").slice(0, 10)}`, value: Math.round(Number(e.recall8 ?? 0) * 1000) }));
   return (
-    <Page title="AI" intro="Usage and cost this month, the evaluation history, and knowledge ingestion failures (metadata only).">
-      <Card title="By organisation and facility"><Table caption="AI by facility" columns={["Organisation", "Facility", "Requests", "Tokens", "Cost"]} rows={a.byFacility.map((r) => [r.organizationId ?? "—", r.facilityId ?? "—", r.requests, r.tokens, money(r.costUsd)])} /></Card>
-      <Card title="By mode and model"><Table caption="AI by mode" columns={["Mode", "Model", "Provider", "Requests", "Cost"]} rows={a.byMode.map((r) => [r.mode, r.model, r.provider ?? "—", r.requests, money(r.costUsd)])} /></Card>
+    <MetricsScreen title="AI and quality" intro="Usage and cost from the rollups (counts under 5 shown as <5), abstentions and refusals, the full evaluation history, and the per-language and per-facility switches." path="/console/ai" view="ai" range={range} filters={filters} query={queryOf(q)}>
+      <KpiGrid><Kpi label="AI questions" value={d.cost.value} prev={d.cost.prev} change={d.cost.change} /><Kpi label="Cost" value={d.cost.sum} unit="usd" /></KpiGrid>
+      <div className={grid2}>
+        <MetricChart title="AI questions per day" points={d.requests} />
+        <Card title="By outcome (abstention = no record; refusals)"><Breakdown caption="AI by outcome" dim="Outcome" data={d.byOutcome} /></Card>
+        <Card title="By mode"><Breakdown caption="AI by mode" dim="Mode" data={d.byMode} unit="usd" /></Card>
+        <Card title="By model"><Breakdown caption="AI by model" dim="Model" data={d.byModel} unit="usd" /></Card>
+        <Card title="By organisation"><Breakdown caption="AI by organisation" dim="Organisation" data={d.byOrganization} unit="usd" link={(k) => (k === "none" || k === "<5" ? null : `/console/hospitals/${k}`)} /></Card>
+        <MetricChart title="Held-out Recall@8 by run (×1000)" points={evalPoints} kind="bar" />
+      </div>
+      <Card title="Per-language AI switches"><Table caption="Language switches" columns={["Language", "On", "Evaluation", "Changed"]} rows={languages.map((l) => [l.language, l.enabled ? "yes" : "no", l.evaluationId ?? "—", when(l.changedAt)])} empty="Only English is on (no language switched yet)." /></Card>
+      <Card title="Facilities with AI turned off"><Table caption="Facility AI switches" columns={["Facility", "Since", "By"]} rows={facilitiesOff.map((f) => [f.facilityId, when(f.changedAt), f.changedVia.toLowerCase().replace("_", " ")])} empty="None: AI is on everywhere it's allowed." /></Card>
       <Card title="Evaluation history (held-out runs)"><Table caption="Evaluations" columns={["Phase", "Split", "Commit", "Recall@8", "MRR", "Confidently wrong"]} rows={a.evaluations.map((e) => [String(e.phase), String(e.split ?? "default"), String(e.commit), String(e.recall8), String(e.mrr), String(e.confidentlyWrong ?? "—")])} /></Card>
       <Card title="Knowledge ingestion failures"><Table caption="Ingestion failures" columns={["Version", "Organisation", "Attempts", "When"]} rows={a.knowledgeFailures.map((f) => [f.versionId, f.organizationId, f.attempts, when(f.at)])} empty="None." /></Card>
-    </Page>
+    </MetricsScreen>
   );
 }

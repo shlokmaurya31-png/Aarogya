@@ -27,6 +27,7 @@
 import "./lib/gateBootstrap";
 import { createHmac } from "node:crypto";
 import { prisma } from "../src/lib/db";
+import { requestMetricsRollup } from "../src/lib/platform/metrics/schedule";
 import { registerPatient } from "../src/lib/patient/registration";
 import { registerEdArrival } from "../src/lib/hospital/emergency";
 import { recordTriage } from "../src/lib/hospital/triage";
@@ -635,6 +636,14 @@ async function main() {
     const ap = kv.ingestionStatus === "INDEXED" ? await approveKnowledgeVersion(kSuper, sop.versionId) : { published: false };
     report("RAG Phase 2: an SOP is ingested by the knowledge-ingest consumer and published by a second person", kv.ingestionStatus === "INDEXED" && ap.published === true, kv.ingestionStatus);
     directoryEventIds.push(...(await prisma.domainEventOutbox.findMany({ where: { aggregateId: sop.documentId }, select: { eventId: true } })).map((e) => e.eventId));
+  }
+
+  // Console 2: the platform's metrics rollup takes part too (a request for an hour of its own, so this run's is new).
+  {
+    const hour = new Date(Date.UTC(2100, 0, 1) + Math.floor((Date.now() % 1e10) / 3_600_000) * 3_600_000);
+    await requestMetricsRollup(hour);
+    await drain();
+    directoryEventIds.push(...(await prisma.domainEventOutbox.findMany({ where: { eventType: "MetricsRollupRequested", aggregateId: hour.toISOString() }, select: { eventId: true } })).map((e) => e.eventId));
   }
 
   // Every consumer took part in the journey (the directory booking and the 5c insurance story included).

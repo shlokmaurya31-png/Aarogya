@@ -11,7 +11,7 @@ export default async function Hospitals() {
   return (
     <Page title="Hospitals and facilities" intro="Onboarding, status and settings. Suspension, offboarding, time-zone changes and external knowledge need two people.">
       <Table caption="Organisations" columns={["Organisation", "Status", "Facilities", "Payments", ""]} rows={h.organizations.map((o) => [
-        <span key="n">{o.name}<br /><span className="text-xs text-slate-600">{o.slug ?? o.id}</span></span>, o.status,
+        <span key="n"><a href={`/console/hospitals/${o.id}`} className="underline">{o.name}</a><br /><span className="text-xs text-slate-600 dark:text-slate-300">{o.slug ?? o.id}</span></span>, o.status,
         o.facilities.map((f) => `${f.name} (${f.timeZone})`).join("; "),
         o.facilities.map((f) => (f.payments?.enabled ? `${f.name}: connected (${f.payments.mode})` : `${f.name}: not connected`)).join("; "),
         approve ? <div key="a" className="space-y-2">

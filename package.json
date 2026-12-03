@@ -29,6 +29,7 @@
     "identity:migrate": "tsx scripts/identity-migrate.ts",
     "dr:drill": "tsx scripts/dr-drill.ts",
     "mfa:rekey": "tsx scripts/mfa-rekey.ts",
+    "metrics:backfill": "tsx scripts/metrics-backfill.ts",
     "migrations:test": "tsx scripts/migrations-test.ts",
     "staging:migrate": "tsx scripts/staging.ts migrate",
     "staging:seed": "tsx scripts/staging.ts seed",

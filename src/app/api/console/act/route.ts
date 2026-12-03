@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { ConsoleError, requireConsole } from "@/lib/platform/access";
 import { approveDangerous, cancelDangerous, requestDangerous } from "@/lib/platform/actions";
 import * as ops from "@/lib/platform/operations";
+import * as c2 from "@/lib/platform/console2";
+import { launchItemsFromDocs } from "@/lib/platform/launchDocs";
 import { rateLimit } from "@/lib/auth/rateLimit";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/auth/rbac";
 
@@ -37,6 +39,21 @@ export async function POST(req: NextRequest) {
       case "doctor.decide": result = await ops.decideDoctor(actor, s(b, "caseId"), { decision: b.decision, reasonCode: b.reasonCode, registrationYear: b.registrationYear }); break;
       case "hospital.onboard": result = await ops.onboardHospital(actor, { organization: { name: s(b, "orgName"), slug: s(b, "orgSlug") }, facility: { name: s(b, "facilityName"), slug: s(b, "facilitySlug") }, adminEmail: s(b, "adminEmail") }); break;
       case "facility.ai": await ops.setFacilityAi(actor, s(b, "facilityId"), b.enabled, b.reason); break;
+      // Console 2 (§13): the console's own tables.
+      case "lead.create": result = await c2.createLead(actor, b); break;
+      case "lead.update": result = await c2.updateLead(actor, s(b, "id"), b); break;
+      case "hospital.note": await c2.addNote(actor, s(b, "organizationId"), b.text); break;
+      case "launch.update": await c2.updateLaunchItem(actor, s(b, "id"), b); break;
+      case "launch.sync": result = await c2.syncLaunchItems(actor, await launchItemsFromDocs()); break;
+      case "ticket.create": result = await c2.createTicket(actor, b); break;
+      case "ticket.update": await c2.updateTicket(actor, s(b, "id"), b); break;
+      case "announcement.draft": result = await c2.draftAnnouncement(actor, b); break;
+      case "announcement.send": result = await c2.sendAnnouncement(actor, s(b, "id")); break;
+      case "flag.define": await c2.defineFlag(actor, b); break;
+      case "flag.set": await c2.setFlag(actor, s(b, "key"), s(b, "organizationId"), b.enabled === true); break;
+      case "cost.enter": await c2.enterCost(actor, b); break;
+      case "view.save": await c2.saveView(actor, b.name, b.path); break;
+      case "view.delete": await c2.deleteView(actor, s(b, "id")); break;
       case "incident.declare": result = await ops.declareIncident(actor, b.title, b.severity); break;
       case "incident.entry": await ops.addIncidentEntry(actor, s(b, "incidentId"), b.text, b.resolve === true); break;
       default: return NextResponse.json({ error: "Unknown action." }, { status: 400 });

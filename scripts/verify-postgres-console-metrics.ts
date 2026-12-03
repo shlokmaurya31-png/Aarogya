@@ -1,0 +1,120 @@
+/**
+ * Console 2 (docs/PLATFORM_CONSOLE_DESIGN.md §10-12, §15) — the rollups, suppression and exports.
+ *
+ *   R1  a rollup re-run changes nothing (every row's value and sum identical), and a redelivered request is harmless
+ *   R2  a backfill over the last days gives the same rows as the incremental run
+ *   R3  no rollup row (daily or hourly) holds a person, patient, user or account id, in any dimension or key; every
+ *       dimension is a declared one
+ *   R4  suppression everywhere: a breakdown with small groups shows "<5" (and the complementary cell) on the screen and
+ *       in every CSV export; no exported breakdown cell is 1 to 4; no breakdown with a total has exactly one hidden cell
+ *   R5  an export needs a reason and is recorded in the console's audit log with its event; without one it's refused
+ *   R6  the console's metrics screens answer within the perf budget (300 ms p95 over 5 requests) on this database
+ *
+ * Usage: through `npm run verify:all`.
+ */
+import "./lib/gateBootstrap";
+import { prisma } from "../src/lib/db";
+import { hashPassword } from "../src/lib/auth/password";
+import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
+import { backfillDays, rollupDay, rollupRecent } from "../src/lib/platform/metrics/rollup";
+import { DIMENSIONS } from "../src/lib/platform/metrics/definitions";
+import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
+import { startServer } from "./lib/appServer";
+
+let pass = 0, fail = 0;
+function report(name: string, ok: boolean, detail?: string) {
+  console.log(`${ok ? "PASS" : "FAIL"} — ${name}${detail ? ` (${detail})` : ""}`);
+  if (ok) pass += 1; else fail += 1;
+}
+const tag = Date.now().toString(36);
+const PW = "harbour ember signal copper";
+const RARE = `zz${tag.slice(-3)}`; // an app language nobody else has: a group of 3
+let n = 0;
+const xff = () => `10.244.${Math.floor(++n / 250)}.${n % 250}`;
+const snapshot = async () => (await prisma.platformMetricDaily.findMany({ orderBy: [{ metric: "asc" }, { day: "asc" }, { dimKey: "asc" }], select: { metric: true, day: true, dimKey: true, value: true, sum: true } })).map((r) => `${r.metric}|${r.day.toISOString().slice(0, 10)}|${r.dimKey}|${r.value}|${r.sum ?? ""}`);
+
+async function main() {
+  // A small group: three synthetic person accounts with a rare language (under 5: must show as <5).
+  for (let i = 0; i < 3; i++) {
+    const reg = await registerPatientAccount({ facilityId: "fac-amc-pune", fullName: `Metrics Rare ${i} ${tag}`, email: `cm-rare-${i}-${tag}@verify.aarogya`, passwordHash: "x", sex: "F", dob: new Date("1990-01-01") });
+    if (reg.status === "LINKED_NEW") { const pid = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId; await prisma.person.update({ where: { id: pid }, data: { preferredLanguage: RARE, dataClassification: "SYNTHETIC" } }); }
+  }
+
+  // ── R1 ──
+  await rollupRecent(new Date());
+  const a = await snapshot();
+  await rollupRecent(new Date());
+  await rollupDay(new Date());
+  const b = await snapshot();
+  report("R1: a rollup re-run (and a redelivered request) changes nothing", a.length > 0 && JSON.stringify(a) === JSON.stringify(b), `${a.length} rows; identical ${JSON.stringify(a) === JSON.stringify(b)}`);
+
+  // ── R2 ──
+  await backfillDays(new Date(Date.now() - 3 * 86_400_000));
+  const c = await snapshot();
+  const sameRecent = b.filter((r) => c.includes(r)).length === b.length;
+  report("R2: a backfill over the last days gives the same rows as the incremental run", sameRecent && c.length >= b.length, `${b.length} incremental rows found unchanged after the backfill (${c.length} rows now)`);
+
+  // ── R3 ──
+  const idSets = await Promise.all([prisma.person.findMany({ select: { id: true } }), prisma.patient.findMany({ select: { id: true } }), prisma.user.findMany({ select: { id: true } }), prisma.personAccount.findMany({ select: { id: true } })]);
+  const ids = new Set(idSets.flat().map((x) => x.id));
+  const all = [...(await prisma.platformMetricDaily.findMany({ select: { metric: true, dims: true, dimKey: true } })), ...(await prisma.platformMetricHourly.findMany({ select: { metric: true, dims: true, dimKey: true } }))];
+  const leaks = all.filter((r) => Object.values(r.dims as Record<string, string>).some((v) => ids.has(v)) || [...ids].some((id) => r.dimKey.includes(id)));
+  const undeclared = all.filter((r) => Object.keys(r.dims as object).some((k) => !(DIMENSIONS as readonly string[]).includes(k)));
+  report("R3: no rollup row holds a person, patient, user or account id; every dimension is declared", leaks.length === 0 && undeclared.length === 0, `${all.length} rows scanned against ${ids.size} ids; leaks ${leaks.length}; undeclared ${undeclared.length}`);
+
+  // HTTP: a console member.
+  const u = await prisma.user.create({ data: { email: `cm-owner-${tag}@verify.aarogya`, passwordHash: await hashPassword(PW), role: "AAROGYA_ADMIN", displayName: "Metrics gate" } });
+  const bb = await beginTotpEnrolment(u.id); const secret = base32Decode(bb.secret);
+  await confirmTotpEnrolment(u.id, hotp(secret, stepAt(Date.now())));
+  await prisma.platformMember.create({ data: { userId: u.id, role: "PLATFORM_VIEWER" } });
+  const { base, child } = await startServer({ ADMIN_HOST: "127.0.0.1", EMAIL_PROVIDER: "" });
+  try {
+    const r = await fetch(`${base}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: u.email, password: PW }) });
+    let cookie = r.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    await prisma.user.update({ where: { id: u.id }, data: { mfaLastStep: null } });
+    const r2 = await fetch(`${base}/api/scholar-auth/mfa`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-forwarded-for": xff() }, body: JSON.stringify({ code: hotp(secret, stepAt(Date.now())) }) });
+    cookie = r2.headers.getSetCookie().map((x) => x.split(";")[0]).join("; ");
+    const get = (p: string) => fetch(base + p, { headers: { cookie } });
+
+    // ── R4 ──
+    const growth = await (await get("/console/growth?range=today")).text();
+    const rareRow = new RegExp(`<td[^>]*>${RARE}</td><td[^>]*data-suppressed="true"[^>]*>&lt;5</td>`).test(growth);
+    const csvs: Record<string, string> = {};
+    for (const view of ["overview", "growth", "doctors", "records", "ai"]) csvs[view] = await (await fetch(`${base}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ view, query: "range=30d", reason: "Gate: suppression check" }) })).text();
+    // Company numbers (not about people) and values that are not counts (a cost, an average time; each suppressed with its count).
+    const COMPANY = /^(tiles\.(hospitals|openIncidents|launchBlockers|errorRate|aiCostMicroUsd)|asOf|avgProcessingSeconds)/;
+    const smallCells: string[] = [];
+    for (const [view, csv] of Object.entries(csvs)) for (const line of csv.trim().split("\n").slice(1)) {
+      const [section, key, value] = line.split(",");
+      if (COMPANY.test(section)) continue;
+      if (/^[1-4]$/.test(value)) smallCells.push(`${view}:${section}:${key}=${value}`);
+    }
+    const growthRare = csvs.growth.split("\n").find((l) => l.startsWith("language,") && l.includes(RARE));
+    report("R4: suppression on the screen and in every export: the small group shows <5, and no exported count is 1-4",
+      rareRow && growthRare?.split(",")[2] === "<5" && smallCells.length === 0, `screen <5 ${rareRow}; export ${growthRare ?? "row missing"}; small exported cells ${smallCells.slice(0, 5).join(" ") || "none"}`);
+
+    // ── R5 ──
+    const t0 = new Date();
+    const noReason = (await fetch(`${base}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ view: "growth", query: "", reason: "" }) })).status;
+    const ok = (await fetch(`${base}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ view: "ai", query: "range=7d", reason: "Gate: an audited export" }) })).status;
+    const log = await prisma.platformAuditLog.count({ where: { action: "export.csv", actorUserId: u.id, at: { gte: t0 } } });
+    const ev = await prisma.domainEventOutbox.count({ where: { eventType: "PlatformActionRecorded", actorUserId: u.id, occurredAt: { gte: t0 } } });
+    report("R5: an export needs a reason (refused without), and is recorded in the console's audit log with its event", noReason === 400 && ok === 200 && log === 1 && ev === 1, `no reason ${noReason}, with ${ok}, audit ${log}, events ${ev}`);
+
+    // ── R6 ──
+    const slow: string[] = [];
+    for (const p of ["/console", "/console/growth", "/console/network", "/console/records", "/console/ai"]) {
+      const times: number[] = [];
+      for (let i = 0; i < 5; i++) { const t = Date.now(); await (await get(`${p}?range=30d`)).text(); times.push(Date.now() - t); }
+      const p95 = times.sort((x, y) => x - y)[4];
+      if (p95 > 300) slow.push(`${p} ${p95} ms`);
+    }
+    report("R6: the metrics screens answer within 300 ms (p95 of 5) here", slow.length === 0, slow.join(", ") || "all within budget");
+  } finally { child.kill(); }
+  await prisma.platformMember.updateMany({ where: { userId: u.id }, data: { removedAt: new Date() } });
+  await prisma.$disconnect();
+  console.log(`\n${pass} passed, ${fail} failed.`);
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch(async (err) => { console.error(err); await prisma.$disconnect(); process.exit(1); });

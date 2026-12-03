@@ -1,0 +1,85 @@
+import { prisma } from "@/lib/db";
+import { indiaDay } from "./rollup";
+import { suppressBreakdown, suppressSeries, showCount, type Shown, type ShownCell } from "./suppress";
+
+/**
+ * Console 2 (§12): what every screen reads. Only the rollup tables (never a clinical or person table), with the
+ * range, the previous period of the same length, and filters; every breakdown and series suppressed (§11) here,
+ * server-side, before it reaches a page or an export.
+ */
+export const RANGES = { today: 1, "7d": 7, "30d": 30, "90d": 90, "12m": 365 } as const;
+export type RangeKey = keyof typeof RANGES | "custom";
+export interface Range { key: RangeKey; from: Date; to: Date; days: number; prevFrom: Date; prevTo: Date; label: string }
+export type Filters = Partial<Record<"organizationId" | "facilityId" | "state" | "language" | "role", string>>;
+export const FILTER_KEYS = ["organizationId", "facilityId", "state", "language", "role"] as const;
+
+/** From the URL: ?range=7d, or ?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD (India dates, inclusive). */
+export function parseRange(q: Record<string, string | string[] | undefined>, now = new Date()): Range {
+  const s = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : undefined);
+  let key = (s("range") ?? "30d") as RangeKey;
+  let from: Date, to: Date;
+  const today = indiaDay(now).date;
+  if (key === "custom" && /^\d{4}-\d{2}-\d{2}$/.test(s("from") ?? "") && /^\d{4}-\d{2}-\d{2}$/.test(s("to") ?? "")) {
+    from = new Date(`${s("from")}T00:00:00Z`); to = new Date(`${s("to")}T00:00:00Z`);
+    if (to < from) [from, to] = [to, from];
+    if (to > today) to = today;
+  } else {
+    if (!(key in RANGES)) key = "30d";
+    const days = RANGES[key as keyof typeof RANGES];
+    to = today; from = new Date(today.getTime() - (days - 1) * 86_400_000);
+  }
+  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
+  const prevTo = new Date(from.getTime() - 86_400_000), prevFrom = new Date(prevTo.getTime() - (days - 1) * 86_400_000);
+  const d = (x: Date) => x.toISOString().slice(0, 10);
+  return { key, from, to, days, prevFrom, prevTo, label: days === 1 ? d(to) : `${d(from)} to ${d(to)}` };
+}
+export function parseFilters(q: Record<string, string | string[] | undefined>): Filters {
+  const f: Filters = {};
+  for (const k of FILTER_KEYS) { const v = q[k]; if (typeof v === "string" && v && v.length <= 80) f[k] = v; }
+  return f;
+}
+
+type Row = { day: Date; dims: Record<string, string>; value: bigint; sum: bigint | null };
+async function load(metric: string, from: Date, to: Date, filters: Filters, where: Record<string, string> = {}): Promise<Row[]> {
+  const rows = (await prisma.platformMetricDaily.findMany({ where: { metric, day: { gte: from, lte: to } }, select: { day: true, dims: true, value: true, sum: true } })) as unknown as Row[];
+  const want = { ...filters, ...where } as Record<string, string>;
+  // A filter applies only where the metric has that dimension.
+  return rows.filter((r) => Object.entries(want).every(([k, v]) => !(k in r.dims) || r.dims[k] === v));
+}
+
+/** Point-in-time metrics (accounts, doctors, households…) are read on the last day; flows are summed over the days. */
+export const SNAPSHOT = new Set(["orgs.byStatus", "hospitals.byStage", "doctors.verified", "doctors.byLanguage", "doctors.queue", "doctors.complete", "patients.accounts", "households.members", "app.language", "patients.active", "persons.closing", "consents"]);
+
+function aggregate(rows: Row[], metric: string, to: Date) {
+  const use = SNAPSHOT.has(metric) ? rows.filter((r) => r.day.getTime() === Math.max(...rows.map((x) => x.day.getTime()), 0) && r.day <= to) : rows;
+  return use;
+}
+
+export async function total(metric: string, r: Range, filters: Filters = {}, where: Record<string, string> = {}): Promise<{ value: Shown; prev: Shown; raw: number; prevRaw: number; sum: Shown; change: number | null }> {
+  const cur = aggregate(await load(metric, r.from, r.to, filters, where), metric, r.to);
+  const prev = aggregate(await load(metric, r.prevFrom, r.prevTo, filters, where), metric, r.prevTo);
+  const v = cur.reduce((a, x) => a + Number(x.value), 0), p = prev.reduce((a, x) => a + Number(x.value), 0);
+  return { value: showCount(v), prev: showCount(p), raw: v, prevRaw: p, sum: v > 0 && v < 5 ? "<5" : cur.reduce((a, x) => a + Number(x.sum ?? 0), 0), change: p > 0 && v >= 5 && p >= 5 ? Math.round(((v - p) / p) * 1000) / 10 : null };
+}
+
+/** One point per day (flows) or the daily value (snapshots), suppressed. */
+export async function series(metric: string, r: Range, filters: Filters = {}, where: Record<string, string> = {}) {
+  const rows = await load(metric, r.from, r.to, filters, where);
+  const by = new Map<string, { value: number; sum: number }>();
+  for (let t = r.from.getTime(); t <= r.to.getTime(); t += 86_400_000) by.set(new Date(t).toISOString().slice(0, 10), { value: 0, sum: 0 });
+  for (const x of rows) { const k = x.day.toISOString().slice(0, 10); const p = by.get(k); if (p) { p.value += Number(x.value); p.sum += Number(x.sum ?? 0); } }
+  return suppressSeries([...by].map(([t, p]) => ({ t, value: p.value, sum: p.sum })));
+}
+
+/** A breakdown by one dimension over the range, suppressed (with the complementary rule). */
+export async function breakdown(metric: string, dim: string, r: Range, filters: Filters = {}, where: Record<string, string> = {}): Promise<{ cells: ShownCell[]; total: Shown }> {
+  const rows = aggregate(await load(metric, r.from, r.to, filters, where), metric, r.to);
+  const by = new Map<string, { value: number; sum: number }>();
+  for (const x of rows) { const k = x.dims[dim] ?? "unknown"; const p = by.get(k) ?? { value: 0, sum: 0 }; p.value += Number(x.value); p.sum += Number(x.sum ?? 0); by.set(k, p); }
+  return suppressBreakdown([...by].sort((a, b) => b[1].value - a[1].value).map(([key, p]) => ({ key, value: p.value, sum: p.sum })));
+}
+
+/** When the newest rollup was computed ("as of"). */
+export async function freshness(): Promise<Date | null> {
+  return (await prisma.platformMetricDaily.findFirst({ orderBy: { computedAt: "desc" }, select: { computedAt: true } }))?.computedAt ?? null;
+}
