@@ -22,8 +22,9 @@ describe("the provider contract harness (real-API mode), tested on its mock tran
     expect(r.filter((x) => x.provider === "voyage")).toHaveLength(3);
   });
   it("never prints a key", async () => {
-    const key = "sk-ant-api03-THIS-IS-NOT-A-REAL-KEY-0123456789";
-    const r = await runProviderContract({ transport: "mock", env: { REAL_PROVIDER_CONFIRM: "yes", ANTHROPIC_API_KEY: key, VOYAGE_API_KEY: "pa-not-a-real-voyage-key-0123" } });
+    // Built at runtime (as the secret scanner's own test does), so no key-shaped literal sits in the repository.
+    const key = ["sk", "ant", "api03", "NOT-A-REAL-KEY", "0123456789"].join("-");
+    const r = await runProviderContract({ transport: "mock", env: { REAL_PROVIDER_CONFIRM: "yes", ANTHROPIC_API_KEY: key, VOYAGE_API_KEY: ["pa", "NOT-A-REAL-KEY", "voyage"].join("-") } });
     expect(JSON.stringify(r)).not.toContain(key);
   });
 });
