@@ -43,7 +43,8 @@ async function main() {
         const name = `${(p.replace(/^\/console\/?/, "") || "home").replace(/[/?=&]/g, "_")}-${theme}-${tag}.png`;
         await page.screenshot({ path: `${out}/${name}`, fullPage: true });
         const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        console.log(`${name}${sideways > 0 ? ` SIDEWAYS ${sideways}px` : ""}`);
+        const culprits = sideways > 0 ? await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("body *")].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 60)} r=${Math.round(e.getBoundingClientRect().right)}`).slice(-4)) : [];
+        console.log(`${name}${sideways > 0 ? ` SIDEWAYS ${sideways}px ${culprits.join(" | ")}` : ""}`);
       }
       if (flags.includes("--palette")) {
         await page.goto("/console", { waitUntil: "networkidle" });

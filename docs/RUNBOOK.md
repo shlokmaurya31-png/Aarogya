@@ -151,3 +151,11 @@ Single-owner mode (PLATFORM_CONSOLE_DESIGN.md §16) needs a passkey or hardware 
 - **Every key and the authenticator are lost** (single owner): there is no web route. Two company directors reset the account at the database: revoke the passkeys (`UPDATE "PlatformPasskey" SET "revokedAt" = now() WHERE "userId" = …`) and clear the authenticator so the owner re-enrols at next sign-in. Record it as an incident, with both names.
 - **An email says an action ran or was requested and it wasn't you:** sign in, cancel anything pending in Approvals, revoke your keys, rotate your password and authenticator, and open an incident.
 - **With two or more owners or admins** the two-person rule applies, and a second owner can revoke the lost member's keys by removing and re-adding the member.
+
+## 11. Command centre imports and reports
+
+- **GitHub (CI runs, open PRs):** create a fine-grained token with read-only access to Actions and Pull requests on this repository, with an expiry. Set `GITHUB_TOKEN` and `GITHUB_REPOSITORY=owner/repo` in the deployment's environment (never the repository). The hourly job imports them. Until then the Engineering screen says "pending: no GitHub token".
+- **Gate history:** set `CI_IMPORT_TOKEN` (24+ random characters, `openssl rand -base64 32`) in the deployment and as a GitHub Actions secret. CI posts each verify:all run to `https://<ADMIN_HOST>/api/console/ci-import` with `Authorization: Bearer <token>`. Locally, `npm run console:ci-import` imports `.verify-report/runs`.
+- **Scheduled reports** run on the hourly job. Recipients get "your report is ready" with a console link (sign-in required). A report is never attached. To stop one: Reports → Schedules → Stop.
+- **Restore drills:** after each drill, add or mark done a "Restore drills" item under Launch readiness, with the evidence link. Compliance shows the newest.
+- **Error explorer:** errors are grouped by place and class, with a fingerprint of the scrubbed message (never the message). A growing group is a bug to chase with the logs by time and route.

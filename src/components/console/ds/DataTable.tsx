@@ -10,13 +10,13 @@ import { Drawer } from "./Overlay";
  */
 export type Cell = string | number | null;
 export interface Column { key: string; label: string; numeric?: boolean; hidden?: boolean }
-export interface Row { id: string; cells: Record<string, Cell>; href?: string; detail?: { label: string; value: Cell }[] }
+export interface Row { id: string; cells: Record<string, Cell>; href?: string; detail?: { label: string; value: Cell }[]; /** The drawer's title (data, not a function: server pages render this table). */ title?: string }
 
 const sortVal = (v: Cell) => (v === null ? -Infinity : v === "<5" ? 2.5 : typeof v === "number" ? v : Number.isFinite(Number(String(v).replace(/[^0-9.-]/g, ""))) && /^[₹$]?-?[\d,.]+%?$/.test(String(v)) ? Number(String(v).replace(/[^0-9.-]/g, "")) : String(v).toLowerCase());
 const show = (v: Cell) => (v === null ? "—" : typeof v === "number" ? v.toLocaleString("en-IN") : v);
 
-export function DataTable({ caption, columns, rows, pageSize = 25, empty = "Nothing to show in this range.", testId, drillTitle }: {
-  caption: string; columns: Column[]; rows: Row[]; pageSize?: number; empty?: string; testId?: string; drillTitle?: (r: Row) => string;
+export function DataTable({ caption, columns, rows, pageSize = 25, empty = "Nothing to show in this range.", testId }: {
+  caption: string; columns: Column[]; rows: Row[]; pageSize?: number; empty?: string; testId?: string;
 }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [visible, setVisible] = useState(() => new Set(columns.filter((c) => !c.hidden).map((c) => c.key)));
@@ -50,7 +50,7 @@ export function DataTable({ caption, columns, rows, pageSize = 25, empty = "Noth
         </details>
         <button type="button" aria-pressed={dense} onClick={() => setDense(!dense)} className="rounded-md border border-cc-line px-2 py-1 text-cc-ink-2">{dense ? "Comfortable" : "Compact"}</button>
       </div>
-      <div className="max-h-[32rem] overflow-auto rounded-lg border border-cc-line bg-cc-surface" tabIndex={0} role="region" aria-label={caption}>
+      <div className="relative max-h-[32rem] overflow-auto rounded-lg border border-cc-line bg-cc-surface" tabIndex={0} role="region" aria-label={caption}>
         <table className="min-w-full text-left text-[13px]">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 z-10 bg-cc-surface-2 text-xs text-cc-ink-2">
@@ -83,7 +83,7 @@ export function DataTable({ caption, columns, rows, pageSize = 25, empty = "Noth
           <button type="button" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} className="rounded-md border border-cc-line px-2 py-1 disabled:opacity-50">Next</button>
         </nav>
       ) : null}
-      <Drawer open={!!open} onClose={() => setOpen(null)} title={open ? (drillTitle?.(open) ?? String(open.cells[columns[0].key] ?? "Details")) : ""} testId="row-drawer">
+      <Drawer open={!!open} onClose={() => setOpen(null)} title={open ? (open.title ?? String(open.cells[columns[0].key] ?? "Details")) : ""} testId="row-drawer">
         {open ? (
           <dl className="space-y-2 text-sm">
             {(open.detail ?? []).map((d) => <div key={d.label} className="flex justify-between gap-3 border-b border-cc-line py-1"><dt className="text-cc-ink-2">{d.label}</dt><dd className="cc-num text-right text-cc-ink">{show(d.value)}</dd></div>)}

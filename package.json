@@ -62,7 +62,8 @@
     "perf:load": "tsx scripts/perf-load.ts",
     "zap:baseline": "tsx scripts/zap-baseline.ts",
     "perf:mobile": "tsx scripts/e2e-smoke.ts --config=playwright.mobile.config.ts",
-    "platform:bootstrap-owner": "tsx scripts/platform-bootstrap-owner.ts"
+    "platform:bootstrap-owner": "tsx scripts/platform-bootstrap-owner.ts",
+    "console:ci-import": "tsx scripts/console-ci-import.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

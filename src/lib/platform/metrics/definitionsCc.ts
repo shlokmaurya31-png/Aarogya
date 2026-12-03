@@ -99,5 +99,48 @@ export const DAILY_CC: Record<string, (b: Bucket) => Promise<MetricRow[] | null>
       FROM "Person" WHERE "closedAt" IS NOT NULL AND "closedAt" < ${b.end} AND ("purgedAt" IS NULL OR "purgedAt" >= ${b.end}) GROUP BY 1`)).map((r) => ({ dims: { kind: "closure", ageBand: r.band }, value: n(r.c) })),
 };
 
+export const DAILY_CC_SYSTEM: Record<string, (b: Bucket) => Promise<MetricRow[] | null>> = {
+  // ── §18.3 the workflow spine: events by type and status (recorded that day), deliveries by consumer and status ──
+  "spine.events": async (b) => (await rows<{ t: string; st: string; c: bigint }>(Prisma.sql`SELECT "eventType" t, status::text st, count(*) c FROM "DomainEventOutbox" WHERE "recordedAt" >= ${b.start} AND "recordedAt" < ${b.end} GROUP BY 1, 2`))
+    .map((r) => ({ dims: { eventType: r.t, status: r.st }, value: n(r.c) })),
+  "spine.deliveries": async (b) => (await rows<{ k: string; st: string; c: bigint }>(Prisma.sql`SELECT "consumerName" k, status::text st, count(*) c FROM "DomainEventDelivery" WHERE "updatedAt" >= ${b.start} AND "updatedAt" < ${b.end} GROUP BY 1, 2`))
+    .map((r) => ({ dims: { consumer: r.k, status: r.st }, value: n(r.c) })),
+  // ── §18.4 system: table sizes (snapshot, today only; the top 60) and storage objects by bucket ──
+  "storage.objects": async (b) => {
+    const out: MetricRow[] = [];
+    const [docs] = await rows<{ c: bigint }>(Prisma.sql`SELECT count(*) c FROM "PersonDocument" WHERE "uploadedAt" < ${b.end}`);
+    out.push({ dims: { bucket: "patient-uploads" }, value: n(docs.c) });
+    const [k] = await rows<{ c: bigint; s: bigint | null }>(Prisma.sql`SELECT count(*) c, sum("byteSize") s FROM "KnowledgeDocumentVersion" WHERE "createdAt" < ${b.end}`);
+    out.push({ dims: { bucket: "knowledge" }, value: n(k.c), sum: n(k.s) });
+    return out;
+  },
+};
+
+export const DAILY_CC_SECURITY: Record<string, (b: Bucket) => Promise<MetricRow[] | null>> = {
+  // ── §18.5 security posture (accounts by role: counts only) ──
+  "security.mfaCoverage": async (b) => (await rows<{ role: string; on: boolean; c: bigint }>(Prisma.sql`SELECT role::text role, ("mfaEnabledAt" IS NOT NULL AND "mfaEnabledAt" < ${b.end}) "on", count(*) c FROM "User" WHERE "createdAt" < ${b.end} AND role::text <> 'PATIENT' GROUP BY 1, 2`))
+    .map((r) => ({ dims: { role: r.role, status: r.on ? "on" : "off" }, value: n(r.c) })),
+  "security.sessions": async (b) => (await rows<{ role: string; c: bigint }>(Prisma.sql`SELECT u.role::text role, count(*) c FROM "UserSession" s JOIN "User" u ON u.id = s."userId" WHERE s."createdAt" < ${b.end} AND s."expiresAt" > ${b.end} AND (s."revokedAt" IS NULL OR s."revokedAt" > ${b.end}) AND s."lastSeenAt" > ${b.end} - interval '12 hours' GROUP BY 1`))
+    .map((r) => ({ dims: { role: r.role }, value: n(r.c) })),
+  "security.accessRequests": async (b) => (await rows<{ st: string; c: bigint }>(Prisma.sql`SELECT status::text st, count(*) c FROM "AccessRequest" WHERE "createdAt" >= ${b.start} AND "createdAt" < ${b.end} GROUP BY 1`)).map((r) => ({ dims: { status: r.st }, value: n(r.c) })),
+  "security.breakGlass": async (b) => (await rows<{ st: string; c: bigint }>(Prisma.sql`SELECT status::text st, count(*) c FROM "BreakGlassAccess" WHERE "activatedAt" >= ${b.start} AND "activatedAt" < ${b.end} GROUP BY 1`)).map((r) => ({ dims: { status: r.st }, value: n(r.c) })),
+  // Authenticators by encryption key version (the version in use and how many rows still need the rekey).
+  "security.mfaKeyVersions": async (b) => (await rows<{ v: number | null; c: bigint; first: Date | null }>(Prisma.sql`SELECT "mfaTotpKeyVersion" v, count(*) c, min("mfaEnabledAt") first FROM "User" WHERE "mfaEnabledAt" IS NOT NULL AND "mfaEnabledAt" < ${b.end} GROUP BY 1`))
+    .map((r) => ({ dims: { kind: r.v === null ? "legacy (AUTH_SECRET)" : `v${r.v}` }, value: n(r.c), sum: r.first ? Math.floor(r.first.getTime() / 1000) : 0 })),
+  // ── §18.6 knowledge pipeline health: document versions by ingestion status, per organisation ──
+  "knowledge.ingest": async (b) => (await rows<{ org: string; st: string; c: bigint }>(Prisma.sql`SELECT d."organizationId" org, v."ingestionStatus"::text st, count(*) c FROM "KnowledgeDocumentVersion" v JOIN "KnowledgeDocument" d ON d.id = v."documentId" WHERE v."createdAt" < ${b.end} GROUP BY 1, 2`))
+    .map((r) => ({ dims: { organizationId: r.org, status: r.st }, value: n(r.c) })),
+};
+
+export const HOURLY_CC: Record<string, (b: Bucket, isCurrent: boolean) => Promise<MetricRow[]>> = {
+  // Table sizes (the top 60): a snapshot of the current hour only, like db.bytes (a past hour's size can't be rebuilt,
+  // and the rollup's own writes move it, so it isn't a daily metric).
+  "db.tableBytes": async (_b, cur) => (cur ? (await rows<{ t: string; bytes: bigint }>(Prisma.sql`SELECT relname t, pg_total_relation_size(relid) bytes FROM pg_stat_user_tables ORDER BY 2 DESC LIMIT 60`))
+    .map((r) => ({ dims: { table: r.t }, value: n(r.bytes) })) : []),
+  // Deliveries processed per consumer in the hour (throughput) and their failures.
+  "spine.throughput": async (b) => (await rows<{ k: string; st: string; c: bigint }>(Prisma.sql`SELECT "consumerName" k, status::text st, count(*) c FROM "DomainEventDelivery" WHERE "updatedAt" >= ${b.start} AND "updatedAt" < ${b.end} GROUP BY 1, 2`))
+    .map((r) => ({ dims: { consumer: r.k, status: r.st }, value: n(r.c) })),
+};
+
 /** Metrics whose period total is the last day's value (point-in-time), like §10's SNAPSHOT set. */
-export const SNAPSHOT_CC = ["ops.beds", "proxies.byStatus", "dsr.requests"];
+export const SNAPSHOT_CC = ["ops.beds", "proxies.byStatus", "dsr.requests", "storage.objects", "security.mfaCoverage", "security.sessions", "security.mfaKeyVersions", "knowledge.ingest"];

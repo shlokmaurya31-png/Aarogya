@@ -3,6 +3,9 @@ import { ConsoleError, requireConsole } from "@/lib/platform/access";
 import { approveDangerous, cancelDangerous, dangerousMode, prepareDangerous, requestDangerous } from "@/lib/platform/actions";
 import * as keys from "@/lib/platform/passkeys";
 import * as prefs from "@/lib/platform/prefs";
+import { retryEvent } from "@/lib/platform/spine";
+import * as reports from "@/lib/platform/reports/service";
+import { parseRange } from "@/lib/platform/metrics/query";
 import { TILE_IDS } from "@/lib/platform/tiles";
 import * as ops from "@/lib/platform/operations";
 import * as c2 from "@/lib/platform/console2";
@@ -34,6 +37,12 @@ export async function POST(req: NextRequest) {
       case "prefs.bookkeeping": await prefs.savePrefBookkeeping(actor, b); break;
       case "prefs.favourite": await prefs.toggleFavourite(actor, b.item); break;
       case "prefs.layout": result = await prefs.saveLayout(actor, b.layout, TILE_IDS); break;
+      // Command centre §19: reports (generation and schedules audited, with their events).
+      case "report.generate": { const q = Object.fromEntries(new URLSearchParams(typeof b.query === "string" ? b.query.slice(0, 300) : "")); result = await reports.generateReport(actor, b.template, parseRange(q), reports.cleanFilters(b.filters)); break; }
+      case "report.monthPair": result = await reports.monthPair(actor, b.template, reports.cleanFilters(b.filters)); break;
+      case "report.schedule.create": result = await reports.createSchedule(actor, b); break;
+      case "report.schedule.delete": await reports.deleteSchedule(actor, s(b, "id")); break;
+      case "spine.retry": result = await retryEvent(actor, s(b, "eventId"), b.reason); break;
       case "passkey.options": result = await keys.registrationOptions(actor, b.code); break;
       case "passkey.add": result = await keys.finishRegistration(actor, b); break;
       case "passkey.rename": await keys.renamePasskey(actor, s(b, "id"), b.name); break;

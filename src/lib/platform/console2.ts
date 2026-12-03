@@ -22,6 +22,8 @@ async function act<T>(r: Omit<ConsoleActionRecord, "outcome"> & { outcome?: Cons
 const need = (a: Pick<ConsoleActor, "role">, cap: "CHANGE" | "SUPPORT" | "VIEW") => { if (!may(a.role, cap)) throw new ConsoleError(403, "ROLE", "Your console role can't do this."); };
 const text = (v: unknown, k: string, max = 500, min = 1) => { if (typeof v !== "string" || v.trim().length < min || v.length > max) throw new ConsoleError(400, "BAD_PARAMS", `${k} is required (${min}–${max} characters).`); return v.trim(); };
 const opt = (v: unknown, max = 500) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+/** Command centre §18.8: a lead's expected monthly value, entered in rupees, stored in paise (null when blank). */
+const valueMinor = (v: unknown) => { const n = Number(v); return v === null || v === "" || v === undefined || !Number.isFinite(n) || n < 0 || n > 1e9 ? null : Math.round(n * 100); };
 const date = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(v) : null);
 
 // ── exports (§12): every export is recorded, with its reason ──
@@ -40,7 +42,7 @@ export async function createLead(actor: ConsoleActor, b: Record<string, unknown>
   need(actor, "CHANGE");
   const name = text(b.name, "A hospital name", 160);
   return act({ actor, action: "lead.create", targetType: "PlatformLead" }, async (tx) => {
-    const lead = await tx.platformLead.create({ data: { name, city: opt(b.city, 80), stateName: opt(b.state, 80), stage: "LEAD", ownerUserId: actor.userId, nextStep: opt(b.nextStep), dueAt: date(b.dueAt), notes: opt(b.notes, 2000), contacts: contactsOf(b.contacts) } });
+    const lead = await tx.platformLead.create({ data: { name, city: opt(b.city, 80), stateName: opt(b.state, 80), stage: "LEAD", ownerUserId: actor.userId, nextStep: opt(b.nextStep), dueAt: date(b.dueAt), notes: opt(b.notes, 2000), contacts: contactsOf(b.contacts), expectedMonthlyValueMinor: valueMinor(b.valueInr) } });
     await tx.platformLeadEvent.create({ data: { leadId: lead.id, fromStage: null, toStage: "LEAD", byUserId: actor.userId } });
     return lead;
   });
@@ -60,6 +62,7 @@ export async function updateLead(actor: ConsoleActor, id: string, b: Record<stri
   return act({ actor, action: toStage !== lead.stage ? `lead.stage.${toStage}` : "lead.update", targetType: "PlatformLead", targetId: id, reason: opt(b.note, 300) ?? undefined }, async (tx) => {
     const out = await tx.platformLead.update({ where: { id }, data: {
       stage: toStage, checklist,
+      ...(b.valueInr !== undefined ? { expectedMonthlyValueMinor: valueMinor(b.valueInr) } : {}),
       ...(b.nextStep !== undefined ? { nextStep: opt(b.nextStep) } : {}), ...(b.dueAt !== undefined ? { dueAt: date(b.dueAt) } : {}),
       ...(b.notes !== undefined ? { notes: opt(b.notes, 2000) } : {}), ...(b.ownerUserId !== undefined ? { ownerUserId: opt(b.ownerUserId, 40) } : {}),
       ...(b.contacts !== undefined ? { contacts: contactsOf(b.contacts) } : {}), ...(b.organizationId !== undefined ? { organizationId: opt(b.organizationId, 40) } : {}),

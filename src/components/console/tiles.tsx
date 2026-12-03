@@ -8,6 +8,12 @@ import { pendingActions } from "@/lib/platform/views";
 import { notices } from "@/lib/platform/notifications";
 import { opsData, patientPlatformData, type OpsSummary } from "@/lib/platform/metrics/screensCc";
 import { OPS_MEASURES, OpsTable } from "./OpsView";
+import { spineOverview } from "@/lib/platform/spine";
+import { connections, errorGroups } from "@/lib/platform/internals";
+import { securityPosture } from "@/lib/platform/securityPosture";
+import { engineeringData } from "@/lib/platform/engineering";
+import { costAgainstBudget } from "@/lib/platform/business";
+import { complianceCc } from "@/lib/platform/complianceCc";
 import type { Filters, Range } from "@/lib/platform/metrics/query";
 import type { Shown } from "@/lib/platform/metrics/suppress";
 
@@ -24,6 +30,12 @@ export const SOURCES: Sources = {
   notices: () => notices(),
   ops: (c) => opsData(c.range, c.filters),
   pp: (c) => patientPlatformData(c.range, c.filters),
+  spine: (c) => spineOverview(c.range),
+  sys: async () => ({ conns: await connections(), errors: (await errorGroups(500)).length }),
+  sec: (c) => securityPosture(c.range),
+  eng: () => engineeringData(30),
+  biz: (c) => costAgainstBudget(c.range.to),
+  comp: () => complianceCc(),
 };
 
 const v = (x: Shown) => x as number | string;
@@ -49,6 +61,19 @@ function opsKpi(key: keyof OpsSummary): Render {
 export const RENDER: Record<string, Render> = {
   ...Object.fromEntries((["opdVisits", "opdWaitAvg", "edTriageAvg", "bedOccupancy", "otUtilisation", "labTatAvg", "criticalAckAvg", "medRoundCompletion", "noShowRate", "billsRaisedMinor"] as (keyof OpsSummary)[]).map((k) => [`ops.${k}`, opsKpi(k)])),
   "ops.byHospital": (d: Awaited<ReturnType<typeof opsData>>, _m, c) => <OpsTable caption="Operations by hospital" rows={d.rows} hrefFor={(k) => c.link(`/console/operations/${k}`)} testId="tile-ops-table" />,
+  "spine.dead": (d, m, c) => <KpiTile label={m.title} value={d.dead} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "spine.liveLag": (d, m, c) => <KpiTile label={m.title} value={Math.round(d.lanes[0].oldestSeconds / 60)} unit="min" hint={`${d.lanes[0].waiting} waiting`} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "spine.chart": (d, m) => <ChartCard title={m.title} data={d.perDay} series={[{ key: "value", label: "Events" }]} testId={`tile-${m.id}`} />,
+  "sys.connections": (d, m, c) => <KpiTile label={m.title} value={d.conns.total} hint={d.conns.max ? `of ${d.conns.max}` : undefined} href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "sys.errors": (d, m, c) => <KpiTile label={m.title} value={d.errors} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "sec.asvs": (d, m, c) => <KpiTile label={m.title} value={d.asvs?.fail ?? null} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "sec.rateLimits": (d, m, c) => <KpiTile label={m.title} value={d.hits.byPrefix.reduce((a: number, h: { hits: number }) => a + h.hits, 0)} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "sec.passkeys": (d, m, c) => <KpiTile label={m.title} value={d.passkeys.reduce((a: number, r: { withKey: number }) => a + r.withKey, 0)} href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "eng.passRate": (d, m, c) => <KpiTile label={m.title} value={d.passRate} unit="pct" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "eng.flaky": (d, m, c) => <KpiTile label={m.title} value={d.flakyGates} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "biz.cost": (d, m, c) => <KpiTile label={m.title} value={`$${d.actual}`} href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "biz.forecast": (d, m, c) => <KpiTile label={m.title} value={`$${d.forecast}`} hint={d.budget ? `budget $${d.budget}` : "no budget set"} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
+  "comp.blocking": (d, m, c) => <KpiTile label={m.title} value={d.trackers.reduce((a: number, t: { blockingOpen: number }) => a + t.blockingOpen, 0)} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
   "pp.linkSuccess": (d: Awaited<ReturnType<typeof patientPlatformData>>, m, c) => <KpiTile label={m.title} value={d.linkSuccess} unit="pct" href={c.link(m.href)} testId={`tile-${m.id}`} />,
   "pp.dsr": (d: Awaited<ReturnType<typeof patientPlatformData>>, m, c) => <KpiTile label={m.title} value={d.dsr.total} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
   "kpi.organisations": kpi((t) => ({ value: t.organisations as number })),

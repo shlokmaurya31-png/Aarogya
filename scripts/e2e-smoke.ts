@@ -65,7 +65,8 @@ async function main() {
   let code = 1;
   try {
     // Platform console: its host is 127.0.0.1; every other journey runs on localhost (another host, as in production).
-    const app = await startServer({ ADMIN_HOST: "127.0.0.1" });
+    // Command centre: console.localhost too (browsers refuse WebAuthn on an IP address; decision 7).
+    const app = await startServer({ ADMIN_HOST: "127.0.0.1,console.localhost" });
     children.push(app.child);
     const worker = spawn(BIN("tsx"), ["scripts/worker.ts"], { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
     let workerLog = "";

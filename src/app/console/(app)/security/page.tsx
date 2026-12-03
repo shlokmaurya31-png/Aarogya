@@ -3,13 +3,20 @@ import { may } from "@/lib/platform/access";
 import { Card, Page, Stats, Table, when } from "@/components/console/ui";
 import { ConsoleAction } from "@/components/console/ConsoleAction";
 import { security } from "@/lib/platform/views";
+import { securityPosture } from "@/lib/platform/securityPosture";
+import { parseRange } from "@/lib/platform/metrics/query";
+import { RangeBar } from "@/components/console/metrics";
+import { SecurityPostureView } from "@/components/console/SecurityPostureView";
 
-export default async function Security({ searchParams }: { searchParams: Promise<{ action?: string }> }) {
+export default async function Security({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await consoleOrRedirect();
   const q = await searchParams;
-  const s = await security({ action: q.action });
+  const range = parseRange(q);
+  const [s, posture] = await Promise.all([security({ action: q.action }), securityPosture(range)]);
   return (
-    <Page title="Security" intro="The platform audit log (append-only, even for owners), console sessions, sign-in failures and the ASVS status.">
+    <Page title="Security posture" intro="Authenticator and passkey coverage, sessions, rate limits, access requests and break-glass, ASVS, waivers, ZAP and keys; then sign-in failures, console sessions and the append-only audit log.">
+      <RangeBar path="/console/security" range={range} filters={{}} />
+      <SecurityPostureView p={posture} />
       <Stats items={[{ label: "ASVS pass", value: s.asvs?.pass ?? "—" }, { label: "ASVS fail", value: s.asvs?.fail ?? "—" }, ...Object.entries(s.failures7d).map(([k, v]) => ({ label: `${k} (7 days)`, value: v }))]} />
       <Card title="Failed sign-ins (24 hours)">
         {s.failedSignIns.alerts.length ? (

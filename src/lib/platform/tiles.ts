@@ -40,6 +40,20 @@ export const TILES: TileMeta[] = [
   { id: "ops.byHospital", area: "Operations", title: "Operations by hospital", size: "L", source: "ops", href: "/console/operations" },
   // §18.2: the patient platform
   { id: "pp.linkSuccess", area: "Patients", title: "Linking success", size: "S", source: "pp", href: "/console/patient-platform" },
+  // §18.3–18.9: the internals, security, engineering, business and compliance areas
+  { id: "spine.dead", area: "Platform internals", title: "Dead letters", size: "S", source: "spine", href: "/console/spine?status=DEAD_LETTER" },
+  { id: "spine.liveLag", area: "Platform internals", title: "Live lane: oldest waiting", size: "S", source: "spine", href: "/console/spine" },
+  { id: "spine.chart", area: "Platform internals", title: "Events per day", size: "M", source: "spine", href: "/console/spine" },
+  { id: "sys.connections", area: "Platform internals", title: "Database connections", size: "S", source: "sys", href: "/console/internals" },
+  { id: "sys.errors", area: "Platform internals", title: "Error groups (30 days)", size: "S", source: "sys", href: "/console/internals" },
+  { id: "sec.asvs", area: "Security", title: "ASVS fails open", size: "S", source: "sec", href: "/console/security" },
+  { id: "sec.rateLimits", area: "Security", title: "Rate-limit refusals (7 days)", size: "S", source: "sec", href: "/console/security" },
+  { id: "sec.passkeys", area: "Security", title: "Console members with a key", size: "S", source: "sec", href: "/console/settings/keys" },
+  { id: "eng.passRate", area: "Engineering", title: "CI pass rate", size: "S", source: "eng", href: "/console/engineering" },
+  { id: "eng.flaky", area: "Engineering", title: "Flaky gates", size: "S", source: "eng", href: "/console/engineering" },
+  { id: "biz.cost", area: "Business", title: "Cost this month", size: "S", source: "biz", href: "/console/business" },
+  { id: "biz.forecast", area: "Business", title: "Cost forecast", size: "S", source: "biz", href: "/console/business" },
+  { id: "comp.blocking", area: "Compliance", title: "Blocking launch items open", size: "S", source: "comp", href: "/console/compliance" },
   { id: "pp.dsr", area: "Compliance", title: "Data-subject requests open", size: "S", source: "pp", href: "/console/patient-platform" },
 ];
 

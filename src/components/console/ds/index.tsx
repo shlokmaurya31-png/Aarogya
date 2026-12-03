@@ -34,9 +34,9 @@ export function PageHeader({ title, intro, actions }: { title: string; intro?: s
 
 export function Section({ title, description, actions, children, testId, className = "" }: { title: string; description?: string; actions?: ReactNode; children: ReactNode; testId?: string; className?: string }) {
   return (
-    <section aria-label={title} data-testid={testId} className={`cc-avoid-break rounded-lg border border-cc-line bg-cc-surface p-4 ${className}`}>
+    <section aria-label={title} data-testid={testId} className={`cc-avoid-break min-w-0 rounded-lg border border-cc-line bg-cc-surface p-4 ${className}`}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div><h2 className="text-base font-semibold text-cc-ink">{title}</h2>{description ? <p className="mt-0.5 text-xs text-cc-ink-3">{description}</p> : null}</div>
+        <div className="min-w-0"><h2 className="break-words text-base font-semibold text-cc-ink">{title}</h2>{description ? <p className="mt-0.5 text-xs text-cc-ink-3">{description}</p> : null}</div>
         {actions ? <div className="cc-noprint flex items-center gap-2">{actions}</div> : null}
       </div>
       {children}
@@ -75,7 +75,7 @@ export function KpiTile({ label, value, prev, change, href, unit, testId, spark,
   );
   const cls = "block h-full rounded-lg border border-cc-line bg-cc-surface p-3 transition-colors";
   return href
-    ? <div data-testid={testId} className="h-full"><Link href={href} className={`${cls} hover:border-cc-accent`} aria-label={`${label}: ${state === "pending" ? "pending" : value === null ? "no data" : fmtValue(value ?? 0, unit)}. Open details`}><dl>{body}</dl></Link></div>
+    ? <div data-testid={testId} className="h-full"><Link href={href} className={`${cls} hover:border-cc-accent`}><dl>{body}</dl></Link></div>
     : <div data-testid={testId} className={cls}><dl>{body}</dl></div>;
 }
 
