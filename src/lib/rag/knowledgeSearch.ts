@@ -1,3 +1,4 @@
+import { sqlAlias } from "@/lib/sqlSafe";
 import { Prisma, type KnowledgeAccessClass, type KnowledgeDocumentType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { knowledgePermit } from "@/lib/ai/realData";
@@ -29,7 +30,7 @@ export interface KnowledgeHit {
 
 /** The scope's cheap filters on chunk `c` or embedding `e` (which carries the same columns): organisation, facility or organisation-wide, access class, ACTIVE. */
 function baseSql(s: KnowledgeScope, alias: "c" | "e"): Prisma.Sql {
-  const t = Prisma.raw(alias);
+  const t = sqlAlias(alias, ["c", "e"]);
   return Prisma.sql`${t}."ownerType" = 'KNOWLEDGE' AND ${t}."status" = 'ACTIVE' AND ${t}."organizationId" = ${s.organizationId}
     AND (${t}."facilityId" IS NULL OR ${t}."facilityId" = ${s.facilityId})
     AND ${t}."accessClass" = ANY(${[...s.accessClasses]}::"KnowledgeAccessClass"[])`;

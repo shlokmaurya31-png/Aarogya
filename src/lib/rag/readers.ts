@@ -1,3 +1,4 @@
+import { sqlIdent } from "@/lib/sqlSafe";
 import { Prisma, type RagCategory, type RagSensitiveCategory } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { AiAccess } from "./access";
@@ -150,7 +151,7 @@ async function vitals(access: AiAccess, plan: RetrievalPlan): Promise<ReaderFact
   const kinds = plan.entities.vitals ?? [];
   const take = plan.entities.trend ? 10 : 1;
   // A row that has at least one of the asked-for measurements (or any, for "vitals").
-  const some = kinds.length ? Prisma.join(kinds.map((k) => Prisma.sql`v.${Prisma.raw(`"${VITAL_COLUMN[k]}"`)} IS NOT NULL`), " OR ") : Prisma.sql`true`;
+  const some = kinds.length ? Prisma.join(kinds.map((k) => Prisma.sql`v.${sqlIdent(VITAL_COLUMN[k], Object.values(VITAL_COLUMN))} IS NOT NULL`), " OR ") : Prisma.sql`true`;
   for (const s of readerSegments(access, "VITALS")) {
     const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT v."id" FROM "Vital" v JOIN "Encounter" e ON e."id" = v."encounterId"

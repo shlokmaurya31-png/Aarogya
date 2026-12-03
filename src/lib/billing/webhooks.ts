@@ -1,3 +1,4 @@
+import { sqlEnum } from "@/lib/sqlSafe";
 import { Prisma, type BillingProviderKind } from "@prisma/client";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
@@ -32,8 +33,7 @@ import { canTransitionAttempt } from "./paymentState";
  */
 
 function rawEnum(v: BillingProviderKind): Prisma.Sql {
-  if (v !== "NONE" && v !== "FAKE" && v !== "RAZORPAY") throw new Error("Invalid provider kind.");
-  return Prisma.raw(`'${v}'`);
+  return sqlEnum(v, ["NONE", "FAKE", "RAZORPAY"], "BillingProviderKind");
 }
 
 const CAPTURE_EVENTS = new Set(["payment.captured", "payment.succeeded", "order.paid"]);

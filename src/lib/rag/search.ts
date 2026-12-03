@@ -1,3 +1,4 @@
+import { sqlAlias, sqlColumn, sqlIdent } from "@/lib/sqlSafe";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { RetrievalScope, ScopeSegment } from "./scope";
@@ -48,7 +49,7 @@ function segmentSql(seg: ScopeSegment, t: Prisma.Sql): Prisma.Sql | null {
  * (copied from its chunk by a trigger), so the vector search never joins.
  */
 export function scopeSql(scope: RetrievalScope, alias: "c" | "e" = "c"): Prisma.Sql {
-  const t = Prisma.raw(alias);
+  const t = sqlAlias(alias, ["c", "e"]);
   const segs = scope.segments.map((g) => segmentSql(g, t)).filter((x): x is Prisma.Sql => x !== null);
   return segs.length ? Prisma.sql`${t}."status" = 'ACTIVE' AND (${Prisma.join(segs, " OR ")})` : Prisma.sql`false`;
 }
@@ -87,6 +88,10 @@ const englishTsQuery = (words: readonly string[]) => [...new Set(words.map(sanit
 /** Plain words as an OR tsquery for 'simple', no prefixes (the shadow text's skeletons). */
 const plainTsQuery = (words: readonly string[]) => [...new Set(words.map(sanitize).filter((w) => w.length > 1))].join(" | ");
 
+/** The tables the keyword search may read (the index, and the Indic benchmark's temporary copy) and its text-search columns. */
+const SEARCH_TABLES = ["RagChunk", "bench_chunk"] as const;
+const SEARCH_COLUMNS = ["tsv", "tsvEnglish", "tsvShadow"] as const;
+
 /**
  * RAG Phase 3, step 3.5 — one indexed check before the search decides which
  * of the costlier matchers are worth running:
@@ -101,7 +106,7 @@ const plainTsQuery = (words: readonly string[]) => [...new Set(words.map(sanitiz
  */
 export async function withoutExactLatin(db: Pick<typeof prisma, "$queryRaw">, where: Prisma.Sql, k: QueryTerms, table = "RagChunk"): Promise<QueryTerms> {
   const latin = [...new Set([...k.trigramLatin, ...k.english, ...k.original].map(sanitize).filter((w) => /^[a-z0-9]{2,}$/.test(w)))];
-  const T = Prisma.raw(`"${table}"`);
+  const T = sqlIdent(table, SEARCH_TABLES);
   // One EXISTS per word, its value known when planned: through one unnest every word shared a generic estimate, and on a
   // database holding many other records the plan could read all of a large record's chunks to prove each absent word
   // absent ("trend", "hb"; the CI latency gate's whole retrieval went over 150 ms, RAG Phase 6a). A word now gets its own
@@ -131,7 +136,7 @@ export async function withoutExactLatin(db: Pick<typeof prisma, "$queryRaw">, wh
  * temporary copy of the same columns (scripts/lib/indicBench.ts).
  */
 export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, table = "RagChunk"): Prisma.Sql {
-  const T = Prisma.raw(`"${table}"`);
+  const T = sqlIdent(table, SEARCH_TABLES);
   // RAG Phase 6a: the tie-break (see the end of this function): the source and chunk number in the index; another table
   // (the Indic benchmark's) has only its row id, which is its insertion order.
   const indexTable = table === "RagChunk";
@@ -142,7 +147,7 @@ export function keywordSql(where: Prisma.Sql, k: QueryTerms, limit: number, tabl
   const parts: Prisma.Sql[] = [];
   const tsMatcher = (column: string, config: "simple" | "english", tsq: string, weight: number) => {
     if (!tsq) return;
-    const col = Prisma.raw(`c."${column}"`);
+    const col = sqlColumn("c", column, ["c"], SEARCH_COLUMNS);
     // ts_rank, not ts_rank_cd: over 20,000 matching rows a common word made cover density cost ~50 ms against ~13 (RAG Phase 3 latency gate).
     // RAG Phase 6a: the top `limit` first (a top-N sort), then numbered: the same ranks as numbering every matching row,
     // without sorting them all (over a 20,000-chunk record a common word matches thousands).

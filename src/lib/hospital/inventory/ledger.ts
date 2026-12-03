@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type StockMovementType, type UnitOfMeasure, type WasteReason, type AdjustmentReason } from "@prisma/client";
+import { Prisma, StockMovementType, UnitOfMeasure, WasteReason, AdjustmentReason } from "@prisma/client";
+import { sqlEnum } from "@/lib/sqlSafe";
 import { emitFacilityEvent } from "@/lib/events/facilityEvent";
 
 type Tx = Prisma.TransactionClient;
@@ -34,12 +35,9 @@ export interface PostLedgerEntryInput {
  * INSERT inside an interactive transaction aborts the whole transaction on
  * Postgres; createMany+skipDuplicates isn't supported on SQLite at all).
  * `movementType`/`unit`/`wasteReason`/`adjustmentReason` are native
- * Postgres enum columns — injected as raw literals via Prisma.raw(), not
- * `${}` bind parameters, because Postgres won't implicitly cast a bound
- * text parameter to a custom enum type (only unqualified string literals
- * get that cast) — see billing/payments.ts#recordPayment for the proven
- * precedent. Safe here because every enum value passed in is a closed
- * TypeScript enum type, never free-text user input.
+ * Postgres enum columns: each goes in as a bound parameter with an explicit
+ * cast (`$n::"StockMovementType"`, src/lib/sqlSafe.ts sqlEnum), checked
+ * against the enum's members first. Nothing is ever spliced into the SQL text.
  *
  * StockLedgerEntry rows are NEVER updated or deleted anywhere in this
  * codebase after being posted — a correction is always a new, opposite-
@@ -50,7 +48,6 @@ export interface PostLedgerEntryInput {
  * nothing.
  */
 export async function postLedgerEntry(tx: Tx, input: PostLedgerEntryInput): Promise<{ alreadyExisted: boolean }> {
-  const enumLit = (value: string | null | undefined) => Prisma.raw(value ? `'${value}'` : "NULL");
 
   const id = randomUUID();
   if (input.sourceType && input.sourceId) {
@@ -58,7 +55,7 @@ export async function postLedgerEntry(tx: Tx, input: PostLedgerEntryInput): Prom
       INSERT INTO "StockLedgerEntry"
         (id, "facilityId", "itemId", "lotId", "locationId", "movementType", "onHandDelta", "reservedDelta", unit, "wasteReason", "adjustmentReason", reason, notes, "sourceType", "sourceId", "movementGroupId", "patientId", "encounterId", "actorUserId", "actorStaffId", "postedAt")
       VALUES
-        (${id}, ${input.facilityId}, ${input.itemId}, ${input.lotId}, ${input.locationId}, ${enumLit(input.movementType)}, ${input.onHandDelta ?? 0}, ${input.reservedDelta ?? 0}, ${enumLit(input.unit)}, ${enumLit(input.wasteReason)}, ${enumLit(input.adjustmentReason)}, ${input.reason ?? null}, ${input.notes ?? null}, ${input.sourceType}, ${input.sourceId}, ${input.movementGroupId ?? null}, ${input.patientId ?? null}, ${input.encounterId ?? null}, ${input.actorUserId}, ${input.actorStaffId ?? null}, CURRENT_TIMESTAMP)
+        (${id}, ${input.facilityId}, ${input.itemId}, ${input.lotId}, ${input.locationId}, ${sqlEnum(input.movementType, StockMovementType, "StockMovementType")}, ${input.onHandDelta ?? 0}, ${input.reservedDelta ?? 0}, ${sqlEnum(input.unit, UnitOfMeasure, "UnitOfMeasure")}, ${sqlEnum(input.wasteReason, WasteReason, "WasteReason", { nullable: true })}, ${sqlEnum(input.adjustmentReason, AdjustmentReason, "AdjustmentReason", { nullable: true })}, ${input.reason ?? null}, ${input.notes ?? null}, ${input.sourceType}, ${input.sourceId}, ${input.movementGroupId ?? null}, ${input.patientId ?? null}, ${input.encounterId ?? null}, ${input.actorUserId}, ${input.actorStaffId ?? null}, CURRENT_TIMESTAMP)
       ON CONFLICT ("sourceType", "sourceId", "movementType") DO NOTHING
     `;
     if (rowsInserted === 0) return { alreadyExisted: true };

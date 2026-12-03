@@ -36,6 +36,25 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // Raw SQL is built only in src/lib/sqlSafe.ts: elsewhere Prisma.raw takes a plain string literal (no variable, no
+    // template with \${…}), and the $…RawUnsafe calls aren't used. Values are bound parameters; identifiers use sqlIdent.
+    files: ["src/**/*.ts", "src/**/*.tsx"],
+    ignores: ["src/lib/sqlSafe.ts", "src/**/*.test.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.object.name='Prisma'][callee.property.name='raw'] > :not(Literal, TemplateLiteral[expressions.length=0]).arguments",
+          message: "Prisma.raw only with a plain string literal. Bind values as parameters (sqlEnum for enums) and use sqlIdent for identifiers (src/lib/sqlSafe.ts).",
+        },
+        {
+          selector: "MemberExpression[property.name=/^\\$(queryRawUnsafe|executeRawUnsafe)$/]",
+          message: "No $queryRawUnsafe/$executeRawUnsafe in application code: use Prisma.sql with bound parameters.",
+        },
+      ],
+    },
+  },
+  {
     // Allow the conventional `_name` marker for deliberately unused params.
     rules: {
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
