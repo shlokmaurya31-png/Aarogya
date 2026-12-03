@@ -36,7 +36,7 @@ async function main() {
   const staff = await prisma.user.create({ data: { email: `cab-doc-${tag}@verify.aarogya`, passwordHash: "x", role: "DOCTOR", displayName: "AI budget gate doctor" } });
   const now = Date.now();
   const row = (provider: string, outcome: "ANSWERED" | "ERROR", latencyMs: number, at: number, tier = 2) => prisma.aiInteraction.create({ data: {
-    id: randomUUID(), organizationId: org.id, facilityId: fac.id, userId: staff.id, role: "DOCTOR", mode: "CLINICIAN_QA", language: "en", model: provider, embeddingModel: "mock-hash-1024", embeddingVersion: 1,
+    id: randomUUID(), organizationId: org.id, facilityId: fac.id, userId: staff.id, role: "DOCTOR", mode: "CHART_QA", language: "en", model: provider, embeddingModel: "mock-hash-1024", embeddingVersion: 1,
     outcome, retrievedChunkIds: [], citedChunkIds: [], latencyMs, metadataExpiresAt: new Date(now + 365 * 86_400_000), createdAt: new Date(at), tier, provider, inputTokens: 1000, outputTokens: 250 } });
   // 8 calls to BIG (6 answered at 400 ms, 2 errors at 1000 ms: average 550 ms, 25% errors); 2 to SMALL; and 2 Tier 0
   // answers under BIG's name that must not count (Tier 0 calls no model).
@@ -44,7 +44,7 @@ async function main() {
   for (let i = 0; i < 6; i++) await row(BIG, "ANSWERED", 400, t - i * 1000);
   for (let i = 0; i < 2; i++) await row(BIG, "ERROR", 1000, t - 10_000 - i * 1000);
   for (let i = 0; i < 2; i++) await row(SMALL, "ANSWERED", 300, t - 20_000 - i * 1000);
-  for (let i = 0; i < 2; i++) await prisma.aiInteraction.create({ data: { id: randomUUID(), organizationId: org.id, facilityId: fac.id, userId: staff.id, role: "DOCTOR", mode: "CLINICIAN_QA", language: "en", model: "none", embeddingModel: "mock-hash-1024", embeddingVersion: 1, outcome: "ANSWERED", retrievedChunkIds: [], citedChunkIds: [], latencyMs: 5, metadataExpiresAt: new Date(now + 365 * 86_400_000), createdAt: new Date(t - 30_000 - i * 1000), tier: 0, provider: BIG, inputTokens: 0, outputTokens: 0 } });
+  for (let i = 0; i < 2; i++) await prisma.aiInteraction.create({ data: { id: randomUUID(), organizationId: org.id, facilityId: fac.id, userId: staff.id, role: "DOCTOR", mode: "CHART_QA", language: "en", model: "none", embeddingModel: "mock-hash-1024", embeddingVersion: 1, outcome: "ANSWERED", retrievedChunkIds: [], citedChunkIds: [], latencyMs: 5, metadataExpiresAt: new Date(now + 365 * 86_400_000), createdAt: new Date(t - 30_000 - i * 1000), tier: 0, provider: BIG, inputTokens: 0, outputTokens: 0 } });
   await rollupDay(new Date());
   const lastOkAt = new Date(t).toISOString().slice(0, 16);
 
