@@ -11,7 +11,7 @@ export default async function Hospitals() {
   return (
     <Page title="Hospitals and facilities" intro="Onboarding, status and settings. Suspension, offboarding, time-zone changes and external knowledge need two people.">
       <Table caption="Organisations" columns={["Organisation", "Status", "Facilities", "Payments", ""]} rows={h.organizations.map((o) => [
-        <span key="n"><a href={`/console/hospitals/${o.id}`} className="underline">{o.name}</a><br /><span className="text-xs text-slate-600 dark:text-slate-300">{o.slug ?? o.id}</span></span>, o.status,
+        <span key="n"><a href={`/console/hospitals/${o.id}`} className="underline">{o.name}</a><br /><span className="text-xs text-cc-ink-2">{o.slug ?? o.id}</span></span>, o.status,
         o.facilities.map((f) => `${f.name} (${f.timeZone})`).join("; "),
         o.facilities.map((f) => (f.payments?.enabled ? `${f.name}: connected (${f.payments.mode})` : `${f.name}: not connected`)).join("; "),
         approve ? <div key="a" className="space-y-2">
@@ -21,8 +21,8 @@ export default async function Hospitals() {
         </div> : "—",
       ])} />
       <Card title="AI per facility">
-        <p className="mb-2 text-sm text-slate-700">Turn AI off for one facility at once (answers that need no model keep working). Back on only while the platform-wide switch is on. Audited, with an event.</p>
-        <Table caption="AI per facility" columns={["Organisation", "Facility", "AI", ""]} rows={h.organizations.flatMap((o) => o.facilities.map((f) => [o.name, f.name, f.aiOn ? "on" : <strong key={f.id} className="text-red-800">off</strong>,
+        <p className="mb-2 text-sm text-cc-ink-2">Turn AI off for one facility at once (answers that need no model keep working). Back on only while the platform-wide switch is on. Audited, with an event.</p>
+        <Table caption="AI per facility" columns={["Organisation", "Facility", "AI", ""]} rows={h.organizations.flatMap((o) => o.facilities.map((f) => [o.name, f.name, f.aiOn ? "on" : <strong key={f.id} className="text-cc-bad">off</strong>,
           change ? <ConsoleAction key={f.id} op="facility.ai" label={f.aiOn ? "Turn AI off" : "Turn AI back on"} danger={f.aiOn} fixed={{ facilityId: f.id, enabled: !f.aiOn }} fields={[REASON]} /> : "—"]))} />
       </Card>
       <Card title="Time-zone change requests">
@@ -32,7 +32,7 @@ export default async function Hospitals() {
             <ConsoleAction op="dangerous.request" label="Reject" fixed={{ kind: "FACILITY_TIME_ZONE", params: { requestId: t.id, decision: "REJECT" } }} fields={[REASON, CODE]} />
           </div> : "—"])} empty="No requests." />
       </Card>
-      {change ? <Card title="Onboard a hospital"><p className="mb-2 text-sm text-slate-600">Creates the organisation and its first facility, and invites its first hospital admin (src/lib/enterprise/provisioning.ts).</p>
+      {change ? <Card title="Onboard a hospital"><p className="mb-2 text-sm text-cc-ink-2">Creates the organisation and its first facility, and invites its first hospital admin (src/lib/enterprise/provisioning.ts).</p>
         <ConsoleAction op="hospital.onboard" label="Onboard" fields={[{ name: "orgName", label: "Organisation name" }, { name: "orgSlug", label: "Organisation short name" }, { name: "facilityName", label: "First facility" }, { name: "facilitySlug", label: "Facility short name" }, { name: "adminEmail", label: "First hospital admin email" }]} /></Card> : null}
     </Page>
   );

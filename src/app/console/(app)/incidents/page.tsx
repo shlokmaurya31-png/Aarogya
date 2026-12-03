@@ -13,14 +13,14 @@ export default async function Incidents() {
       {change ? <Card title="Declare an incident"><ConsoleAction op="incident.declare" label="Declare" danger fields={[{ name: "title", label: "Title" }, { name: "severity", label: "Severity", type: "select", options: ["SEV1", "SEV2", "SEV3"] }]} /></Card> : null}
       {list.map((x) => (
         <Card key={x.id} title={`${x.severity} · ${x.title} · ${x.status}`}>
-          <ol className="space-y-1 text-sm">{x.entries.map((e) => <li key={e.id}><span className="text-slate-600">{when(e.at)}</span> {e.text}</li>)}</ol>
+          <ol className="space-y-1 text-sm">{x.entries.map((e) => <li key={e.id}><span className="text-cc-ink-2">{when(e.at)}</span> {e.text}</li>)}</ol>
           {change && x.status === "OPEN" ? <div className="mt-3 space-y-2">
             <ConsoleAction op="incident.entry" label="Add to timeline" fixed={{ incidentId: x.id }} fields={[{ name: "text", label: "Entry" }]} />
             <ConsoleAction op="incident.entry" label="Resolve" fixed={{ incidentId: x.id, resolve: true }} fields={[{ name: "text", label: "Resolution" }]} />
           </div> : null}
         </Card>
       ))}
-      {!list.length ? <p className="text-sm text-slate-600">No incidents.</p> : null}
+      {!list.length ? <p className="text-sm text-cc-ink-2">No incidents.</p> : null}
     </Page>
   );
 }

@@ -1,0 +1,77 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { KpiTile, EmptyState, Badge } from "./ds";
+import { ChartCard } from "./ds/ChartCard";
+import { TILES, type TileMeta } from "@/lib/platform/tiles";
+import { overviewData } from "@/lib/platform/metrics/screens";
+import { pendingActions } from "@/lib/platform/views";
+import { notices } from "@/lib/platform/notifications";
+import type { Filters, Range } from "@/lib/platform/metrics/query";
+import type { Shown } from "@/lib/platform/metrics/suppress";
+
+/**
+ * Command centre §17.4: the home dashboard's tiles. Each source loads once per render, and only when a pinned tile
+ * needs it. Every number here comes from a suppressed builder (§11): "<5" passes through as text.
+ */
+type Ctx = { range: Range; filters: Filters; link: (p: string) => string };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Sources = Record<string, (c: Ctx) => Promise<any>>;
+export const SOURCES: Sources = {
+  overview: (c) => overviewData(c.range, c.filters),
+  pending: () => pendingActions(),
+  notices: () => notices(),
+};
+
+const v = (x: Shown) => x as number | string;
+const pts = (s: { t: string; value: Shown }[]) => s.map((p) => (typeof p.value === "number" ? p.value : null));
+const series = (s: { t: string; value: Shown }[]) => s.map((p) => ({ t: p.t, value: p.value }));
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Render = (d: any, m: TileMeta, c: Ctx) => ReactNode;
+const kpi = (pick: (t: Record<string, unknown>, d: { trends: Record<string, { t: string; value: Shown }[]> }) => { value: number | string; prev?: number | string; change?: number | null; spark?: (number | null)[]; unit?: "usd" | "pct"; goodWhen?: "up" | "down" }): Render =>
+  function renderKpi(d, m, c) { const k = pick(d.tiles, d); return <KpiTile label={m.title} href={c.link(m.href)} {...k} testId={LEGACY_IDS[m.id] ?? `tile-${m.id}`} />; };
+// Console 2's test ids for the same tiles (the overview journeys find them by these).
+const LEGACY_IDS: Record<string, string> = { "kpi.organisations": "kpi-organisations", "kpi.hospitalsLive": "kpi-hospitals-live", "kpi.doctors": "kpi-doctors", "kpi.accounts": "kpi-accounts", "kpi.aiQuestions": "kpi-ai", "kpi.launchBlockers": "kpi-launch" };
+const trio = (x: { value: Shown; prev: Shown; change: number | null }) => ({ value: v(x.value), prev: v(x.prev), change: x.change });
+
+export const RENDER: Record<string, Render> = {
+  "kpi.organisations": kpi((t) => ({ value: t.organisations as number })),
+  "kpi.hospitalsLive": kpi((t) => ({ value: t.hospitalsLive as number })),
+  "kpi.hospitalsPilot": kpi((t) => ({ value: t.hospitalsPilot as number })),
+  "kpi.hospitalsOnboarding": kpi((t) => ({ value: t.hospitalsOnboarding as number })),
+  "kpi.doctors": kpi((t) => trio(t.doctors as never)),
+  "kpi.accounts": kpi((t, d) => ({ ...trio(t.accounts as never), spark: pts(d.trends.accounts) })),
+  "kpi.wau": kpi((t) => trio(t.wau as never)),
+  "kpi.uploads": kpi((t, d) => ({ ...trio(t.uploads as never), spark: pts(d.trends.uploads) })),
+  "kpi.aiQuestions": kpi((t, d) => ({ ...trio(t.aiQuestions as never), spark: pts(d.trends.ai) })),
+  "kpi.aiCost": kpi((t) => ({ value: v(t.aiCostMicroUsd as Shown), unit: "usd" })),
+  "kpi.errorRate": kpi((t) => ({ value: t.errorRate as number, unit: "pct", goodWhen: "down" })),
+  "kpi.incidents": kpi((t) => ({ value: t.openIncidents as number, goodWhen: "down" })),
+  "kpi.launchBlockers": kpi((t) => ({ value: t.launchBlockers as number, goodWhen: "down" })),
+  "chart.signups": (d, m) => <ChartCard title={m.title} data={series(d.trends.accounts)} series={[{ key: "value", label: "Sign-ups" }]} testId={`tile-${m.id}`} />,
+  "chart.uploads": (d, m) => <ChartCard title={m.title} kind="bar" data={series(d.trends.uploads)} series={[{ key: "value", label: "Uploads" }]} testId={`tile-${m.id}`} />,
+  "chart.ai": (d, m) => <ChartCard title={m.title} data={series(d.trends.ai)} series={[{ key: "value", label: "Questions" }]} testId={`tile-${m.id}`} />,
+  "list.alerts": (d: Awaited<ReturnType<typeof notices>>, m) => {
+    const alerts = d.filter((n) => n.kind === "alert" || n.kind === "approval");
+    return (
+      <section aria-label={m.title} data-testid="alerts-strip" className={`h-full rounded-lg border p-3 text-sm ${alerts.length ? "border-cc-bad bg-cc-bad-tint text-cc-bad" : "border-cc-good bg-cc-good-tint text-cc-good"}`}>
+        <h2 className="mb-1 text-sm font-semibold">{alerts.length ? `${alerts.length} alert${alerts.length === 1 ? "" : "s"}` : "No alerts"}</h2>
+        {alerts.length ? <ul className="space-y-0.5">{alerts.slice(0, 6).map((a) => <li key={a.id}><Link href={a.href} className="underline-offset-2 hover:underline">{a.title}</Link></li>)}</ul> : <p>Dead letters, outbox, incidents, lockouts and approvals are all clear.</p>}
+      </section>
+    );
+  },
+  "list.approvals": (d: Awaited<ReturnType<typeof pendingActions>>, m) => (
+    <section aria-label={m.title} className="h-full rounded-lg border border-cc-line bg-cc-surface p-3">
+      <h2 className="mb-2 text-sm font-semibold text-cc-ink"><Link href={m.href} className="hover:underline">{m.title}</Link></h2>
+      {d.length ? <ul className="space-y-1 text-sm">{d.slice(0, 6).map((p) => <li key={p.id} className="flex items-center justify-between gap-2"><span className="truncate text-cc-ink">{p.kind}</span>{p.mode === "SINGLE_OWNER" ? <Badge tone="warn">in {p.minutesLeft} min</Badge> : <Badge tone="info">needs approval</Badge>}</li>)}</ul>
+        : <EmptyState title="Nothing waiting" />}
+    </section>
+  ),
+};
+
+/** Renders the pinned tiles: each source loaded once. Unknown or unrenderable ids are skipped. */
+export async function renderTiles(ids: string[], c: Ctx): Promise<Record<string, ReactNode>> {
+  const metas = ids.map((id) => TILES.find((t) => t.id === id)).filter((m): m is TileMeta => !!m && !!RENDER[m.id]);
+  const needed = [...new Set(metas.map((m) => m.source))];
+  const loaded = Object.fromEntries(await Promise.all(needed.map(async (s) => [s, await SOURCES[s]?.(c)] as const)));
+  return Object.fromEntries(metas.map((m) => [m.id, RENDER[m.id](loaded[m.source], m, c)]));
+}

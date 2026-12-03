@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { ConsoleError, requireConsole } from "@/lib/platform/access";
 import { approveDangerous, cancelDangerous, dangerousMode, prepareDangerous, requestDangerous } from "@/lib/platform/actions";
 import * as keys from "@/lib/platform/passkeys";
+import * as prefs from "@/lib/platform/prefs";
+import { TILE_IDS } from "@/lib/platform/tiles";
 import * as ops from "@/lib/platform/operations";
 import * as c2 from "@/lib/platform/console2";
 import * as bg from "@/lib/platform/breakGlass";
@@ -28,6 +30,10 @@ export async function POST(req: NextRequest) {
       // Command centre §16: which path a request will take, and (single owner) the passkey challenge bound to it.
       case "dangerous.mode": { const d = prepareDangerous(b.kind, b.params); result = { mode: await dangerousMode(actor, d.kind) }; break; }
       case "dangerous.passkeyOptions": { const d = prepareDangerous(b.kind, b.params); result = await keys.stepUpOptions(actor, d.kind, d.params); break; }
+      // Command centre §17.4: a member's own preferences (layout and favourites audited; the rest bookkeeping).
+      case "prefs.bookkeeping": await prefs.savePrefBookkeeping(actor, b); break;
+      case "prefs.favourite": await prefs.toggleFavourite(actor, b.item); break;
+      case "prefs.layout": result = await prefs.saveLayout(actor, b.layout, TILE_IDS); break;
       case "passkey.options": result = await keys.registrationOptions(actor, b.code); break;
       case "passkey.add": result = await keys.finishRegistration(actor, b); break;
       case "passkey.rename": await keys.renamePasskey(actor, s(b, "id"), b.name); break;

@@ -164,6 +164,7 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/platform/passkeys.ts#newChallenge": { category: "ACCOUNT_SECURITY", reason: "a one-use WebAuthn challenge (5 minutes); protocol state, never an event (it is about a credential)" },
   "src/lib/platform/passkeys.ts#claimChallenge": { category: "ACCOUNT_SECURITY", reason: "marks a WebAuthn challenge used, once; the action it authorises emits its own event" },
   "src/lib/platform/passkeys.ts#purgeWebAuthnChallenges": { category: "BOOKKEEPING", reason: "housekeeping: expired WebAuthn challenges deleted after a day" },
+  "src/lib/platform/prefs.ts#savePrefBookkeeping": { category: "BOOKKEEPING", reason: "command centre §17.4: a member's own sidebar state, recent screens and notification read marks (decision 10: not an action on the platform)" },
   "src/lib/platform/signIn.ts#clearConsoleSignInFailures": { category: "ACCOUNT_SECURITY", reason: "a successful console sign-in clears the failure count" },
   "src/lib/auth/credentials.ts#replacePasswordHash": { category: "ACCOUNT_SECURITY", reason: "password change and reset; audited (security.password.*), never an event: events must not carry credentials" },
   "src/lib/hospital/admission.ts#updateDischargePlan": { category: "OPERATIONAL_DETAIL", reason: "staff readiness flags and expected discharge time, read only by finalizeDischarge; a hold (DischargeHoldChanged) is the event-bearing block" },

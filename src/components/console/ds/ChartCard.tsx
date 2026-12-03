@@ -37,10 +37,10 @@ export function ChartCard({ title, description, data, series, kind = "line", uni
     </>
   );
   return (
-    <figure data-testid={testId} aria-label={title} className="cc-avoid-break rounded-lg border border-cc-line bg-cc-surface p-4">
+    <figure data-testid={testId} aria-label={title} className="cc-avoid-break min-w-0 rounded-lg border border-cc-line bg-cc-surface p-4">
       <figcaption className="mb-2 flex flex-wrap items-start justify-between gap-2">
-        <span><span className="block text-sm font-semibold text-cc-ink">{title}</span>{description ? <span className="block text-xs text-cc-ink-3">{description}</span> : null}</span>
-        <button type="button" onClick={() => setTable(!table)} aria-pressed={table} className="cc-noprint rounded-md border border-cc-line px-2 py-0.5 text-xs text-cc-ink-2 hover:bg-cc-surface-2">{table ? "Chart" : "Table"}</button>
+        <span className="min-w-0 break-words"><span className="block text-sm font-semibold text-cc-ink">{title}</span>{description ? <span className="block text-xs text-cc-ink-3">{description}</span> : null}</span>
+        <button type="button" onClick={() => setTable(!table)} aria-pressed={table} className="cc-noprint shrink-0 rounded-md border border-cc-line px-2 py-0.5 text-xs text-cc-ink-2 hover:bg-cc-surface-2">{table ? "Chart" : "Table"}</button>
       </figcaption>
       {table || !hasData ? (
         !hasData && !table ? <p className="py-8 text-center text-sm text-cc-ink-2" data-state="empty">No data in this range.</p> : (
