@@ -108,3 +108,13 @@ Losing a version's key while rows still use it loses those authenticators (the p
 - **Index rebuild from the record**: drop the index rows for a facility (or all), and the re-embed tick rebuilds them from the record and the stored knowledge files. Time it; the drill's number is the planning figure.
 - **A suspected leak through AI**: pause AI at once (§7), open an incident, keep the AI interaction rows (they hold the sources used, not the text, past their retention).
 - **Turning the assistant off for one facility**: the per-facility AI switch (§7): the hospital's admin (AI usage screen) or a console admin (Hospitals → AI per facility).
+
+## 9. Vercel import for the console (deploys, errors, latency)
+
+The console's Infrastructure screen imports Vercel's deploy history and hourly error and p95 latency figures on the hourly rollup job, **only when a read-only token is set**; until then it shows "pending: no Vercel token".
+
+1. In Vercel → Account Settings → Tokens, create a token **scoped to the team that owns the project, read-only** (no deploy or write scopes), with an expiry. Never paste it into chat, a ticket or a log.
+2. Set it in the deployment's environment (Vercel project settings, Production), not in the repository: `VERCEL_TOKEN`, `VERCEL_PROJECT_ID` (Project → Settings → General), and `VERCEL_TEAM_ID` for a team project. For a local check, `.env.local` (gitignored).
+3. Deploy. The next hourly rollup imports the last 50 deploys and the last hour's errors and p95. The token is never stored, logged or shown; a failed import is logged by kind only.
+4. The errors/latency endpoint (`VERCEL_OBSERVABILITY_PATH`, default `/v1/observability/summary`) was built against a mock; confirm it on the first real run, and set the variable if Vercel's path differs.
+5. Rotate the token like any other key (§5): create the new one, deploy, revoke the old.

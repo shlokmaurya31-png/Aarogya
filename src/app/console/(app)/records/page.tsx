@@ -4,6 +4,7 @@ import { Breakdown, Kpi, KpiGrid } from "@/components/console/metrics";
 import { MetricChart } from "@/components/console/MetricChart";
 import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
+import { filterOptions } from "@/lib/platform/metrics/filters";
 import { recordsData } from "@/lib/platform/metrics/screens";
 
 /** Console 2 (§14 f): the document pipeline as metrics only; no document, page or text. */
@@ -13,7 +14,7 @@ export default async function Records({ searchParams }: { searchParams: Promise<
   const range = parseRange(q), filters = parseFilters(q);
   const d = await recordsData(range, filters);
   return (
-    <MetricsScreen title="Records pipeline" intro="Uploads, OCR, translation and extraction as counts and rates. No document content." path="/console/records" view="records" range={range} filters={filters} query={queryOf(q)}>
+    <MetricsScreen title="Records pipeline" intro="Uploads, OCR, translation and extraction as counts and rates. No document content." path="/console/records" view="records" range={range} filters={filters} query={queryOf(q)} filterOptions={await filterOptions("records")}>
       <KpiGrid><Kpi label="Average processing time" value={(d.avgProcessingSeconds === null ? "—" : `${d.avgProcessingSeconds} s`) as never} /></KpiGrid>
       <div className={grid2}>
         <MetricChart title="Uploads per day" points={d.uploads} kind="bar" />

@@ -4,6 +4,7 @@ import { Breakdown, Kpi, KpiGrid } from "@/components/console/metrics";
 import { MetricChart } from "@/components/console/MetricChart";
 import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
+import { filterOptions } from "@/lib/platform/metrics/filters";
 import { doctorsData } from "@/lib/platform/metrics/screens";
 
 /** Console 2 (§14 e): the doctor network as metrics (the verification queue itself stays on Doctors). */
@@ -13,7 +14,7 @@ export default async function Network({ searchParams }: { searchParams: Promise<
   const range = parseRange(q), filters = parseFilters(q);
   const d = await doctorsData(range, filters);
   return (
-    <MetricsScreen title="Doctors and network" intro="Verified doctors by specialty, language and state; the queue's ageing; bookings and no-shows; directory searches that found nobody (specialty, language and city only)." path="/console/network" view="doctors" range={range} filters={filters} query={queryOf(q)}>
+    <MetricsScreen title="Doctors and network" intro="Verified doctors by specialty, language and state; the queue's ageing; bookings and no-shows; directory searches that found nobody (specialty, language and city only)." path="/console/network" view="doctors" range={range} filters={filters} query={queryOf(q)} filterOptions={await filterOptions("network")}>
       <KpiGrid>
         <Kpi label="Bookings" value={d.bookingsTotal.value} prev={d.bookingsTotal.prev} change={d.bookingsTotal.change} />
         <Kpi label="No-shows" value={d.noShows.value} prev={d.noShows.prev} change={d.noShows.change} />
@@ -25,6 +26,7 @@ export default async function Network({ searchParams }: { searchParams: Promise<
         <Card title="By state (from pincode)"><Breakdown caption="Doctors by state" dim="State" data={d.byState} /></Card>
         <Card title="By language"><Breakdown caption="Doctors by language" dim="Language" data={d.byLanguage} /></Card>
         <MetricChart title="Bookings per day" points={d.bookings} kind="bar" />
+        <Card title="Top gaps: searches that found nobody (specialty · language)"><Breakdown caption="Top directory gaps" dim="Specialty · language" data={d.topGaps} /></Card>
         <Card title="No-result searches by specialty"><Breakdown caption="No-result by specialty" dim="Specialty" data={d.noResultBySpecialty} /></Card>
         <Card title="No-result searches by city"><Breakdown caption="No-result by city" dim="City" data={d.noResultByCity} /></Card>
       </div>

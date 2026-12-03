@@ -37,7 +37,8 @@ export function Stats({ items }: { items: { label: string; value: ReactNode }[] 
 
 export function Table({ caption, columns, rows, empty = "Nothing to show." }: { caption: string; columns: string[]; rows: ReactNode[][]; empty?: string }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+    // A focusable, labelled region: a wide table scrolls inside it, and a keyboard can scroll it too (axe).
+    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" tabIndex={0} role="region" aria-label={caption}>
       <table className="min-w-full text-left text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-slate-50 text-xs uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">

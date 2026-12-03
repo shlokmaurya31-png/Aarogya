@@ -15,7 +15,9 @@
  *   C7  the AI kill switch bites on the next request on every AI path (record, knowledge, operations, assistant, HTTP)
  *       and resuming (two-person) brings it back
  *   C8  canary crawl: synthetic clinical canaries (a patient's name, diagnosis, allergy, phone) and a secret's value
- *       never appear in any console page or API response; a support lookup shows the masked phone only
+ *       never appear in any console page or API response; a support lookup shows the masked phone only. Console 3: the
+ *       canary also has a session and an AI question (cohorts, budgets, provider health), and the crawl includes the
+ *       Console 3 screens under their new filters (growth, network, AI, a hospital's page, the overview)
  *   C9  5 failed console sign-ins lock the account for 30 minutes; its open console session is refused (423)
  *   C10 every console action is one audit row and one PlatformActionRecorded event
  *   C11 the first owner only by the one-time CLI (a weak password refused, a second run refused, no web route)
@@ -23,6 +25,7 @@
  * Usage: through `npm run verify:all`.
  */
 import "./lib/gateBootstrap";
+import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/db";
 import { rollupDay } from "../src/lib/platform/metrics/rollup";
 import { registerAllConsumers } from "../src/lib/runner/consumers";
@@ -208,6 +211,10 @@ async function main() {
     await prisma.problem.create({ data: { patientId: link.patientId, diagnosis: `${CANARY.diagnosis} (Aadhaar ${CANARY.aadhaar} noted by mistake)`, status: "ACTIVE" } });
     uhid = (await prisma.patient.findUniqueOrThrow({ where: { id: link.patientId }, select: { uhid: true } })).uhid;
     await prisma.allergy.create({ data: { patientId: link.patientId, substance: CANARY.allergy, severity: "MODERATE", reaction: CANARY.allergy } }).catch(() => undefined);
+    // Console 3: the canary also feeds the new metrics: a session (today's sign-up cohort) and an AI question (budgets,
+    // provider health) whose stored intent carries the canary diagnosis.
+    await prisma.userSession.create({ data: { userId: reg.userId, tokenHash: createHash("sha256").update(`canary-${tag}`).digest("hex"), expiresAt: new Date(Date.now() + 86_400_000), lastSeenAt: new Date() } });
+    await prisma.aiInteraction.create({ data: { id: randomUUID(), organizationId: (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId, facilityId: PUNE, userId: reg.userId, personId, role: "PATIENT", mode: "PATIENT_QA", language: "en", model: "mock", embeddingModel: "mock-hash-1024", embeddingVersion: 1, outcome: "ANSWERED", retrievedChunkIds: [], citedChunkIds: [], latencyMs: 120, metadataExpiresAt: new Date(Date.now() + 365 * 86_400_000), tier: 2, provider: "mock", intent: `PATIENT_QA:${CANARY.diagnosis}`, inputTokens: 900, outputTokens: 200 } });
   }
 
   // ── HTTP ──
@@ -230,7 +237,9 @@ async function main() {
     return { status: r.status, cookie, mfaRequired: !!body?.mfaRequired, detail: `login ${r.status}` };
   };
   const demoOrgId = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
-  const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags", `/console/hospitals/${demoOrgId}`];
+  const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags", `/console/hospitals/${demoOrgId}`,
+    // Console 3: the new screens' content (cohorts, staff activity, gaps, budgets, provider health, Vercel) under the new filters.
+    `/console/growth?range=90d&state=Maharashtra&role=DOCTOR&organizationId=${demoOrgId}`, "/console/network?range=30d&city=Pune&language=en", `/console/ai?range=30d&organizationId=${demoOrgId}&facilityId=${PUNE}`, `/console/hospitals/${demoOrgId}?range=30d&role=NURSE`, "/console?range=30d&state=Maharashtra"];
   const VIEWS = ["overview", "growth", "records", "network", "hospitals", "doctors", "people", "switches", "ai", "health", "security", "compliance", "integrations", "incidents", "pending"];
   try {
     // C1

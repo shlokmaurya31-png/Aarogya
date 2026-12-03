@@ -158,7 +158,12 @@ Every metric is a count or a sum per **bucket** (an hour or an India day) and pe
 | `patients.signups` | person accounts created that day | `PersonAccount.createdAt` | language, state |
 | `patients.active` | distinct patient users with a session seen that day (DAU); WAU and MAU are the same over 7 and 30 days, stored on the last day of each | `UserSession.lastSeenAt` (role PATIENT) | — |
 | `funnel.*` | of the persons who signed up that day: verified (an active patient link), first upload, a record confirmed, a first booking or share, a household created; each counted on the sign-up day | `PersonAccount`, `PersonPatientLink`, `PersonDocument`, `ExtractedFact`, `Appointment`, `RecordShare`, `Household` | step |
-| `cohort.retained` | of the week-W sign-ups, those active in week W+k (k = 0…12) | sign-ups and sessions | cohortWeek, weekOffset |
+| `cohort.retained` (Console 3) | for each sign-up week in the last 13 (India weeks, Monday 00:00 IST): its size (week 0) and, for weeks 1–12, how many of that cohort were **active** in that week. **Active** = any patient action: a session started or seen, a document uploaded, a fact reviewed (confirmed, corrected or rejected), a share created, or an AI question asked as themselves. A snapshot as of each day (so a backfill reproduces it). Shown: a count under 5 as "<5"; a percentage only where both counts behind it are 5 or more | `PersonAccount`, `UserSession`, `PersonDocument`, `ExtractedFact`, `RecordShare`, `AiInteraction` | cohortWeek, weekOffset |
+| `staff.weeklyActive` (Console 3) | hospital staff (any staff role) with a session seen in each of the last 12 India weeks, per organisation and staff role; a snapshot as of each day | `UserSession`, `FacilityMembership`, `User.role` | week, organisationId, role |
+| `ai.facilityBudget` (Console 3) | each facility's tokens (input + output) that day, with its daily budget (`ai.daily_token_budget`, as resolved for the facility) as the sum; the screens show use, budget and share (under 5 tokens shows <5) | `AiInteraction` | organisationId, facilityId |
+| `ai.personBudget` (Console 3) | how far people's AI use got against their daily budget (`ai.person_daily_token_budget`) that day, in bands: under 50%, 50–80%, 80–100%, at the limit; a count of people per band, never who | `AiInteraction` | kind |
+| `ai.provider` (Console 3) | model calls per provider and outcome that day (Tier 0 answers call no model and aren't counted), with total latency as the sum; the screen shows requests, error rate and average latency (under 5 requests: <5, no rate or latency) | `AiInteraction` (`provider`, `outcome`, `latencyMs`) | model (the provider), outcome |
+| `ai.providerLastOk` (Console 3) | each provider's last successful call (epoch seconds); "pending" on screen while the mock providers are active | `AiInteraction` | model (the provider) |
 | `households.*` | households open; members by type (adult, child, dependent adult); proxies (members acting for another) | `Household`, `HouseholdMember` | memberType |
 | `app.language` | person accounts by app language | `Person.preferredLanguage` | language |
 | `app.device` | sessions started that day by device class and OS (from the user agent, classified; the string itself is never kept) | `UserSession.device` | device, os |
@@ -240,6 +245,7 @@ Each tile shows the period's value, the previous period's value and the change.
 | `FeatureFlag`, `FacilityFeature` | Per-hospital rollout. Flags marked dangerous keep the two-person rule. |
 | `CostEntry` | Monthly cost by component, entered or imported by owners. AI cost comes from the rollup. |
 | `ConsoleSavedView` | A member's saved views. |
+| `VercelDeployment` (Console 3) | Vercel deploy history, imported on the hourly job with a read-only token: id, state, target, URL, commit. No secret; the token is never stored (RUNBOOK §9). |
 
 Every change to these is a console action: role-checked, written to the append-only audit log, with its event.
 
@@ -266,14 +272,14 @@ Every change to these is a console action: role-checked, written to the append-o
   - households and proxies;
   - language mix;
   - device and OS mix;
-  - an India map by state.
+  - India by state, **as a table, not a drawn map** (Console 3 decision). Maps of India published in India must follow the Survey of India's official boundaries, so a drawn map waits for officially compliant boundary data, reviewed before use (pre-launch checklist item 38, non-blocking). Until then the same suppressed counts show as a table by state.
   All suppressed.
 - **e. Doctors:**
   - verification queue with ageing;
   - doctors by specialty, language, city and state;
   - booking volume and no-show rate;
   - profile completeness;
-  - directory searches with no result.
+  - directory searches with no result: the top specialty-and-language gaps (Console 3). Only the requested specialty and language are recorded, each from the fixed lists; never free text, who searched, an account or the search point.
 - **f. Records pipeline:**
   - uploads per day;
   - OCR, translation and extraction success by language and document type;
@@ -282,8 +288,8 @@ Every change to these is a console action: role-checked, written to the append-o
   - failure reasons.
 - **g. AI and quality:**
   - usage and cost by mode, model, organisation and facility;
-  - budgets;
-  - provider health;
+  - budgets: each facility's tokens against its daily budget (also on its hospital page), and people's budget use in bands (Console 3);
+  - provider health: requests, error rate, average latency and the last successful call per provider, from the accounting rows; "pending" while the mock providers are active (Console 3);
   - abstention and refusal rates;
   - the full evaluation history as charts (`runs.json`, the dev reports and `real-runs.json`);
   - per-language switches with their evaluations;
@@ -302,6 +308,7 @@ Every change to these is a console action: role-checked, written to the append-o
   - database size and growth; storage used;
   - outbox backlog per lane; p95 latency and error trends (imported);
   - deploy history; the last restore drill.
+  - Console 3: deploy history, errors per hour and p95 latency per hour are imported from Vercel on the hourly rollup job, only when a read-only `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are set (RUNBOOK §9); until then the screen says "pending: no Vercel token". The import is tested against a mocked API (`verify-postgres-vercel-import`); its errors/latency endpoint is the one to confirm on the first real run.
 - **j. Support:**
   - tickets with status, owner, SLA ageing, linked hospital and tags;
   - patient tickets show account status only.
@@ -334,3 +341,10 @@ Every change to these is a console action: role-checked, written to the append-o
   - an announcement needing a second approver;
   - a checklist item updated;
   - a viewer who can see everything and change nothing.
+- **Console 3:**
+  - cohorts: a cohort of 6 with 5 back in week 1 shows 5 (83%); a cohort of 3 shows <5 and no percentage, on screen and in the export (`verify-postgres-console-metrics` R7);
+  - filters: each screen has exactly the dropdowns for its dimensions; a role filter changes a hospital's weekly staff; a saved view keeps its filters (R8);
+  - directory gaps: no identifying field is ever stored; only specialty and language (`verify-postgres-directory-gaps`);
+  - AI budgets and provider health, suppressed on screen and in the export (`verify-postgres-console-ai-budgets`);
+  - the Vercel import against a mocked API: idempotent; the token is in no row, log or page (`verify-postgres-vercel-import`);
+  - every console screen at phone width: no sideways scroll, every action reachable, axe clean (`e2e/console-phone.spec.ts`); the nine heaviest screens at 300 ms in perf:gate.

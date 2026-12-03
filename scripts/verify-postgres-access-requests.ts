@@ -81,7 +81,10 @@ async function main() {
   report("Another Noida doctor reads nothing through it (404)", await notFound(viewSharedRecord(noidaDoc2.actor, share.id, "SHARED_RECORD_VIEW")));
   report("A Pune doctor reads nothing through it (404)", await notFound(viewSharedRecord(puneDoc.actor, share.id, "SHARED_RECORD_VIEW")));
   const ai = await askAi({ kind: "STAFF", userId: noidaDoc.userId, role: "DOCTOR", facilityId: NOIDA }, { mode: "CHART_QA", patientId: P.noida!, shareId: share.id, question: "What was the haemoglobin?" });
-  report("The AI through the request share answers from the Pune lab result", ai.outcome === "ANSWERED" && JSON.stringify(ai.sentences).includes(`punelab${tag}`) && !JSON.stringify(ai).includes(`punerx${tag}`));
+  // The one check that failed once in CI (PR #33) and never in 25 local runs: its outcome is reported, so a recurrence
+  // says what the AI answered (the assertion is unchanged). The nightly job runs this gate 20 times in a row.
+  report("The AI through the request share answers from the Pune lab result", ai.outcome === "ANSWERED" && JSON.stringify(ai.sentences).includes(`punelab${tag}`) && !JSON.stringify(ai).includes(`punerx${tag}`),
+    `${ai.outcome}; tier ${ai.trace?.tier ?? "?"}; cites the lab ${JSON.stringify(ai.sentences).includes(`punelab${tag}`)}; sentences ${ai.sentences.length}`);
   const asked = await listFacilityRequests(noidaDoc.actor);
   report("The requester sees the request approved, with the share to open", asked.some((r) => r.id === r1.id && r.status === "APPROVED" && r.share?.id === share.id));
 

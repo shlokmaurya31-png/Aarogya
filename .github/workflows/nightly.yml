@@ -63,6 +63,21 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run verify:isolated -- --group main
 
+      # Console 3: the access-requests gate failed once in CI (PR #33) and never in 25 local runs. It runs 20 times in a
+      # row here, with no retries, so a recurrence is caught with its log (each run's output is kept and uploaded).
+      - name: access-requests, 20 runs in a row (no retries)
+        if: always()
+        env:
+          DATABASE_URL: "postgresql://aarogya:aarogya@localhost:5432/aarogya_verify"
+          DIRECT_URL: "postgresql://aarogya:aarogya@localhost:5432/aarogya_verify"
+          TZ: Asia/Kolkata
+        run: |
+          mkdir -p .verify-report/repeat
+          for i in $(seq 1 20); do
+            npx tsx scripts/verify-postgres-access-requests.ts > ".verify-report/repeat/access-requests-$i.log" 2>&1 || { echo "run $i FAILED"; grep -E "FAIL —" ".verify-report/repeat/access-requests-$i.log"; exit 1; }
+            echo "run $i: $(grep -E 'passed, ' ".verify-report/repeat/access-requests-$i.log" | tail -1)"
+          done
+
       - name: Upload gate report
         if: always()
         uses: actions/upload-artifact@v4
@@ -71,6 +86,7 @@ jobs:
           path: |
             .verify-report/isolated.md
             .verify-report/runs/
+            .verify-report/repeat/
           include-hidden-files: true
 
   isolated-scale-gates:

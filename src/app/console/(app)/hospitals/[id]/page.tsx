@@ -7,8 +7,9 @@ import { Breakdown, Kpi, KpiGrid } from "@/components/console/metrics";
 import { MetricChart } from "@/components/console/MetricChart";
 import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { ConsoleAction, REASON } from "@/components/console/ConsoleAction";
-import { parseRange } from "@/lib/platform/metrics/query";
-import { hospitalMetrics } from "@/lib/platform/metrics/screens";
+import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
+import { filterOptions } from "@/lib/platform/metrics/filters";
+import { facilityBudgetUse, hospitalMetrics, hospitalStaffWeekly } from "@/lib/platform/metrics/screens";
 import { MFA_REQUIRED_ROLES } from "@/lib/auth/mfaPolicy";
 
 /**
@@ -20,7 +21,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
   const me = await consoleOrRedirect();
   const { id } = await params;
   const q = await searchParams;
-  const range = parseRange(q);
+  const range = parseRange(q), filters = parseFilters(q);
   const org = await prisma.organization.findUnique({ where: { id }, select: { id: true, name: true, status: true, createdAt: true, facilities: { select: { id: true, name: true, city: true, stateName: true, status: true, timeZone: true, aiSwitch: { select: { enabled: true } }, wards: { select: { offlineEnabled: true } } } } } });
   if (!org) notFound();
   const facilityIds = org.facilities.map((f) => f.id);
@@ -34,6 +35,8 @@ export default async function Hospital({ params, searchParams }: { params: Promi
     prisma.platformNote.findMany({ where: { organizationId: id }, orderBy: { at: "desc" }, take: 30, select: { at: true, text: true } }),
     hospitalMetrics(id, range),
   ]);
+  const staffWeekly = await hospitalStaffWeekly(id, range, filters);
+  const budgets = await facilityBudgetUse(range, { organizationId: id });
   const pendingKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, approvalStatus: "SUBMITTED" } });
   const failedKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, ingestionStatus: "FAILED" } });
   const byRole = new Map<string, number>();
@@ -42,7 +45,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
   const enrolled = required.filter((x) => x.user.mfaEnabledAt).length;
   const change = may(me.role, "CHANGE"), support = may(me.role, "SUPPORT");
   return (
-    <MetricsScreen title={org.name} intro={`Status ${org.status.toLowerCase()} · onboarded ${when(org.createdAt)}. Counts and settings only; no patient appears here.`} path={`/console/hospitals/${id}`} range={range} filters={{}} query={queryOf(q)}>
+    <MetricsScreen title={org.name} intro={`Status ${org.status.toLowerCase()} · onboarded ${when(org.createdAt)}. Counts and settings only; no patient appears here.`} path={`/console/hospitals/${id}`} range={range} filters={filters} filterOptions={await filterOptions("hospital")} query={queryOf(q)}>
       <KpiGrid>
         {Object.entries(m.activity).map(([k, v]) => <Kpi key={k} label={k.replace(/([A-Z])/g, " $1").toLowerCase()} value={v.value} prev={v.prev} change={v.change} />)}
         <Kpi label="AI questions" value={m.ai.value} prev={m.ai.prev} change={m.ai.change} />
@@ -51,6 +54,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
       </KpiGrid>
       <div className={grid2}>
         <MetricChart title="OPD visits per day" points={m.activitySeries} kind="bar" />
+        <MetricChart title="Staff active per week" points={staffWeekly} kind="bar" />
         <Card title="AI by mode"><Breakdown caption="AI by mode" dim="Mode" data={m.aiByMode} unit="usd" /></Card>
         <Card title="Onboarding">
           <p className="mb-2 text-sm">Stage: <strong>{lead?.stage.toLowerCase().replace("_", " ") ?? "not in the pipeline"}</strong></p>
@@ -58,6 +62,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
         </Card>
         <Card title="Staff by role"><Table caption="Staff by role" columns={["Role", "Staff"]} rows={[...byRole].sort().map(([r, c]) => [r.toLowerCase().replace(/_/g, " "), c])} /></Card>
       </div>
+      <Card title="AI token budget (the range's last day)"><Table caption="Token budget use" columns={["Facility", "Tokens used", "Daily budget", "Share"]} rows={budgets.map((b) => [b.facility, typeof b.used === "number" ? b.used.toLocaleString("en-IN") : b.used, b.budget.toLocaleString("en-IN"), b.share])} empty="No AI use that day." /></Card>
       <Card title="Facilities: AI, offline wards">
         <Table caption="Facilities" columns={["Facility", "City, state", "Status", "AI", "Offline wards", ""]} rows={org.facilities.map((f) => [f.name, [f.city, f.stateName].filter(Boolean).join(", ") || "—", f.status.toLowerCase(), f.aiSwitch?.enabled === false ? "off" : "on", `${f.wards.filter((w) => w.offlineEnabled).length} of ${f.wards.length}`,
           change ? <ConsoleAction key={f.id} op="facility.ai" label={f.aiSwitch?.enabled === false ? "Turn AI back on" : "Turn AI off"} danger={f.aiSwitch?.enabled !== false} fixed={{ facilityId: f.id, enabled: f.aiSwitch?.enabled === false }} fields={[REASON]} /> : "—"])} />

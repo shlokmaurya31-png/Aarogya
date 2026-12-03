@@ -13752,3 +13752,27 @@ enum AnnouncementStatus {
   SENT
   CANCELLED
 }
+
+/// Console 3 (§14 i): Vercel deploy history, imported hourly with a read-only VERCEL_TOKEN (when one is set). No secret.
+model VercelDeployment {
+  uid        String   @id
+  createdAt  DateTime
+  state      VercelDeployState
+  target     String?
+  url        String?
+  commitSha  String?
+  importedAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Console 3: Vercel's deploy states (its readyState values); anything new is stored as UNKNOWN.
+enum VercelDeployState {
+  QUEUED
+  INITIALIZING
+  BUILDING
+  READY
+  ERROR
+  CANCELED
+  UNKNOWN
+}
