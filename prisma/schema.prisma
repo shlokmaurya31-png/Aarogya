@@ -12261,6 +12261,8 @@ model DependentConsent {
   /// OWN_CODE: the code's hash and expiry (sent to the adult's own verified contact).
   codeHash          String?
   codeExpiresAt     DateTime?
+  /// Security wave 1: wrong tries at this code; the fifth voids it.
+  failedAttempts    Int @default(0)
   /// TWO_STAFF: the two staff who checked in person (different people, the same facility).
   firstStaffUserId  String?
   secondStaffUserId String?
@@ -12303,6 +12305,8 @@ model ParentalConsent {
   phoneLast4       String
   codeHash         String
   codeExpiresAt    DateTime
+  /// Security wave 1: wrong tries at this code; the fifth voids it.
+  failedAttempts   Int @default(0)
   confirmedAt      DateTime?
   declarationText  String
   createdAt        DateTime  @default(now())
@@ -12347,6 +12351,8 @@ model MemberClaim {
   contactValue          String?
   codeHash              String?
   codeExpiresAt         DateTime?
+  /// Security wave 1: wrong tries at this code; the fifth voids it.
+  failedAttempts        Int @default(0)
   verifiedByStaffUserId String?
   claimedUserId         String?
   createdAt             DateTime          @default(now())

@@ -40,6 +40,14 @@ export class BadRequestError extends Error {
  * authorization, not-found, conflict and concurrency failures must be
  * distinguishable by clients).
  */
+/** Too many tries: 429 with Retry-After (seconds). */
+export class TooManyRequestsError extends Error {
+  constructor(public retryAfterMs: number, message = "Too many tries. Please wait and try again.") {
+    super(message);
+    this.name = "TooManyRequestsError";
+  }
+}
+
 export class ConflictError extends Error {
   status = 409 as const;
   constructor(message = "This record changed concurrently. Refresh and try again.") {
@@ -138,6 +146,9 @@ export async function withApiErrors<T>(fn: () => Promise<T>): Promise<NextRespon
     }
     if (err instanceof NotFoundError) {
       return NextResponse.json({ error: err.message }, { status: 404 });
+    }
+    if (err instanceof TooManyRequestsError) {
+      return NextResponse.json({ error: err.message }, { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil(err.retryAfterMs / 1000))) } });
     }
     if (err instanceof BadRequestError) {
       return NextResponse.json({ error: err.message, ...err.details }, { status: 400 });

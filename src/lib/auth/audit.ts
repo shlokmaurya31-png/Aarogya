@@ -140,6 +140,7 @@ export type AuditEventType =
   | "household.dependent.documentReviewed"
   | "household.claim.inPerson"
   | "household.claim.completed"
+  | "household.code.voided"
   | "household.proxy.shared"
   | "person.account.closed"
   | "person.account.reopened"

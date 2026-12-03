@@ -12,6 +12,7 @@ import { personLanguage, queuePersonNotificationTx } from "@/lib/person/notifica
 import { messageText } from "@/lib/notifications/texts";
 import { grantEventTx } from "./grants";
 import { hashCode, requireManaged } from "./households";
+import { checkHouseholdCode } from "./codeAttempts";
 import { CODE_TTL_MINUTES, COMING_OF_AGE_NOTICE_DAYS, comingOfAge } from "./vocab";
 
 /**
@@ -102,7 +103,7 @@ export async function startClaimInPerson(staff: { userId: string; staffId: strin
 export async function completeClaim(claimId: string, code: unknown, account: { email: unknown; password: unknown }) {
   const claim = await prisma.memberClaim.findUnique({ where: { id: claimId } });
   if (!claim || claim.status !== "OPEN") throw new NotFoundError();
-  if (!claim.codeExpiresAt || claim.codeExpiresAt < new Date() || typeof code !== "string" || hashCode(code.trim()) !== claim.codeHash) throw new BadRequestError("That code isn't right or has expired.");
+  await checkHouseholdCode("memberClaim", claim, code, claim.personId);
   if (typeof account.email !== "string" || !account.email.includes("@")) throw new BadRequestError("An email is required for your login.");
   // OWASP ASVS V2.1 (src/lib/auth/passwordPolicy.ts).
   const weak = checkNewPassword(account.password, { email: typeof account.email === "string" ? account.email : null });

@@ -11,6 +11,7 @@ import { sendEmail } from "@/lib/email/send";
 import { isStaffInFacility } from "@/lib/auth/staffFacility";
 import { grantEventTx } from "./grants";
 import { hashCode, requireManaged } from "./households";
+import { checkHouseholdCode } from "./codeAttempts";
 import { CODE_TTL_MINUTES, LEGAL_DOCUMENT_KINDS } from "./vocab";
 
 /**
@@ -84,7 +85,7 @@ export async function confirmOwnCode(userId: string, consentId: string, code: un
   const c = await prisma.dependentConsent.findUnique({ where: { id: consentId } });
   if (!c || c.method !== "OWN_CODE" || c.status !== "PENDING") throw new NotFoundError();
   await requireManaged(userId, c.householdId);
-  if (!c.codeExpiresAt || c.codeExpiresAt < new Date() || typeof code !== "string" || hashCode(code.trim()) !== c.codeHash) throw new BadRequestError("That code isn't right or has expired.");
+  await checkHouseholdCode("dependentConsent", c, code, c.memberPersonId);
   await prisma.$transaction((tx) => confirmTx(tx, c.id, userId, {}));
   await recordAuditEvent("household.dependent.confirmed", userId, { consentId: c.id, method: "OWN_CODE" });
   return { status: "CONFIRMED" as const };

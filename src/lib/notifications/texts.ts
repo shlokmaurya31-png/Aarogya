@@ -33,6 +33,8 @@ export const TEMPLATE_KEYS = [
   "code.WORK_PHONE", "code.LINK", "code.MERGE", "code.MERGE.subject",
   "code.CHILD_ADD", "code.GUARDIAN_CHOICE", "code.DEPENDENT_CONSENT", "code.DEPENDENT_CONSENT.subject",
   "code.CLAIM", "code.CLAIM.subject",
+  // Security wave 1: a household code voided after too many wrong tries.
+  "code.ATTEMPTS", "code.ATTEMPTS.subject",
   // Flagship 2e: the account messages that were English only.
   "account.LINKED.subject", "account.LINKED.body", "account.UNLINKED.subject", "account.UNLINKED.body",
   "account.PHONE_CHANGED", "account.CLOSED.subject", "account.CLOSED.body",
@@ -404,7 +406,33 @@ export const TEMPLATES: Record<TemplateKey, Record<SupportedLanguage, string>> =
     ml: "നിങ്ങളുടെ Aarogya ആരോഗ്യ രേഖ ഏറ്റെടുക്കുക",
     or: "ଆପଣଙ୍କ Aarogya ସ୍ୱାସ୍ଥ୍ୟ ରେକର୍ଡର ଦାୟିତ୍ୱ ନିଅନ୍ତୁ",
     ur: "اپنا Aarogya صحت کا ریکارڈ سنبھالیں",
+  },  "code.ATTEMPTS": {
+    en: "Aarogya: a code sent for your health record was entered wrongly 5 times and no longer works. If this wasn't you, tell your hospital or our support team.",
+    hi: "Aarogya: आपके स्वास्थ्य रिकॉर्ड के लिए भेजा गया कोड 5 बार गलत डाला गया और अब काम नहीं करेगा। अगर यह आप नहीं थे, तो अपने अस्पताल या हमारी सहायता टीम को बताएं।",
+    mr: "Aarogya: तुमच्या आरोग्य नोंदीसाठी पाठवलेला कोड 5 वेळा चुकीचा टाकला गेला आणि आता तो चालणार नाही. हे तुम्ही केले नसेल, तर तुमच्या रुग्णालयाला किंवा आमच्या सहाय्य टीमला कळवा.",
+    ta: "Aarogya: உங்கள் சுகாதாரப் பதிவுக்காக அனுப்பப்பட்ட குறியீடு 5 முறை தவறாக உள்ளிடப்பட்டதால் இனி வேலை செய்யாது. இது நீங்கள் இல்லையென்றால், உங்கள் மருத்துவமனைக்கோ எங்கள் உதவிக் குழுவுக்கோ தெரிவிக்கவும்.",
+    bn: "Aarogya: আপনার স্বাস্থ্য রেকর্ডের জন্য পাঠানো কোডটি 5 বার ভুল দেওয়া হয়েছে, তাই এটি আর কাজ করবে না। এটি আপনি না হলে, আপনার হাসপাতাল বা আমাদের সহায়তা দলকে জানান।",
+    gu: "Aarogya: તમારા આરોગ્ય રેકોર્ડ માટે મોકલેલો કોડ 5 વાર ખોટો નાખવામાં આવ્યો, તેથી હવે તે કામ નહીં કરે. જો આ તમે ન હો, તો તમારી હોસ્પિટલ અથવા અમારી સહાય ટીમને જણાવો.",
+    te: "Aarogya: మీ ఆరోగ్య రికార్డు కోసం పంపిన కోడ్ 5 సార్లు తప్పుగా నమోదు చేయబడింది, కాబట్టి అది ఇక పనిచేయదు. ఇది మీరు కాకపోతే, మీ ఆసుపత్రికి లేదా మా సహాయ బృందానికి తెలియజేయండి.",
+    kn: "Aarogya: ನಿಮ್ಮ ಆರೋಗ್ಯ ದಾಖಲೆಗಾಗಿ ಕಳುಹಿಸಿದ ಕೋಡ್ ಅನ್ನು 5 ಬಾರಿ ತಪ್ಪಾಗಿ ನಮೂದಿಸಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಅದು ಇನ್ನು ಕೆಲಸ ಮಾಡುವುದಿಲ್ಲ. ಇದು ನೀವು ಅಲ್ಲದಿದ್ದರೆ, ನಿಮ್ಮ ಆಸ್ಪತ್ರೆಗೆ ಅಥವಾ ನಮ್ಮ ಸಹಾಯ ತಂಡಕ್ಕೆ ತಿಳಿಸಿ.",
+    ml: "Aarogya: നിങ്ങളുടെ ആരോഗ്യ രേഖയ്ക്കായി അയച്ച കോഡ് 5 തവണ തെറ്റായി നൽകിയതിനാൽ ഇനി അത് പ്രവർത്തിക്കില്ല. ഇത് നിങ്ങളല്ലെങ്കിൽ, നിങ്ങളുടെ ആശുപത്രിയെയോ ഞങ്ങളുടെ സഹായ സംഘത്തെയോ അറിയിക്കുക.",
+    or: "Aarogya: ଆପଣଙ୍କ ସ୍ୱାସ୍ଥ୍ୟ ରେକର୍ଡ ପାଇଁ ପଠାଯାଇଥିବା କୋଡ୍ 5 ଥର ଭୁଲ ଦିଆଗଲା, ତେଣୁ ଏହା ଆଉ କାମ କରିବ ନାହିଁ। ଏହା ଆପଣ ନୁହଁନ୍ତି ତେବେ, ଆପଣଙ୍କ ଡାକ୍ତରଖାନା କିମ୍ବା ଆମ ସହାୟତା ଦଳକୁ ଜଣାନ୍ତୁ।",
+    ur: "Aarogya: آپ کے صحت کے ریکارڈ کے لیے بھیجا گیا کوڈ 5 بار غلط درج کیا گیا، اس لیے اب یہ کام نہیں کرے گا۔ اگر یہ آپ نہیں تھے تو اپنے ہسپتال یا ہماری مدد ٹیم کو بتائیں۔",
   },
+  "code.ATTEMPTS.subject": {
+    en: "A code for your Aarogya health record no longer works",
+    hi: "आपके Aarogya स्वास्थ्य रिकॉर्ड का एक कोड अब काम नहीं करता",
+    mr: "तुमच्या Aarogya आरोग्य नोंदीचा एक कोड आता चालत नाही",
+    ta: "உங்கள் Aarogya சுகாதாரப் பதிவுக்கான ஒரு குறியீடு இனி வேலை செய்யாது",
+    bn: "আপনার Aarogya স্বাস্থ্য রেকর্ডের একটি কোড আর কাজ করে না",
+    gu: "તમારા Aarogya આરોગ્ય રેકોર્ડનો એક કોડ હવે કામ કરતો નથી",
+    te: "మీ Aarogya ఆరోగ్య రికార్డు కోసం ఒక కోడ్ ఇక పనిచేయదు",
+    kn: "ನಿಮ್ಮ Aarogya ಆರೋಗ್ಯ ದಾಖಲೆಯ ಒಂದು ಕೋಡ್ ಇನ್ನು ಕೆಲಸ ಮಾಡುವುದಿಲ್ಲ",
+    ml: "നിങ്ങളുടെ Aarogya ആരോഗ്യ രേഖയ്ക്കുള്ള ഒരു കോഡ് ഇനി പ്രവർത്തിക്കില്ല",
+    or: "ଆପଣଙ୍କ Aarogya ସ୍ୱାସ୍ଥ୍ୟ ରେକର୍ଡର ଏକ କୋଡ୍ ଆଉ କାମ କରୁନାହିଁ",
+    ur: "آپ کے Aarogya صحت کے ریکارڈ کا ایک کوڈ اب کام نہیں کرتا",
+  },
+
   "account.LINKED.subject": {
     en: "A hospital record was connected to your Aarogya account",
     hi: "आपके Aarogya खाते से एक अस्पताल रिकॉर्ड जोड़ा गया",
