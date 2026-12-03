@@ -11,11 +11,7 @@ import { allSwitches, SWITCH_KEYS } from "./switches";
  * metadata only: no clinical table's text is selected anywhere in this file, no patient name, and no secret (only
  * whether one is set). The canary crawl (scripts/verify-postgres-platform-console.ts) holds it to that.
  */
-const HOSPITAL_ROLES = ["HOSPITAL_ADMIN", "DOCTOR", "NURSE", "LAB_TECHNICIAN", "RADIOLOGY_TECH", "PHARMACIST", "BILLING_STAFF"] as const;
 const day = 86_400_000;
-const startOfDay = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-const startOfMonth = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
-const usd = (micro: number | bigint | null | undefined) => Number(micro ?? 0) / 1_000_000;
 
 // Console 2: the overview reads the rollups (metrics/screens.ts overviewData); the old person counts are gone.
 export async function hospitals() {
