@@ -56,13 +56,12 @@ async function signIn(browser: Browser, who: { email: string; secret: string }) 
 test.describe.configure({ mode: "serial" });
 let rare = "";
 test.beforeAll(() => { rare = hospitalStep<{ rare: string }>("console-metrics").rare; });
-// The console accounts are shared with platform-console.spec.ts, and each authenticator step is accepted once: let the
-// step this file last used run out, so the next file's first code is a fresh one (not refused as a replay).
-test.afterAll(async () => { await new Promise((r) => setTimeout(r, 30_000 - (Date.now() % 30_000) + 500)); });
+// These journeys sign in as console members of their own (fixture().console2): sign-in allows 5 authenticator codes per
+// account in 15 minutes, and the platform-console journeys need theirs.
 
 test("console 2: drill-down from an overview tile to a hospital's page", async ({ browser }) => {
   test.setTimeout(180_000);
-  const { context, page } = await signIn(browser, fixture().console.owner);
+  const { context, page } = await signIn(browser, fixture().console2.owner);
   await page.getByTestId("kpi-organisations").getByRole("link", { name: "Organisations" }).click();
   await page.waitForURL((u) => u.pathname === "/console/hospitals");
   const first = page.getByRole("table", { name: "Organisations" }).getByRole("link").first();
@@ -77,7 +76,7 @@ test("console 2: drill-down from an overview tile to a hospital's page", async (
 
 test("console 2: a pipeline lead is moved to pilot", async ({ browser }) => {
   test.setTimeout(180_000);
-  const { context, page } = await signIn(browser, fixture().console.owner);
+  const { context, page } = await signIn(browser, fixture().console2.owner);
   const lead = `Journey Hospital ${fixture().tag}`;
   await page.goto("/console/pipeline");
   const create = page.getByRole("form", { name: "Add lead" });
@@ -95,7 +94,7 @@ test("console 2: a pipeline lead is moved to pilot", async ({ browser }) => {
 
 test("console 2: a small group shows as <5", async ({ browser }) => {
   test.setTimeout(120_000);
-  const { context, page } = await signIn(browser, fixture().console.viewer);
+  const { context, page } = await signIn(browser, fixture().console2.viewer);
   await page.goto("/console/growth?range=today");
   const row = page.getByTestId("breakdown-app-language").getByRole("row", { name: new RegExp(rare) });
   await expect(row.locator('[data-suppressed="true"]')).toHaveText("<5");
@@ -105,7 +104,7 @@ test("console 2: a small group shows as <5", async ({ browser }) => {
 
 test("console 2: a CSV export asks for a reason, and the file is suppressed", async ({ browser }) => {
   test.setTimeout(120_000);
-  const { context, page } = await signIn(browser, fixture().console.viewer);
+  const { context, page } = await signIn(browser, fixture().console2.viewer);
   await page.goto("/console/growth?range=today");
   await page.getByRole("button", { name: "Export CSV" }).click();
   await page.getByLabel("Reason for the export").fill("Journey: weekly growth review");
@@ -122,7 +121,7 @@ test("console 2: a CSV export asks for a reason, and the file is suppressed", as
 test("console 2: an announcement to every hospital waits for a second approver", async ({ browser }) => {
   test.setTimeout(240_000);
   const f = fixture();
-  const owner = await signIn(browser, f.console.owner);
+  const owner = await signIn(browser, f.console2.owner);
   const title = `Journey announcement ${f.tag}`;
   await owner.page.goto("/console/comms");
   const draft = owner.page.getByRole("form", { name: "Save draft" });
@@ -133,13 +132,13 @@ test("console 2: an announcement to every hospital waits for a second approver",
   await expect(card).toContainText("Preview");
   const req = card.getByRole("form", { name: "Request sending to every hospital" });
   await req.getByLabel("Reason").fill("Journey: tell every hospital");
-  await req.getByLabel("Authenticator code").fill(await freshCode(f.console.owner.secret));
+  await req.getByLabel("Authenticator code").fill(await freshCode(f.console2.owner.secret));
   await req.getByRole("button", { name: "Request sending to every hospital" }).click();
   await expect(req.getByRole("status")).toContainText("waits for a second owner or admin");
-  const admin = await signIn(browser, f.console.admin);
+  const admin = await signIn(browser, f.console2.admin);
   await admin.page.goto("/console/approvals");
   const pending = admin.page.getByRole("row", { name: /ANNOUNCE_ALL/ }).first();
-  await pending.getByLabel("Authenticator code").fill(await freshCode(f.console.admin.secret));
+  await pending.getByLabel("Authenticator code").fill(await freshCode(f.console2.admin.secret));
   await pending.getByRole("button", { name: "Approve" }).click();
   await expect(admin.page.getByRole("row", { name: /ANNOUNCE_ALL/ })).toHaveCount(0);
   await owner.page.goto("/console/comms");
@@ -149,7 +148,7 @@ test("console 2: an announcement to every hospital waits for a second approver",
 
 test("console 2: a launch checklist item is updated", async ({ browser }) => {
   test.setTimeout(180_000);
-  const { context, page } = await signIn(browser, fixture().console.owner);
+  const { context, page } = await signIn(browser, fixture().console2.owner);
   await page.goto("/console/launch");
   await page.getByRole("button", { name: "Add missing items from the docs" }).click();
   const item = page.getByTestId("launch-status-item-1");
@@ -165,7 +164,7 @@ test("console 2: a launch checklist item is updated", async ({ browser }) => {
 
 test("console 2: a viewer sees every new screen and can change nothing", async ({ browser }) => {
   test.setTimeout(240_000);
-  const { context, page } = await signIn(browser, fixture().console.viewer);
+  const { context, page } = await signIn(browser, fixture().console2.viewer);
   for (const path of ["/console", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/ai", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
