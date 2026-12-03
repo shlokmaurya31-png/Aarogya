@@ -1,5 +1,6 @@
 import { dispatchPendingDomainEvents, type DispatchResult } from "@/lib/events/dispatcher";
 import { sweepMfaReminders } from "@/lib/auth/mfaReminders";
+import { purgeFailedSignIns } from "@/lib/auth/failedSignIns";
 import { purgeExpiredUploads } from "@/lib/patient/experience/resumableUpload";
 import { tickWorkflows, type TickResult } from "@/lib/workflows/engine";
 import { sweepMedicationSchedule, type SweepResult } from "@/lib/hospital/marSweep";
@@ -93,6 +94,8 @@ export interface RunTickResult {
   consoleActionsRun: number;
   /** Decision 3b: authenticator setup reminders queued and emailed. */
   mfaReminders: { created: number; emailed: number };
+  /** Decision 2b (Phase 8b): failed sign-in rows past their 90 days. */
+  failedSignInsPurged: number;
   durationMs: number;
   /** True when a batch limit was hit, i.e. there may be more work now. */
   moreWork: boolean;
@@ -150,6 +153,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   const sessionsSwept = Date.now() - started < budgetMs ? await sweepEndedSessions(opts.now ?? new Date()) : 0;
   const consoleActionsRun = Date.now() - started < budgetMs ? await runDueActions(opts.now ?? new Date()) : 0;
   const mfaReminders = Date.now() - started < budgetMs ? await sweepMfaReminders({ now: opts.now }) : { created: 0, emailed: 0 };
+  const failedSignInsPurged = Date.now() - started < budgetMs ? await purgeFailedSignIns(opts.now ?? new Date()) : 0;
 
   return {
     consumers,
@@ -173,6 +177,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     sessionsSwept,
     consoleActionsRun,
     mfaReminders,
+    failedSignInsPurged,
     durationMs: Date.now() - started,
     moreWork: events.claimed >= eventBatchSize || workflows.timersFired >= workflowBatchSize || workflows.instancesRun >= workflowBatchSize || mar.missed >= marBatchSize,
   };

@@ -6,6 +6,7 @@ import { loadActorMemberships } from "@/lib/auth/tenantContext";
 import { ConsoleError, may, type ConsoleActor } from "./access";
 import { consoleEvent, writeAuditRow, type ConsoleActionRecord, type ConsoleOutcome } from "./audit";
 import { emitDomainEvent } from "@/lib/events/emit";
+import { checkFacilityAiChange, writeFacilityAiSwitch } from "@/lib/ai/facilitySwitch";
 
 
 // The action's audit row and its event, in the same transaction (a private helper, so the emit rule sees the emit).
@@ -90,7 +91,15 @@ export async function resetHospitalAdminMfa(actor: ConsoleActor, userId: string,
   need(actor, "SUPPORT");
   await hospitalAdmin(userId);
   await act({ actor, action: "hospitalAdmin.mfaReset", targetType: "User", targetId: userId, reason: reasonOf(reason) }, (tx) =>
-    tx.user.update({ where: { id: userId }, data: { mfaTotpSecret: null, mfaTotpPending: null, mfaEnabledAt: null, mfaLastStep: null } }));
+    tx.user.update({ where: { id: userId }, data: { mfaTotpSecret: null, mfaTotpKeyVersion: null, mfaTotpPending: null, mfaTotpPendingKeyVersion: null, mfaEnabledAt: null, mfaLastStep: null } }));
+}
+
+// ── RAG Phase 8b, decision 2d: a facility's AI switch (console admins; on only while the platform-wide switch is on) ──
+export async function setFacilityAi(actor: ConsoleActor, facilityId: string, enabled: unknown, reason: unknown) {
+  need(actor, "CHANGE");
+  const c = await checkFacilityAiChange(facilityId, { enabled, reason });
+  await act({ actor, action: c.enabled ? "facility.ai.on" : "facility.ai.off", targetType: "Facility", targetId: facilityId, reason: c.reason },
+    (tx) => writeFacilityAiSwitch(tx, { facilityId, ...c, userId: actor.userId, via: "CONSOLE" }));
 }
 
 // ── Patient accounts (support): by exact id or full phone, a typed reason each time, no clinical content ──

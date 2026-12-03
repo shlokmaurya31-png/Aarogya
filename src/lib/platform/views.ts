@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { failedSignInSummary } from "@/lib/auth/failedSignIns";
 import { allSwitches, SWITCH_KEYS } from "./switches";
 
 /**
@@ -50,11 +51,13 @@ export async function hospitals() {
     select: { id: true, name: true, slug: true, status: true, createdAt: true, suspendedAt: true, deactivatedAt: true, facilities: { select: { id: true, name: true, timeZone: true, dataClassification: true } } },
   });
   const facilityIds = orgs.flatMap((o) => o.facilities.map((f) => f.id));
-  const [gateways, tz] = await Promise.all([
+  const [gateways, tz, aiSwitches] = await Promise.all([
     prisma.facilityPaymentGateway.findMany({ where: { facilityId: { in: facilityIds } }, select: { facilityId: true, enabled: true, mode: true } }),
     prisma.facilityTimeZoneChange.findMany({ where: { status: "REQUESTED" }, select: { id: true, facilityId: true, toTimeZone: true, requestedAt: true } }),
+    // RAG Phase 8b, decision 2d: facilities with AI turned off.
+    prisma.facilityAiSwitch.findMany({ where: { facilityId: { in: facilityIds } }, select: { facilityId: true, enabled: true, changedAt: true, changedVia: true } }),
   ]);
-  return { organizations: orgs.map((o) => ({ ...o, facilities: o.facilities.map((f) => ({ ...f, payments: gateways.find((g) => g.facilityId === f.id) ?? null })) })), timeZoneRequests: tz };
+  return { organizations: orgs.map((o) => ({ ...o, facilities: o.facilities.map((f) => ({ ...f, payments: gateways.find((g) => g.facilityId === f.id) ?? null, aiOn: aiSwitches.find((x) => x.facilityId === f.id)?.enabled ?? true })) })), timeZoneRequests: tz };
 }
 
 export async function doctorQueue() {
@@ -133,15 +136,18 @@ export async function health() {
 }
 
 export async function security(q: { action?: string; actor?: string } = {}) {
-  const [log, sessions, failed] = await Promise.all([
+  const [log, sessions, failed, failedSignIns] = await Promise.all([
     prisma.platformAuditLog.findMany({ where: { ...(q.action ? { action: { contains: q.action } } : {}), ...(q.actor ? { actorUserId: q.actor } : {}) }, orderBy: { at: "desc" }, take: 200 }),
     prisma.userSession.findMany({ where: { revokedAt: null, expiresAt: { gt: new Date() }, user: { platformMember: { isNot: null } } }, select: { id: true, device: true, createdAt: true, lastSeenAt: true, user: { select: { email: true } } } }),
     prisma.auditEvent.groupBy({ by: ["type"], where: { type: { in: ["security.mfa.failed", "platform.console.signInFailed", "platform.console.locked"] }, createdAt: { gte: new Date(Date.now() - 7 * day) } }, _count: true }),
+    // Decision 2b (Phase 8b): failed password sign-ins on every surface, and the alerts.
+    failedSignInSummary(),
   ]);
   const checklist = path.join(process.cwd(), "docs", "SECURITY_CHECKLIST.md");
   const asvs = existsSync(checklist) ? readFileSync(checklist, "utf8").match(/\| Pass \| (\d+) \|\n\| Fail \| (\d+) \|\n\| N\/A \| (\d+) \|/) : null;
   return {
     audit: log, consoleSessions: sessions.map((s) => ({ id: s.id, device: s.device, email: s.user.email, signedInAt: s.createdAt, lastActiveAt: s.lastSeenAt })),
+    failedSignIns,
     failures7d: Object.fromEntries(failed.map((f) => [f.type, f._count])),
     asvs: asvs ? { pass: Number(asvs[1]), fail: Number(asvs[2]), na: Number(asvs[3]) } : null,
   };

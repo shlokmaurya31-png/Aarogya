@@ -1,5 +1,6 @@
 import { cleanAnswerText } from "./sanitize";
 import { aiPaused } from "@/lib/platform/switches";
+import { FACILITY_AI_OFF_MESSAGE, facilityAiOff } from "@/lib/ai/facilitySwitch";
 import { subjectGate, traceAnswer } from "./subjectGate";
 import { prisma } from "@/lib/db";
 import { resolveEffectiveInternal } from "@/lib/config/resolver";
@@ -421,6 +422,8 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
 
   // RAG Phase 5, step 3f: the facility's daily token budget. Only a model call is refused; Tier 0 above never reaches here.
   if (actor.kind === "STAFF") {
+    // RAG Phase 8b, decision 2d: AI turned off for this facility refuses the model call; Tier 0 above still answered.
+    if (await facilityAiOff(actor.facilityId)) throw new AskError(503, "FACILITY_AI_OFF", FACILITY_AI_OFF_MESSAGE);
     try {
       await assertTokenBudget(actor.facilityId);
     } catch (err) {

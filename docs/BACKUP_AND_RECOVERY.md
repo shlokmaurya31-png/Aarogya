@@ -11,7 +11,7 @@ RAG Phase 8a. What is backed up, how it comes back, in what order, and how fast.
 | **RPO** (data we may lose) | **≤ 5 minutes** with point-in-time recovery (PITR) on; ≤ 24 hours if only daily backups | A clinical record written and lost is a patient-safety problem; PITR is required before real data. |
 | **RTO** (time to working again) | **≤ 4 hours** for a full database restore; ≤ 1 hour for a bad deploy (roll back the app, no restore) | A hospital falls back to paper and the ward tablets' offline mode in the meantime (offline packs last 1–12 hours per facility). |
 | Storage objects | RPO ≤ 24 hours (nightly copy), see §3 | Supabase's database backups do not include Storage objects. |
-| Keys | No loss, ever | A lost `AUTH_SECRET` cannot be recovered by any backup: see §4. |
+| Keys | No loss, ever | A lost `MFA_ENCRYPTION_KEY` version cannot be recovered by any backup: see §4. |
 
 Real data stays off until PITR is on and one restore has been rehearsed on staging ([PRE_LAUNCH_CHECKLIST.md](PRE_LAUNCH_CHECKLIST.md)).
 
@@ -49,7 +49,8 @@ No backup contains these. Each lives in the deployment's environment (Vercel pro
 
 | Key | If lost | If leaked | Rotation |
 |---|---|---|---|
-| `AUTH_SECRET` | Every session ends; **every authenticator app stops working** (the TOTP secrets are encrypted under a key derived from it: `src/lib/auth/totp.ts`); password-reset links stop working. Nothing in a backup brings it back. | Sessions and reset links can be forged: rotate at once. | See [RUNBOOK.md](RUNBOOK.md) §5: rotating it signs everyone out and requires every authenticator to be set up again. |
+| `AUTH_SECRET` | Every session ends; password-reset links stop working. Authenticators are unaffected (RAG Phase 8b), except any still on the legacy key until `mfa:rekey` moves them. | Sessions and reset links can be forged: rotate at once. | [RUNBOOK.md](RUNBOOK.md) §5: signs everyone out. |
+| `MFA_ENCRYPTION_KEY_<n>` | Every authenticator sealed with that version stops working (those people re-enrol). | Authenticator secrets can be decrypted from a database copy: rotate and `mfa:rekey`. | [RUNBOOK.md](RUNBOOK.md) §5: add the new version, rekey, then remove the old. |
 | `CRON_SECRET` | The tick stops (background work queues up; nothing is lost). | Anyone can trigger ticks (bounded, idempotent work). | Change it in Vercel and in pg_cron's job together. |
 | `SCAN_SHARE_QR_SECRET` | Existing share QR codes stop verifying. | QR links can be forged. | New codes after rotation; old ones are refused. |
 | `STORAGE_S3_*` | No uploads or downloads. | Bucket contents exposed. | New keys in Supabase; revoke the old. |
@@ -60,7 +61,7 @@ No backup contains these. Each lives in the deployment's environment (Vercel pro
 
 ## 5. Restore order (a full loss)
 
-1. **Keys first**: from the password manager into a new Vercel environment. Without `AUTH_SECRET` the authenticator apps are gone (§4).
+1. **Keys first**: from the password manager into a new Vercel environment. Without the `MFA_ENCRYPTION_KEY` versions in use, the authenticator apps are gone (§4).
 2. **Database**: §2, to the chosen point.
 3. **Migrations**: the live release's `prisma migrate deploy`.
 4. **Storage objects**: §3.

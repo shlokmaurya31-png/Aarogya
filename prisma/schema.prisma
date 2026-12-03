@@ -120,10 +120,14 @@ model User {
   /// the person can see, one device signed out). See src/lib/auth/session.ts.
   sessions         UserSession[]
   /// RAG Phase 7b (OWASP ASVS V2.7/V2.8): an authenticator app (TOTP, RFC 6238) as a second sign-in factor. The secret
-  /// is encrypted at rest (AES-256-GCM, a key derived from AUTH_SECRET for this purpose only); never returned after
+  /// is encrypted at rest (AES-256-GCM, MFA_ENCRYPTION_KEY since RAG Phase 8b; see mfaTotpKeyVersion); never returned after
   /// enrolment. The last time step used, so a code is accepted only once.
   mfaTotpSecret    String?
   mfaTotpPending   String?
+  /// RAG Phase 8b, decision 2a: the MFA_ENCRYPTION_KEY version that sealed mfaTotpSecret / mfaTotpPending (null: the
+  /// legacy AUTH_SECRET-derived key, until npm run mfa:rekey moves it).
+  mfaTotpKeyVersion        Int?
+  mfaTotpPendingKeyVersion Int?
   mfaEnabledAt     DateTime?
   mfaLastStep      Int?
   /// Decision 2a: when this account's role first had to have an authenticator (its first sign-in after the rule): it
@@ -1038,6 +1042,8 @@ model Facility {
   timeZone         String         @default("Asia/Kolkata")
   /// Flagship 2, step 5: how long an offline ward pack (and its dose leases) lasts, in hours (1–12; decided 4).
   offlinePackHours Int            @default(4)
+  /// RAG Phase 8b, decision 2d: AI turned off for this facility (no row: on).
+  aiSwitch         FacilityAiSwitch?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @default(now()) @updatedAt
   suspendedAt      DateTime?
@@ -13473,4 +13479,36 @@ model WardOfflineVerifier {
   replacedAt    DateTime?
 
   @@index([deviceId, userId])
+}
+
+/// RAG Phase 8b, decision 2b: one row per failed password sign-in, on every surface (APP: the main sign-in; CONSOLE: the
+/// same sign-in on the console's host, or a console account; WARD: a ward tablet's unlock or offline-unlock set-up).
+/// The account only when one matched; never the attempted password or any part of it, and not the identifier typed
+/// when no account matched (it may be a password typed in the wrong box). Kept 90 days (the tick purges older rows).
+/// Read by the console's Security screen and its alerts (docs/MONITORING.md).
+model FailedSignIn {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  surface   String // APP | CONSOLE | WARD (CHECK constraint)
+  reason    String // UNKNOWN_ACCOUNT | WRONG_PASSWORD | ACCOUNT_LOCKED | RATE_LIMITED (CHECK constraint)
+  userId    String?
+  ip        String
+  userAgent String?
+
+  @@index([at])
+  @@index([userId, at])
+  @@index([ip, at])
+}
+
+/// RAG Phase 8b, decision 2d: AI on or off for one facility. Off at once (the hospital admin, or console admins); back
+/// on only while the platform-wide AI switch is on (not paused, not in maintenance). Every change is audited and
+/// emits FacilityAiSwitchChanged. Off: staff AI that needs a model is refused; answers that need none still work.
+model FacilityAiSwitch {
+  facility        Facility @relation(fields: [facilityId], references: [id])
+  facilityId      String   @id
+  enabled         Boolean
+  reason          String
+  changedByUserId String
+  changedVia      String // HOSPITAL_ADMIN | CONSOLE (CHECK constraint)
+  changedAt       DateTime @default(now())
 }

@@ -17,7 +17,7 @@ No new services: the numbers come from the app's own tables (shown in the consol
 | **AI budgets hit**: per-facility and per-person daily token budgets | rising share of refusals | — | `AiInteraction` refusals (console AI page) | Either real demand (raise the budget) or abuse. |
 | **Failed console sign-ins and lockouts** | ≥ 5 in an hour | any lockout | Console → Security (`platform.console.signInFailed`, `platform.console.locked`, 7 days) | The console is the most privileged surface. |
 | **Failed authenticator codes** | ≥ 20 in an hour | ≥ 100 in an hour | Console → Security (`security.mfa.failed`) | Someone has passwords and is guessing codes. |
-| **Failed password sign-ins** (main app) | — | — | **Not recorded yet**: only the rate limiter (429s in Vercel logs) | Gap: add an audit type for failed sign-ins (by account, no password) before launch. |
+| **Failed password sign-ins** (app, console, ward tablets) | ≥ 5 per account or ≥ 20 per address in 15 min (shown as an alert) | the same, sustained over an hour | Console → Security (`FailedSignIn`: surface, reason, account if known, address, user agent; never the password; kept 90 days) | Password guessing or credential stuffing. Decision 2b (RAG Phase 8b). |
 | **Database size and connections** | > 70% of plan | > 85% | Console → System health (`databaseBytes`); Supabase → Reports | Plan limits; the pooler's connection cap. |
 | **Backups** | newest daily backup > 26 h old; PITR off | PITR off on production | Supabase → Database → Backups | RPO ([BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md)). |
 | **Storage copy** | nightly copy didn't run | two nights missed | The sync job's own log | Storage isn't in the database backups. |

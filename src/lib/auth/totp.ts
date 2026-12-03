@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { openMfaSecret, sealMfaSecret } from "./mfaKeys";
 import { prisma } from "@/lib/db";
 import { recordAuditEvent } from "./audit";
 import { notifyCredentialChange } from "./credentialNotice";
@@ -9,7 +10,8 @@ import { notifyCredentialChange } from "./credentialNotice";
  *
  *   V2.8.1  a code lives for one step (±1 for drift)
  *   V2.8.3  the shared secret: 160 random bits (CSPRNG), encrypted at rest with AES-256-GCM under a key derived from
- *           AUTH_SECRET for this purpose only (HKDF-SHA256, "aarogya-mfa-totp-v1"); returned once, at enrolment
+ *           MFA_ENCRYPTION_KEY_<version> (RAG Phase 8b, src/lib/auth/mfaKeys.ts; the row stores the version), no longer
+ *           derived from AUTH_SECRET; returned once, at enrolment
  *   V2.8.4  a code is accepted once: the last step used is kept, and an equal or earlier step is refused
  *   V2.8.5  a reused or wrong code is logged (audit, no code)
  *   V2.8.6  the person can remove the factor, after entering their password and a current code
@@ -58,51 +60,34 @@ export function matchStep(secret: Buffer, code: string, now = Date.now()): numbe
   return found;
 }
 
-function key(): Buffer {
-  const s = process.env.AUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET is not configured.");
-  return Buffer.from(hkdfSync("sha256", s, "aarogya", "aarogya-mfa-totp-v1", 32));
-}
-function seal(secret: Buffer): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key(), iv);
-  const body = Buffer.concat([c.update(secret), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64");
-}
-function unseal(sealed: string): Buffer {
-  const buf = Buffer.from(sealed, "base64");
-  const d = createDecipheriv("aes-256-gcm", key(), buf.subarray(0, 12));
-  d.setAuthTag(buf.subarray(12, 28));
-  return Buffer.concat([d.update(buf.subarray(28)), d.final()]);
-}
-
 /** Start enrolment: a new secret, kept pending until a code from the app confirms it. Returned once. */
 export async function beginTotpEnrolment(userId: string): Promise<{ secret: string; otpauthUri: string }> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, mfaEnabledAt: true } });
   if (user.mfaEnabledAt) throw new TotpError("ALREADY_ENABLED");
   const raw = randomBytes(20);
-  await prisma.user.update({ where: { id: userId }, data: { mfaTotpPending: seal(raw) } });
+  const sealed = sealMfaSecret(raw);
+  await prisma.user.update({ where: { id: userId }, data: { mfaTotpPending: sealed.sealed, mfaTotpPendingKeyVersion: sealed.version } });
   const secret = base32Encode(raw);
   return { secret, otpauthUri: `otpauth://totp/Aarogya:${encodeURIComponent(user.email)}?secret=${secret}&issuer=Aarogya&algorithm=SHA1&digits=6&period=30` };
 }
 
 /** Finish enrolment with a code from the app. */
 export async function confirmTotpEnrolment(userId: string, code: string): Promise<void> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { mfaTotpPending: true, mfaEnabledAt: true } });
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { mfaTotpPending: true, mfaTotpPendingKeyVersion: true, mfaEnabledAt: true } });
   if (user.mfaEnabledAt) throw new TotpError("ALREADY_ENABLED");
   if (!user.mfaTotpPending) throw new TotpError("NO_PENDING");
-  const step = matchStep(unseal(user.mfaTotpPending), code);
+  const step = matchStep(openMfaSecret(user.mfaTotpPending, user.mfaTotpPendingKeyVersion), code);
   if (step === null) { await recordAuditEvent("security.mfa.failed", userId, { during: "enrolment" }); throw new TotpError("INVALID_CODE"); }
-  await prisma.user.update({ where: { id: userId }, data: { mfaTotpSecret: user.mfaTotpPending, mfaTotpPending: null, mfaEnabledAt: new Date(), mfaLastStep: step } });
+  await prisma.user.update({ where: { id: userId }, data: { mfaTotpSecret: user.mfaTotpPending, mfaTotpKeyVersion: user.mfaTotpPendingKeyVersion, mfaTotpPending: null, mfaTotpPendingKeyVersion: null, mfaEnabledAt: new Date(), mfaLastStep: step } });
   await recordAuditEvent("security.mfa.enabled", userId, { factor: "TOTP" });
   await notifyCredentialChange(userId, "MFA_ENABLED");
 }
 
 /** Check a sign-in code: once per step (a replay, or an earlier step, is refused). */
 export async function verifyTotp(userId: string, code: string): Promise<boolean> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { mfaTotpSecret: true, mfaEnabledAt: true, mfaLastStep: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { mfaTotpSecret: true, mfaTotpKeyVersion: true, mfaEnabledAt: true, mfaLastStep: true } });
   if (!user?.mfaEnabledAt || !user.mfaTotpSecret) return false;
-  const step = matchStep(unseal(user.mfaTotpSecret), code);
+  const step = matchStep(openMfaSecret(user.mfaTotpSecret, user.mfaTotpKeyVersion), code);
   if (step === null || (user.mfaLastStep !== null && step <= user.mfaLastStep)) {
     await recordAuditEvent("security.mfa.failed", userId, { during: "sign-in", replay: step !== null });
     return false;
@@ -115,7 +100,7 @@ export async function verifyTotp(userId: string, code: string): Promise<boolean>
 /** Remove the factor (the caller has checked the password); a current code is required too. */
 export async function disableTotp(userId: string, code: string): Promise<void> {
   if (!(await verifyTotp(userId, code))) throw new TotpError("INVALID_CODE");
-  await prisma.user.update({ where: { id: userId }, data: { mfaTotpSecret: null, mfaTotpPending: null, mfaEnabledAt: null, mfaLastStep: null } });
+  await prisma.user.update({ where: { id: userId }, data: { mfaTotpSecret: null, mfaTotpKeyVersion: null, mfaTotpPending: null, mfaTotpPendingKeyVersion: null, mfaEnabledAt: null, mfaLastStep: null } });
   await recordAuditEvent("security.mfa.disabled", userId, { factor: "TOTP" });
   await notifyCredentialChange(userId, "MFA_DISABLED");
 }

@@ -50,6 +50,8 @@ export type AuditEventType =
   | "platform.ai-language.switch-changed"
   | "platform.clinical-sign-off.revoked"
   | "hospital.offline.ward-mode.changed"
+  // RAG Phase 8b, decision 2d: the per-facility AI switch.
+  | "hospital.ai.facility-switch.changed"
   // Flagship 4b — the charge nurse's queue: each resolution and confirmation with its reason.
   | "hospital.offline.conflict.resolved"
   | "hospital.offline.lease.override.confirmed"
@@ -552,6 +554,8 @@ export type AuditEventType =
   | "security.mfa.failed"
   // Decision 3b: an authenticator setup reminder queued (7 days or 1 day before it is required).
   | "security.mfa.reminderQueued"
+  // RAG Phase 8b, decision 2a: authenticator secrets moved to a new MFA_ENCRYPTION_KEY version (counts only).
+  | "security.mfa.rekeyed"
   // Platform console: failed console sign-ins and the lockout.
   | "platform.console.signInFailed"
   | "platform.console.locked"
