@@ -12,7 +12,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { contractRefusal, contractReport, runProviderContract, type Transport } from "../src/lib/ai/contract/realContract";
+import { contractRefusal, contractReport, runProviderContract, type Transport } from "./lib/providerContract/realContract";
 
 const ROOT = path.resolve(__dirname, "..");
 

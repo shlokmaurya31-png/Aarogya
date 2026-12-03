@@ -14,8 +14,8 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { contractRefusal } from "../src/lib/ai/contract/realContract";
-import { runPhase8, type Phase8Transport, type Runner } from "../src/lib/ai/contract/phase8Plan";
+import { contractRefusal } from "./lib/providerContract/realContract";
+import { runPhase8, type Phase8Transport, type Runner } from "./lib/providerContract/phase8Plan";
 
 const ROOT = path.resolve(__dirname, "..");
 const LEDGER = path.join(ROOT, "eval", "rag", "real-runs.json");

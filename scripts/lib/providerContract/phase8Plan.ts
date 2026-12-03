@@ -5,8 +5,9 @@
  *
  *   1 contract     provider:contract:real (every request shape against the real APIs)
  *   2 eval         eval:rag:real, then eval:rag:indic (real answers, embeddings and reranker on the synthetic set)
- *   3 sealed       the phase8 sealed split, ONCE (eval:rag:sealed --phase 8 --split phase8). REAL TRANSPORT ONLY: never
- *                  on mocks, so a test of this harness can't spend or read it
+ *   3 held-out     the Phase 8 held-out split, ONCE (npm run phase8:sealed, defined in package.json: only
+ *                  scripts/eval-rag-sealed.ts reads a held-out split). REAL TRANSPORT ONLY: never on mocks, so a test of
+ *                  this harness can't spend or read it
  *   4 embeddings   the Indic benchmark with vectors made on Mumbai hardware (PHASE8_VECTORS: comma-separated files from
  *                  scripts/indic-embed.py on that machine); without them the step is PENDING and the run stops there
  *   5 tokens       bench:rag:tokens (the estimate), compared by the caller with what the providers counted in step 2
@@ -24,7 +25,7 @@ export interface Phase8Step { step: number; name: string; commands: (t: Phase8Tr
 export const PHASE8_STEPS: Phase8Step[] = [
   { step: 1, name: "provider contract against the real API", commands: (t) => [["npm", "run", "provider:contract:real", ...(t === "mock" ? ["--", "--mock"] : [])]] },
   { step: 2, name: "eval:rag and eval:rag:indic with real models", commands: (t) => (t === "real" ? [["npm", "run", "eval:rag:real"], ["npm", "run", "eval:rag:indic"]] : [["npm", "run", "eval:rag"], ["npm", "run", "eval:rag:indic"]]) },
-  { step: 3, name: "the phase8 sealed split, once", commands: (t) => (t === "real" ? [["npm", "run", "eval:rag:sealed", "--", "--phase", "8", "--split", "phase8"]] : { skipped: "real providers only: the sealed split is spent once, on the real run, and never on mocks" }) },
+  { step: 3, name: "the Phase 8 held-out split, once", commands: (t) => (t === "real" ? [["npm", "run", "phase8:sealed"]] : { skipped: "real providers only: a held-out split is spent once, on the real run, and never on mocks" }) },
   {
     step: 4, name: "the embedding comparison on Mumbai hardware",
     commands: (t, env) => {

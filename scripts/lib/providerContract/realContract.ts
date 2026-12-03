@@ -1,13 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { AI_MODES } from "@/lib/rag/modes";
-import { aiModel } from "@/lib/ai/models";
-import { requestShapeProblems } from "@/lib/ai/modelCapabilities";
-import { claudeRecordAnswer } from "@/lib/ai/record/claude";
-import { issueAiPermit } from "@/lib/ai/record/permit";
-import { ClaudeDocumentClient, claudeExtraction, claudeOcr, claudeTagging, claudeTranslation } from "@/lib/ai/documents/claude";
-import { issuePermit } from "@/lib/ai/documents/permit";
-import { voyageEmbeddings, VOYAGE_DEFAULTS } from "@/lib/ai/embeddings/voyage";
-import { realDataEnabled } from "@/lib/ai/dataPolicy";
+import { AI_MODES } from "../../../src/lib/rag/modes";
+import { aiModel } from "../../../src/lib/ai/models";
+import { requestShapeProblems } from "../../../src/lib/ai/modelCapabilities";
+import { claudeRecordAnswer } from "../../../src/lib/ai/record/claude";
+import { issueAiPermit } from "../../../src/lib/ai/record/permit";
+import { ClaudeDocumentClient, claudeExtraction, claudeOcr, claudeTagging, claudeTranslation } from "../../../src/lib/ai/documents/claude";
+import { issuePermit } from "../../../src/lib/ai/documents/permit";
+import { voyageEmbeddings, VOYAGE_DEFAULTS } from "../../../src/lib/ai/embeddings/voyage";
+import { realDataEnabled } from "../../../src/lib/ai/dataPolicy";
 
 /**
  * The provider contract test's real-API mode (docs/PHASE8_REAL_PROVIDER_PLAN.md, step 1).

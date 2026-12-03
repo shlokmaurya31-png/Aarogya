@@ -49,6 +49,7 @@
     "eval:rag:sealed": "tsx scripts/eval-rag-sealed.ts",
     "provider:contract:real": "tsx scripts/provider-contract-real.ts",
     "phase8:real": "tsx scripts/phase8-real.ts",
+    "phase8:sealed": "tsx scripts/eval-rag-sealed.ts --phase 8 --split phase8",
     "bench:rag:tokens": "tsx scripts/bench-rag-tokens.ts",
     "security:audit": "tsx scripts/check-npm-audit.ts",
     "security:secrets": "tsx scripts/scan-secrets.ts",

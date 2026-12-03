@@ -29,7 +29,7 @@ RAG Phase 8a. Everything in Phase 8 that needs no real provider keys and no stag
 
 ## 3. `phase8.json`, once
 
-**What:** `npm run eval:rag:sealed -- --phase 8 --split phase8`. Sealed in Phase 7b (sha-256 recorded in [RAG_INDIC_BENCHMARK.md](RAG_INDIC_BENCHMARK.md)), held for the first real-provider run, **never run or read before**. The script refuses a second run and records the result in the ledger.
+**What:** `npm run phase8:sealed` (that is, `eval:rag:sealed -- --phase 8 --split phase8`). Sealed in Phase 7b (sha-256 recorded in [RAG_INDIC_BENCHMARK.md](RAG_INDIC_BENCHMARK.md)), held for the first real-provider run, **never run or read before**. The script refuses a second run and records the result in the ledger.
 
 **Only after steps 1 and 2 pass**, and after any tuning on the dev split is finished: the split is the honest number for the real system, and it can be spent only once.
 
