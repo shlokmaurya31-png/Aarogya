@@ -245,6 +245,7 @@ Each tile shows the period's value, the previous period's value and the change.
 | `FeatureFlag`, `FacilityFeature` | Per-hospital rollout. Flags marked dangerous keep the two-person rule. |
 | `CostEntry` | Monthly cost by component, entered or imported by owners. AI cost comes from the rollup. |
 | `ConsoleSavedView` | A member's saved views. |
+| `VercelDeployment` (Console 3) | Vercel deploy history, imported on the hourly job with a read-only token: id, state, target, URL, commit. No secret; the token is never stored (RUNBOOK §9). |
 
 Every change to these is a console action: role-checked, written to the append-only audit log, with its event.
 
@@ -307,6 +308,7 @@ Every change to these is a console action: role-checked, written to the append-o
   - database size and growth; storage used;
   - outbox backlog per lane; p95 latency and error trends (imported);
   - deploy history; the last restore drill.
+  - Console 3: deploy history, errors per hour and p95 latency per hour are imported from Vercel on the hourly rollup job, only when a read-only `VERCEL_TOKEN` and `VERCEL_PROJECT_ID` are set (RUNBOOK §9); until then the screen says "pending: no Vercel token". The import is tested against a mocked API (`verify-postgres-vercel-import`); its errors/latency endpoint is the one to confirm on the first real run.
 - **j. Support:**
   - tickets with status, owner, SLA ageing, linked hospital and tags;
   - patient tickets show account status only.
