@@ -140,3 +140,14 @@ When staging exists:
 3. Check: as `aarogya_app`, `CREATE TABLE x (id int)` is refused, and `UPDATE "AuditEvent" …` is refused by its trigger.
 
 The append-only tables (`AuditEvent`, `PersonAccessLogEntry`, `RecordAccessLog`, `PlatformAuditLog`) refuse updates, deletes and truncation for every role, the owner included, with two narrow exceptions written into their triggers: a deleted user, facility, patient or organisation clears its link (`ON DELETE SET NULL`), and an account closure's erasure (which keeps an `AccessHistoryTombstone`) removes that person's access history. A store outside the database (write-once, hash-chained) is the remaining step, tracked in the pre-launch checklist.
+
+## 12. Passkeys and security keys (console owners and admins)
+
+Single-owner mode (PLATFORM_CONSOLE_DESIGN.md §16) needs a passkey or hardware security key, a fresh authenticator code and a 1-hour wait for its dangerous actions.
+
+- **Enrol at least two keys** (Settings → Security keys): one you carry, one kept safe (a hardware key in the office safe, or a passkey in a second password manager). Adding a key needs a fresh authenticator code.
+- **A key is lost or stolen:** from a session on another key's device, Settings → Security keys → Revoke (with an authenticator code). Then check Approvals for anything pending that you didn't request, and cancel it.
+- **Every key is lost, but you have your authenticator:** sign in (password and authenticator), add a new key (authenticator code). An attacker with only your password can't do this. An attacker with your authenticator too still faces the 1-hour wait and the emails, so watch your inbox and Approvals.
+- **Every key and the authenticator are lost** (single owner): there is no web route. Two company directors reset the account at the database: revoke the passkeys (`UPDATE "PlatformPasskey" SET "revokedAt" = now() WHERE "userId" = …`) and clear the authenticator so the owner re-enrols at next sign-in. Record it as an incident, with both names.
+- **An email says an action ran or was requested and it wasn't you:** sign in, cancel anything pending in Approvals, revoke your keys, rotate your password and authenticator, and open an incident.
+- **With two or more owners or admins** the two-person rule applies, and a second owner can revoke the lost member's keys by removing and re-adding the member.
