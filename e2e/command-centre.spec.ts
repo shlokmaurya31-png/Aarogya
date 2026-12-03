@@ -86,6 +86,7 @@ test("1. the owner customises the home dashboard", async () => {
 test("2. the command palette jumps to a hospital", async () => {
   const { page } = owner;
   await page.goto("/console");
+  await page.locator("[data-console][data-ready]").waitFor(); // the shortcut listener is attached once the shell is mounted
   await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
   const palette = page.getByTestId("command-palette");
   await expect(palette).toBeVisible();

@@ -43,6 +43,8 @@ export function Shell({ me, prefs, notices, views, demoAlert, children }: {
     return () => clearTimeout(t);
   }, [pathname, current]);
 
+  // Interactive from here on (the keyboard shortcuts are attached): tests and tools wait for this mark.
+  useEffect(() => { document.querySelector("[data-console]")?.setAttribute("data-ready", "1"); }, []);
   useEffect(() => {
     let g = false;
     const onKey = (e: KeyboardEvent) => {
