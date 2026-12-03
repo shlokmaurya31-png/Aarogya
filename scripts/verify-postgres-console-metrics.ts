@@ -9,10 +9,13 @@
  *       in every CSV export; no exported breakdown cell is 1 to 4; no breakdown with a total has exactly one hidden cell
  *   R5  an export needs a reason and is recorded in the console's audit log with its event; without one it's refused
  *   R6  the console's metrics screens answer within the perf budget (300 ms p95 over 5 requests) on this database
+ *   R7  weekly cohorts (Console 3): a cohort of 6 sign-ups with 5 active in week 1 shows 5 (83%); a cohort of 3 with 2
+ *       active shows <5 and no percentage, on the screen and in the export; staff activity holds only week and hospital
  *
  * Usage: through `npm run verify:all`.
  */
 import "./lib/gateBootstrap";
+import { createHash } from "node:crypto";
 import { prisma } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
@@ -39,6 +42,23 @@ async function main() {
     const reg = await registerPatientAccount({ facilityId: "fac-amc-pune", fullName: `Metrics Rare ${i} ${tag}`, email: `cm-rare-${i}-${tag}@verify.aarogya`, passwordHash: "x", sex: "F", dob: new Date("1990-01-01") });
     if (reg.status === "LINKED_NEW") { const pid = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId; await prisma.person.update({ where: { id: pid }, data: { preferredLanguage: RARE, dataClassification: "SYNTHETIC" } }); }
   }
+
+  // R7 fixtures: two sign-up cohorts 10 and 11 weeks back (weeks nobody else signed up in), with week-1 sessions.
+  const { weekStart } = await import("../src/lib/platform/metrics/definitions");
+  const cohortA = new Date(weekStart(new Date(Date.now() - 10 * 7 * 86_400_000)).getTime() + 3_600_000);
+  const cohortB = new Date(weekStart(new Date(Date.now() - 11 * 7 * 86_400_000)).getTime() + 3_600_000);
+  const makeCohort = async (at: Date, size: number, active: number, label: string) => {
+    for (let i = 0; i < size; i++) {
+      const reg = await registerPatientAccount({ facilityId: "fac-amc-pune", fullName: `Cohort ${label} ${i} ${tag}`, email: `cm-coh-${label}-${i}-${tag}@verify.aarogya`, passwordHash: "x", sex: "M", dob: new Date("1985-01-01") });
+      if (reg.status !== "LINKED_NEW") continue;
+      await prisma.personAccount.updateMany({ where: { userId: reg.userId }, data: { createdAt: at } });
+      if (i < active) await prisma.userSession.create({ data: { userId: reg.userId, tokenHash: createHash("sha256").update(`cohort-${label}-${i}-${tag}`).digest("hex"), expiresAt: new Date(at.getTime() + 8 * 86_400_000), createdAt: new Date(at.getTime() + 7 * 86_400_000), lastSeenAt: new Date(at.getTime() + 7 * 86_400_000 + 3_600_000) } });
+    }
+  };
+  await makeCohort(cohortA, 6, 5, "a");
+  await makeCohort(cohortB, 3, 2, "b");
+  const weekA = new Date(weekStart(cohortA).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+  const weekB = new Date(weekStart(cohortB).getTime() + 330 * 60_000).toISOString().slice(0, 10);
 
   // ── R1 ──
   await rollupRecent(new Date());
@@ -100,6 +120,19 @@ async function main() {
     const log = await prisma.platformAuditLog.count({ where: { action: "export.csv", actorUserId: u.id, at: { gte: t0 } } });
     const ev = await prisma.domainEventOutbox.count({ where: { eventType: "PlatformActionRecorded", actorUserId: u.id, occurredAt: { gte: t0 } } });
     report("R5: an export needs a reason (refused without), and is recorded in the console's audit log with its event", noReason === 400 && ok === 200 && log === 1 && ev === 1, `no reason ${noReason}, with ${ok}, audit ${log}, events ${ev}`);
+
+    // ── R7 ──
+    const g = await (await get("/console/growth?range=90d")).text();
+    const rowOf = (w: string) => (g.match(new RegExp(`<tr><th scope="row"[^>]*>${w}</th>(.*?)</tr>`)) ?? [])[1] ?? "";
+    const a7 = rowOf(weekA), b7 = rowOf(weekB);
+    const aOk = />6</.test(a7) && /83% \(5\)/.test(a7);
+    const bOk = />&lt;5</.test(b7) && /— \(&lt;5\)/.test(b7) && !/%/.test(b7);
+    const csvG = await (await fetch(`${base}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ view: "growth", query: "range=90d", reason: "Gate: cohorts in the export" }) })).text();
+    const csvOk = csvG.includes(`cohorts,${weekA} W1,5,83%`) && csvG.includes(`cohorts,${weekB} size,<5`) && csvG.includes(`cohorts,${weekB} W1,<5,—`);
+    const staffDims = await prisma.platformMetricDaily.findMany({ where: { metric: "staff.weeklyActive" }, select: { dims: true }, take: 200 });
+    const staffOk = staffDims.every((x) => Object.keys(x.dims as object).sort().join() === "organizationId,role,week");
+    report("R7: cohorts: 6 sign-ups with 5 back in week 1 show 5 (83%); 3 with 2 show <5 and no percentage, on screen and in the export; staff activity has only week and hospital",
+      aOk && bOk && csvOk && staffOk, `cohort A ${aOk}, cohort B ${bOk}, export ${csvOk}, staff dims ${staffOk}`);
 
     // ── R6 ──
     const slow: string[] = [];

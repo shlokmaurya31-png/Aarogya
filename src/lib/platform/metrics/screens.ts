@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
-import { breakdown, freshness, series, total, type Filters, type Range } from "./query";
+import { breakdown, cohortTable, freshness, series, snapshotRows, total, type Filters, type Range } from "./query";
+import { suppressBreakdown } from "./suppress";
 import type { Shown } from "./suppress";
 
 /**
@@ -41,6 +42,8 @@ export async function growthData(r: Range, f: Filters) {
     ageBand: await breakdown("patients.accounts", "ageBand", r, f),
     households: await breakdown("households.members", "memberType", r, f),
     device: await breakdown("app.device", "device", r, f), os: await breakdown("app.device", "os", r, f),
+    cohorts: await cohortTable(r),
+    staffWeekly: await staffWeeklyByHospital(r, f),
   };
 }
 
@@ -104,10 +107,34 @@ export async function exportRows(view: ExportView, r: Range, f: Filters): Promis
     }
     out.push([prefix, "", String(v), ""]);
   };
-  walk("", data);
+  // Console 3: the cohort table flattens to one row per cohort and week (already suppressed).
+  if ("cohorts" in data) {
+    const d = data as { cohorts: { cohortWeek: string; size: unknown; cells: { count: unknown; pct: string | null }[] }[] };
+    for (const c of d.cohorts) { out.push(["cohorts", `${c.cohortWeek} size`, String(c.size), ""]); c.cells.forEach((x, i) => { if (x.count !== null) out.push(["cohorts", `${c.cohortWeek} W${i + 1}`, String(x.count), x.pct ?? ""]); }); }
+    walk("", { ...data, cohorts: undefined });
+  } else walk("", data);
   return out;
 }
 
 export function toCsv(rows: string[][]): string {
   return rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
+}
+
+/** Console 3: hospital staff active in the last full week, per organisation (suppressed), with the week shown. */
+export async function staffWeeklyByHospital(r: Range, f: Filters = {}) {
+  const rows = await snapshotRows("staff.weeklyActive", r, f);
+  const weeks = [...new Set(rows.map((x) => x.dims.week))].sort();
+  const week = weeks.length > 1 ? weeks[weeks.length - 2] : weeks[0]; // the last FULL week
+  const per = new Map<string, number>();
+  for (const x of rows.filter((y) => y.dims.week === week)) per.set(x.dims.organizationId, (per.get(x.dims.organizationId) ?? 0) + x.value);
+  const data = suppressBreakdown([...per].map(([key, value]) => ({ key, value })));
+  return { week: week ?? null, data };
+}
+
+/** Console 3: one hospital's staff active per week (its own series; a week under 5 shows <5). */
+export async function hospitalStaffWeekly(organizationId: string, r: Range, f: Filters = {}) {
+  const rows = await snapshotRows("staff.weeklyActive", r, { ...f, organizationId });
+  const per = new Map<string, number>();
+  for (const x of rows) per.set(x.dims.week, (per.get(x.dims.week) ?? 0) + x.value);
+  return [...per].sort((a, b) => a[0].localeCompare(b[0])).map(([t, v]) => ({ t, value: (v > 0 && v < 5 ? "<5" : v) as number | "<5" }));
 }

@@ -48,7 +48,7 @@ async function load(metric: string, from: Date, to: Date, filters: Filters, wher
 }
 
 /** Point-in-time metrics (accounts, doctors, households…) are read on the last day; flows are summed over the days. */
-export const SNAPSHOT = new Set(["orgs.byStatus", "hospitals.byStage", "doctors.verified", "doctors.byLanguage", "doctors.queue", "doctors.complete", "patients.accounts", "households.members", "app.language", "patients.active", "persons.closing", "consents"]);
+export const SNAPSHOT = new Set(["orgs.byStatus", "hospitals.byStage", "doctors.verified", "doctors.byLanguage", "doctors.queue", "doctors.complete", "patients.accounts", "households.members", "app.language", "patients.active", "persons.closing", "consents", "cohort.retained", "staff.weeklyActive"]);
 
 function aggregate(rows: Row[], metric: string, to: Date) {
   const use = SNAPSHOT.has(metric) ? rows.filter((r) => r.day.getTime() === Math.max(...rows.map((x) => x.day.getTime()), 0) && r.day <= to) : rows;
@@ -82,4 +82,27 @@ export async function breakdown(metric: string, dim: string, r: Range, filters: 
 /** When the newest rollup was computed ("as of"). */
 export async function freshness(): Promise<Date | null> {
   return (await prisma.platformMetricDaily.findFirst({ orderBy: { computedAt: "desc" }, select: { computedAt: true } }))?.computedAt ?? null;
+}
+
+/** Console 3: a snapshot metric's rows as of the newest day in the range (cohorts, weekly staff activity). */
+export async function snapshotRows(metric: string, r: Range, filters: Filters = {}): Promise<{ dims: Record<string, string>; value: number; sum?: number }[]> {
+  const last = await prisma.platformMetricDaily.findFirst({ where: { metric, day: { lte: r.to } }, orderBy: { day: "desc" }, select: { day: true } });
+  if (!last) return [];
+  return (await load(metric, last.day, last.day, filters)).map((x) => ({ dims: x.dims, value: Number(x.value), sum: x.sum === null ? undefined : Number(x.sum) }));
+}
+
+/** Console 3 (§9): the cohort table: each sign-up week's size and week-1..12 retention, suppressed (a count under 5
+ *  is "<5"; a percentage only where both counts behind it are 5 or more). */
+export async function cohortTable(r: Range) {
+  const rows = await snapshotRows("cohort.retained", r);
+  const weeks = [...new Set(rows.map((x) => x.dims.cohortWeek))].sort().reverse();
+  return weeks.map((w) => {
+    const size = rows.find((x) => x.dims.cohortWeek === w && x.dims.weekOffset === "0")?.value ?? 0;
+    const cells = Array.from({ length: 12 }, (_, i) => {
+      const x = rows.find((y) => y.dims.cohortWeek === w && y.dims.weekOffset === String(i + 1));
+      if (!x) return { count: null as Shown | null, pct: null as string | null };
+      return { count: showCount(x.value), pct: size >= 5 && x.value >= 5 ? `${Math.round((x.value / size) * 100)}%` : x.value === 0 && size >= 5 ? "0%" : "—" };
+    });
+    return { cohortWeek: w, size: showCount(size), cells };
+  });
 }

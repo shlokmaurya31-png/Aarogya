@@ -11,9 +11,18 @@ export interface MetricRow { dims: Dims; value: number; sum?: number }
 export interface Bucket { start: Date; end: Date }
 
 /** Every dimension any metric may use. organizationId and facilityId are the only ids. */
-export const DIMENSIONS = ["status", "stage", "specialty", "language", "state", "ageBand", "step", "outcome", "documentType", "reason", "mode", "model", "organizationId", "facilityId", "surface", "memberType", "device", "os", "kind", "lane", "city"] as const;
+export const DIMENSIONS = ["status", "stage", "specialty", "language", "state", "ageBand", "step", "outcome", "documentType", "reason", "mode", "model", "organizationId", "facilityId", "surface", "memberType", "device", "os", "kind", "lane", "city", "cohortWeek", "weekOffset", "week", "role"] as const;
 
 const n = (v: unknown) => Number(v ?? 0);
+const IST_MS = 330 * 60_000;
+const WEEK_MS = 7 * 86_400_000;
+/** The India week (Monday 00:00 IST) containing an instant. */
+export function weekStart(at: Date): Date {
+  const local = new Date(at.getTime() + IST_MS);
+  const day = (local.getUTCDay() + 6) % 7; // Monday = 0
+  const monday = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - day);
+  return new Date(monday - IST_MS);
+}
 const rows = async <T>(q: Prisma.Sql) => prisma.$queryRaw<T[]>(q);
 
 /** India pincode prefix → postal circle (approximate state); the first two digits. */
@@ -118,6 +127,48 @@ export const DAILY: Record<string, (b: Bucket) => Promise<MetricRow[]>> = {
   // Compliance (§5.10): closures waiting to be purged, and consent decisions by purpose (aggregates).
   "persons.closing": async () => [{ dims: {}, value: n((await rows<{ c: bigint }>(Prisma.sql`SELECT count(*) c FROM "Person" WHERE status::text = 'CLOSED' AND "purgedAt" IS NULL`))[0].c) }],
   "consents": async (b) => (await rows<{ p: string; d: string; c: bigint }>(Prisma.sql`SELECT purpose::text p, decision::text d, count(*) c FROM "PersonConsent" WHERE "createdAt" < ${b.end} GROUP BY 1, 2`)).map((r) => ({ dims: { kind: `${r.p}: ${r.d}` }, value: n(r.c) })),
+  // Console 3 (§9): weekly sign-up cohorts and week-1..12 retention, as of this day (a snapshot: the last 13 cohorts).
+  "cohort.retained": async (b) => {
+    const first = weekStart(new Date(b.end.getTime() - 13 * WEEK_MS));
+    const accts = await rows<{ pid: string; at: Date }>(Prisma.sql`SELECT "personId" pid, "createdAt" at FROM "PersonAccount" WHERE "createdAt" >= ${first} AND "createdAt" < ${b.end}`);
+    if (!accts.length) return [];
+    const act = await rows<{ pid: string; at: Date }>(Prisma.sql`
+      WITH p AS (SELECT a."personId" pid, a."userId" uid FROM "PersonAccount" a WHERE a."createdAt" >= ${first} AND a."createdAt" < ${b.end})
+      SELECT p.pid, s."createdAt" at FROM "UserSession" s JOIN p ON p.uid = s."userId" WHERE s."createdAt" >= ${first} AND s."createdAt" < ${b.end}
+      UNION ALL SELECT p.pid, s."lastSeenAt" FROM "UserSession" s JOIN p ON p.uid = s."userId" WHERE s."lastSeenAt" >= ${first} AND s."lastSeenAt" < ${b.end}
+      UNION ALL SELECT d."personId", d."uploadedAt" FROM "PersonDocument" d JOIN p ON p.pid = d."personId" WHERE d."uploadedAt" >= ${first} AND d."uploadedAt" < ${b.end}
+      UNION ALL SELECT f."personId", f."reviewedAt" FROM "ExtractedFact" f JOIN p ON p.pid = f."personId" WHERE f."reviewedAt" >= ${first} AND f."reviewedAt" < ${b.end}
+      UNION ALL SELECT r."personId", r."createdAt" FROM "RecordShare" r JOIN p ON p.pid = r."personId" WHERE r."createdAt" >= ${first} AND r."createdAt" < ${b.end}
+      UNION ALL SELECT i."personId", i."createdAt" FROM "AiInteraction" i JOIN p ON p.pid = i."personId" AND p.uid = i."userId" WHERE i."createdAt" >= ${first} AND i."createdAt" < ${b.end}`);
+    const cohortOf = new Map(accts.map((a) => [a.pid, weekStart(a.at).getTime()]));
+    const sizes = new Map<number, number>();
+    for (const w of cohortOf.values()) sizes.set(w, (sizes.get(w) ?? 0) + 1);
+    const seen = new Map<string, Set<string>>(); // "cohort|offset" -> persons
+    for (const x of act) {
+      const c = cohortOf.get(x.pid); if (c === undefined) continue;
+      const k = Math.floor((weekStart(x.at).getTime() - c) / WEEK_MS);
+      if (k < 1 || k > 12) continue;
+      const key = `${c}|${k}`; const set = seen.get(key) ?? new Set<string>(); set.add(x.pid); seen.set(key, set);
+    }
+    const out: MetricRow[] = [];
+    for (const [c, n] of sizes) {
+      const cw = new Date(c + IST_MS).toISOString().slice(0, 10);
+      out.push({ dims: { cohortWeek: cw, weekOffset: "0" }, value: n });
+      for (let k = 1; k <= 12; k++) if (c + k * WEEK_MS < b.end.getTime()) out.push({ dims: { cohortWeek: cw, weekOffset: String(k) }, value: seen.get(`${c}|${k}`)?.size ?? 0 });
+    }
+    return out;
+  },
+  // Console 3: hospital staff active per week (a session seen), per organisation; the last 12 weeks, as of this day.
+  "staff.weeklyActive": async (b) => {
+    const first = weekStart(new Date(b.end.getTime() - 12 * WEEK_MS));
+    const r = await rows<{ uid: string; org: string; role: string; at: Date }>(Prisma.sql`
+      SELECT DISTINCT s."userId" uid, f."organizationId" org, u.role::text role, s."lastSeenAt" at FROM "UserSession" s
+      JOIN "User" u ON u.id = s."userId" JOIN "FacilityMembership" m ON m."userId" = s."userId" JOIN "Facility" f ON f.id = m."facilityId"
+      WHERE u.role::text NOT IN ('PATIENT', 'STUDENT', 'EDUCATOR', 'AAROGYA_ADMIN') AND s."lastSeenAt" >= ${first} AND s."lastSeenAt" < ${b.end}`);
+    const by = new Map<string, Set<string>>();
+    for (const x of r) { const key = `${new Date(weekStart(x.at).getTime() + IST_MS).toISOString().slice(0, 10)}|${x.org}|${x.role}`; const set = by.get(key) ?? new Set<string>(); set.add(x.uid); by.set(key, set); }
+    return [...by].map(([k, set]) => { const [week, organizationId, role] = k.split("|"); return { dims: { week, organizationId, role }, value: set.size }; });
+  },
   "events": async (b) => (await rows<{ st: string; c: bigint }>(Prisma.sql`SELECT status::text st, count(*) c FROM "DomainEventOutbox" WHERE "occurredAt" >= ${b.start} AND "occurredAt" < ${b.end} GROUP BY 1`)).map((r) => ({ dims: { status: r.st }, value: n(r.c) })),
 };
 

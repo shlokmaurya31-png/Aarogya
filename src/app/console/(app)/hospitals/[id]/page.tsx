@@ -8,7 +8,7 @@ import { MetricChart } from "@/components/console/MetricChart";
 import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { ConsoleAction, REASON } from "@/components/console/ConsoleAction";
 import { parseRange } from "@/lib/platform/metrics/query";
-import { hospitalMetrics } from "@/lib/platform/metrics/screens";
+import { hospitalMetrics, hospitalStaffWeekly } from "@/lib/platform/metrics/screens";
 import { MFA_REQUIRED_ROLES } from "@/lib/auth/mfaPolicy";
 
 /**
@@ -34,6 +34,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
     prisma.platformNote.findMany({ where: { organizationId: id }, orderBy: { at: "desc" }, take: 30, select: { at: true, text: true } }),
     hospitalMetrics(id, range),
   ]);
+  const staffWeekly = await hospitalStaffWeekly(id, range);
   const pendingKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, approvalStatus: "SUBMITTED" } });
   const failedKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, ingestionStatus: "FAILED" } });
   const byRole = new Map<string, number>();
@@ -51,6 +52,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
       </KpiGrid>
       <div className={grid2}>
         <MetricChart title="OPD visits per day" points={m.activitySeries} kind="bar" />
+        <MetricChart title="Staff active per week" points={staffWeekly} kind="bar" />
         <Card title="AI by mode"><Breakdown caption="AI by mode" dim="Mode" data={m.aiByMode} unit="usd" /></Card>
         <Card title="Onboarding">
           <p className="mb-2 text-sm">Stage: <strong>{lead?.stage.toLowerCase().replace("_", " ") ?? "not in the pipeline"}</strong></p>
