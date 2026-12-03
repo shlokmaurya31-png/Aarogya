@@ -57,6 +57,7 @@
 | 35 | **Security scan (RAG Phase 8a)** | The OWASP ZAP baseline runs in CI; every alert is triaged in `security/zap-triage.json` ([SECURITY_TESTING.md](SECURITY_TESTING.md)). Before launch: an active scan and a manual penetration test on staging, by someone outside the team. |
 | 36 | **Real-provider runs (RAG Phase 8a)** | Blocked on an Anthropic key with credit, a Voyage key and staging: the order is in [PHASE8_REAL_PROVIDER_PLAN.md](PHASE8_REAL_PROVIDER_PLAN.md) (contract test, real evaluations, phase8.json once, embeddings on Mumbai hardware, token calibration, per-language evaluations). |
 | 37 | **Costs (RAG Phase 8a)** | The owner confirms the prices in [COST_BENCHMARK.md](COST_BENCHMARK.md) (Vercel, Supabase Mumbai, the AI price table) and the usage assumptions; regenerate after token calibration. |
+| 38 | **A drawn map of India in the console (non-blocking)** | The console shows patients and doctors by state as a table. A drawn map needs boundary data that follows the Survey of India's official boundaries (as published maps of India must); source officially compliant data and have it reviewed before drawing one. Not a launch blocker. |
 
 ## How to update this file
 

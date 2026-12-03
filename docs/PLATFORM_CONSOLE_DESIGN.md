@@ -272,14 +272,14 @@ Every change to these is a console action: role-checked, written to the append-o
   - households and proxies;
   - language mix;
   - device and OS mix;
-  - an India map by state.
+  - India by state, **as a table, not a drawn map** (Console 3 decision). Maps of India published in India must follow the Survey of India's official boundaries, so a drawn map waits for officially compliant boundary data, reviewed before use (pre-launch checklist item 38, non-blocking). Until then the same suppressed counts show as a table by state.
   All suppressed.
 - **e. Doctors:**
   - verification queue with ageing;
   - doctors by specialty, language, city and state;
   - booking volume and no-show rate;
   - profile completeness;
-  - directory searches with no result.
+  - directory searches with no result: the top specialty-and-language gaps (Console 3). Only the requested specialty and language are recorded, each from the fixed lists; never free text, who searched, an account or the search point.
 - **f. Records pipeline:**
   - uploads per day;
   - OCR, translation and extraction success by language and document type;
@@ -288,8 +288,8 @@ Every change to these is a console action: role-checked, written to the append-o
   - failure reasons.
 - **g. AI and quality:**
   - usage and cost by mode, model, organisation and facility;
-  - budgets;
-  - provider health;
+  - budgets: each facility's tokens against its daily budget (also on its hospital page), and people's budget use in bands (Console 3);
+  - provider health: requests, error rate, average latency and the last successful call per provider, from the accounting rows; "pending" while the mock providers are active (Console 3);
   - abstention and refusal rates;
   - the full evaluation history as charts (`runs.json`, the dev reports and `real-runs.json`);
   - per-language switches with their evaluations;
@@ -341,3 +341,10 @@ Every change to these is a console action: role-checked, written to the append-o
   - an announcement needing a second approver;
   - a checklist item updated;
   - a viewer who can see everything and change nothing.
+- **Console 3:**
+  - cohorts: a cohort of 6 with 5 back in week 1 shows 5 (83%); a cohort of 3 shows <5 and no percentage, on screen and in the export (`verify-postgres-console-metrics` R7);
+  - filters: each screen has exactly the dropdowns for its dimensions; a role filter changes a hospital's weekly staff; a saved view keeps its filters (R8);
+  - directory gaps: no identifying field is ever stored; only specialty and language (`verify-postgres-directory-gaps`);
+  - AI budgets and provider health, suppressed on screen and in the export (`verify-postgres-console-ai-budgets`);
+  - the Vercel import against a mocked API: idempotent; the token is in no row, log or page (`verify-postgres-vercel-import`);
+  - every console screen at phone width: no sideways scroll, every action reachable, axe clean (`e2e/console-phone.spec.ts`); the nine heaviest screens at 300 ms in perf:gate.
