@@ -15,8 +15,8 @@ export function Page({ title, intro, children }: { title: string; intro?: string
 
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900" aria-label={title}>
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{title}</h2>
+    <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900" aria-label={title}>
+      <h2 className="mb-3 break-words text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">{title}</h2>
       {children}
     </section>
   );
