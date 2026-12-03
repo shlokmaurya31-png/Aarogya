@@ -56,6 +56,9 @@ async function signIn(browser: Browser, who: { email: string; secret: string }) 
 test.describe.configure({ mode: "serial" });
 let rare = "";
 test.beforeAll(() => { rare = hospitalStep<{ rare: string }>("console-metrics").rare; });
+// The console accounts are shared with platform-console.spec.ts, and each authenticator step is accepted once: let the
+// step this file last used run out, so the next file's first code is a fresh one (not refused as a replay).
+test.afterAll(async () => { await new Promise((r) => setTimeout(r, 30_000 - (Date.now() % 30_000) + 500)); });
 
 test("console 2: drill-down from an overview tile to a hospital's page", async ({ browser }) => {
   test.setTimeout(180_000);
