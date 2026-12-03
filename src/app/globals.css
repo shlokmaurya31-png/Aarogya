@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Console 2: `dark:` follows the theme the init script sets (the saved choice, else the system's), not only the media query. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 :root {
   /* ─── Brand palette primitives (rebrand) ───
      deep-teal  = dominant/structural, dark surfaces, headers, sidebars

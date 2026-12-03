@@ -2,6 +2,7 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { breakdown, parseRange, total } from "@/lib/platform/metrics/query";
 import { failedSignInSummary } from "@/lib/auth/failedSignIns";
 import { allSwitches, SWITCH_KEYS } from "./switches";
 
@@ -16,35 +17,7 @@ const startOfDay = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.g
 const startOfMonth = (d = new Date()) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
 const usd = (micro: number | bigint | null | undefined) => Number(micro ?? 0) / 1_000_000;
 
-export async function overview() {
-  const now = new Date();
-  const [orgs, facilities, doctors, staff, persons, cToday, cMonth, outbox, dead, pending, incidents, sessions] = await Promise.all([
-    prisma.organization.groupBy({ by: ["status"], _count: true }),
-    prisma.facility.count(),
-    prisma.doctorProfile.groupBy({ by: ["verificationStatus"], _count: true }),
-    prisma.user.count({ where: { role: { in: [...HOSPITAL_ROLES] } } }),
-    prisma.person.groupBy({ by: ["status"], _count: true }),
-    prisma.aiInteraction.aggregate({ where: { createdAt: { gte: startOfDay(now) } }, _sum: { estimatedCostMicroUsd: true } }),
-    prisma.aiInteraction.aggregate({ where: { createdAt: { gte: startOfMonth(now) } }, _sum: { estimatedCostMicroUsd: true } }),
-    prisma.domainEventOutbox.count({ where: { status: { in: ["PENDING", "RETRY"] } } }),
-    prisma.domainEventOutbox.count({ where: { status: "DEAD_LETTER" } }),
-    prisma.platformPendingAction.count({ where: { status: "PENDING" } }),
-    prisma.platformIncident.count({ where: { status: "OPEN" } }),
-    prisma.userSession.findMany({ where: { lastSeenAt: { gte: new Date(now.getTime() - 7 * day) } }, select: { userId: true }, distinct: ["userId"] }),
-  ]);
-  const weeks = await prisma.$queryRaw<{ week: Date; persons: bigint }[]>(Prisma.sql`SELECT date_trunc('week', "createdAt") AS week, count(*) AS persons FROM "Person" WHERE "createdAt" >= ${new Date(now.getTime() - 56 * day)} GROUP BY 1 ORDER BY 1`);
-  return {
-    organizations: Object.fromEntries(orgs.map((o) => [o.status, o._count])), facilities, staff,
-    doctors: Object.fromEntries(doctors.map((d) => [d.verificationStatus, d._count])),
-    persons: Object.fromEntries(persons.map((p) => [p.status, p._count])),
-    signUpsByWeek: weeks.map((w) => ({ week: w.week.toISOString().slice(0, 10), persons: Number(w.persons) })),
-    activeAccounts7d: sessions.length,
-    aiCostUsd: { today: usd(cToday._sum.estimatedCostMicroUsd), month: usd(cMonth._sum.estimatedCostMicroUsd) },
-    health: { outboxWaiting: outbox, deadLettered: dead },
-    alerts: { pendingDangerousActions: pending, openIncidents: incidents, deadLettered: dead },
-  };
-}
-
+// Console 2: the overview reads the rollups (metrics/screens.ts overviewData); the old person counts are gone.
 export async function hospitals() {
   const orgs = await prisma.organization.findMany({
     orderBy: { createdAt: "asc" },
@@ -102,19 +75,12 @@ export async function switchesAndSettings() {
 }
 
 export async function aiView() {
-  const since = startOfMonth();
-  const [byOrg, byMode, failures] = await Promise.all([
-    prisma.aiInteraction.groupBy({ by: ["organizationId", "facilityId"], where: { createdAt: { gte: since } }, _sum: { estimatedCostMicroUsd: true, inputTokens: true, outputTokens: true }, _count: true }),
-    prisma.aiInteraction.groupBy({ by: ["mode", "model", "provider"], where: { createdAt: { gte: since } }, _sum: { estimatedCostMicroUsd: true }, _count: true }),
-    prisma.knowledgeDocumentVersion.findMany({ where: { ingestionStatus: "FAILED" }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, createdAt: true, ingestionAttempts: true, document: { select: { organizationId: true } } } }),
-  ]);
+  // Console 2: usage and cost come from the rollups (metrics/screens.ts aiData); this reads only the evaluation
+  // ledgers and knowledge-ingestion failures (metadata).
+  const failures = await prisma.knowledgeDocumentVersion.findMany({ where: { ingestionStatus: "FAILED" }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, createdAt: true, ingestionAttempts: true, document: { select: { organizationId: true } } } });
   const runsFile = path.join(process.cwd(), "eval", "rag", "sealed", "runs.json");
   const evaluations = existsSync(runsFile) ? (JSON.parse(readFileSync(runsFile, "utf8")) as Record<string, unknown>[]) : [];
-  return {
-    byFacility: byOrg.map((r) => ({ organizationId: r.organizationId, facilityId: r.facilityId, requests: r._count, costUsd: usd(r._sum.estimatedCostMicroUsd), tokens: (r._sum.inputTokens ?? 0) + (r._sum.outputTokens ?? 0) })),
-    byMode: byMode.map((r) => ({ mode: r.mode, model: r.model, provider: r.provider, requests: r._count, costUsd: usd(r._sum.estimatedCostMicroUsd) })),
-    evaluations, knowledgeFailures: failures.map((f) => ({ versionId: f.id, organizationId: f.document.organizationId, attempts: f.ingestionAttempts, at: f.createdAt })),
-  };
+  return { evaluations, knowledgeFailures: failures.map((f) => ({ versionId: f.id, organizationId: f.document.organizationId, attempts: f.ingestionAttempts, at: f.createdAt })) };
 }
 
 export async function health() {
@@ -159,11 +125,14 @@ export async function compliance() {
     const c = l.split("|").map((x) => x.trim());
     return { n: Number(c[1]), item: c[2].replace(/\*\*/g, ""), owner: c[4] ?? "", status: c[5] ?? "" };
   }) : [];
-  const [requests, closing, consents] = await Promise.all([
+  // Console 2: closures and consent statistics come from the rollups (suppressed), never the person tables.
+  const r = parseRange({ range: "today" });
+  const [requests, closing, consentsByKind] = await Promise.all([
     prisma.privacyRequest.groupBy({ by: ["requestType", "status"], _count: true }).catch(() => []),
-    prisma.person.count({ where: { status: "CLOSED", purgedAt: null } }),
-    prisma.personConsent.groupBy({ by: ["purpose", "decision"], _count: true }).catch(() => []),
+    total("persons.closing", r).then((t) => t.value),
+    breakdown("consents", "kind", r),
   ]);
+  const consents = consentsByKind.cells.map((c) => ({ purpose: c.key, count: c.value }));
   return { preLaunch: rows, dataSubjectRequests: requests, closuresPending: closing, consents };
 }
 

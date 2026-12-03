@@ -24,6 +24,7 @@
  */
 import "./lib/gateBootstrap";
 import { prisma } from "../src/lib/db";
+import { rollupDay } from "../src/lib/platform/metrics/rollup";
 import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
@@ -130,6 +131,9 @@ async function main() {
   const victimOrg2 = await prisma.organization.create({ data: { name: `Gate org two ${tag}`, slug: `gate-org2-${tag}` } });
   // External knowledge on a throwaway organisation (never the demo hospital's: later gates expect it off).
   const knowledgeOrg = await prisma.organization.create({ data: { name: `Gate org three ${tag}`, slug: `gate-org3-${tag}` } });
+  // Console 2: an announcement to every hospital, and a flag marked dangerous turned on for one.
+  const announceAll = await prisma.announcement.create({ data: { title: `Gate announcement ${tag}`, body: "Gate: a message to every hospital admin.", audience: "ALL", status: "DRAFT", createdByUserId: A.userId } });
+  const dangerFlag = await prisma.featureFlag.create({ data: { key: `gate.danger.${tag}`, description: "Gate: a dangerous flag", dangerous: true } });
   const params: Record<DangerousKind, Record<string, unknown>> = {
     REAL_DATA_ON: {}, PHI_ANTHROPIC_ON: {}, PHI_VOYAGE_ON: {}, AI_RESUME: {},
     EXTERNAL_KNOWLEDGE_ON: { organizationId: knowledgeOrg.id }, LANGUAGE_ON: { language: "ta", evaluationId: evaluation.id },
@@ -137,6 +141,7 @@ async function main() {
     ORG_SUSPEND: { organizationId: victimOrg.id }, ORG_OFFBOARD: { organizationId: victimOrg2.id },
     MEMBER_GRANT_PRIVILEGED: { userId: G.userId, role: "PLATFORM_ADMIN" }, MEMBER_REMOVE_PRIVILEGED: { memberId: "set-below" },
     FACILITY_TIME_ZONE: { requestId: tzId ?? "missing", decision: "REJECT" },
+    ANNOUNCE_ALL: { announcementId: announceAll.id }, FLAG_ON_DANGEROUS: { flagKey: dangerFlag.key, organizationId: knowledgeOrg.id },
   };
   const effect: Record<DangerousKind, () => Promise<boolean>> = {
     REAL_DATA_ON: () => switchOn("REAL_DATA"), PHI_ANTHROPIC_ON: () => switchOn("PHI_ANTHROPIC"), PHI_VOYAGE_ON: () => switchOn("PHI_VOYAGE"),
@@ -150,8 +155,10 @@ async function main() {
     MEMBER_GRANT_PRIVILEGED: async () => (await prisma.platformMember.findUnique({ where: { userId: G.userId } }))?.role === "PLATFORM_ADMIN",
     MEMBER_REMOVE_PRIVILEGED: async () => !!(await prisma.platformMember.findUnique({ where: { userId: G.userId } }))?.removedAt,
     FACILITY_TIME_ZONE: async () => (await prisma.facilityTimeZoneChange.findUnique({ where: { id: tzId ?? "missing" } }))?.status === "REJECTED",
+    ANNOUNCE_ALL: async () => (await prisma.announcement.findUniqueOrThrow({ where: { id: announceAll.id } })).status === "SENT",
+    FLAG_ON_DANGEROUS: async () => (await prisma.facilityFeature.findUnique({ where: { flagKey_organizationId: { flagKey: dangerFlag.key, organizationId: knowledgeOrg.id } } }))?.enabled === true,
   };
-  const order: DangerousKind[] = ["REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON", "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "FACILITY_TIME_ZONE", "AI_RESUME"];
+  const order: DangerousKind[] = ["REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON", "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "FACILITY_TIME_ZONE", "AI_RESUME", "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS"];
   const c5: string[] = [];
   for (const kind of order) {
     if (kind === "CLINICAL_SIGNOFF_REVOKE") params[kind].signOffId = (await activeSignOff())?.id ?? "none";
@@ -222,8 +229,9 @@ async function main() {
     }
     return { status: r.status, cookie, mfaRequired: !!body?.mfaRequired, detail: `login ${r.status}` };
   };
-  const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents"];
-  const VIEWS = ["overview", "hospitals", "doctors", "people", "switches", "ai", "health", "security", "compliance", "integrations", "incidents", "pending"];
+  const demoOrgId = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
+  const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags", `/console/hospitals/${demoOrgId}`];
+  const VIEWS = ["overview", "growth", "records", "network", "hospitals", "doctors", "people", "switches", "ai", "health", "security", "compliance", "integrations", "incidents", "pending"];
   try {
     // C1
     const pub = await Promise.all([...PAGES.slice(0, 3), "/api/console/view/overview", "/console/login"].map((p) => fetch(publicBase + p, { redirect: "manual" }).then((r) => r.status)));
@@ -254,9 +262,13 @@ async function main() {
     const lookupText = await lookup.text();
     const partial = await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", phone: CANARY.phone.slice(-6), reason: "Gate: partial lookup" }) });
     const crawled: string[] = [];
+    // Console 2: the rollups include this run's canary patient (as counts); every new route and every export is crawled.
+    await rollupDay(new Date());
     for (const p of PAGES) crawled.push(await (await fetch(consoleBase + p, { headers: { cookie: sA.cookie } })).text());
     for (const v of VIEWS) crawled.push(await (await fetch(`${consoleBase}/api/console/view/${v}`, { headers: { cookie: sA.cookie } })).text());
     crawled.push(lookupText);
+    crawled.push(await (await fetch(`${consoleBase}/api/console/search?q=${encodeURIComponent(CANARY.name.split(" ")[1])}`, { headers: { cookie: sA.cookie } })).text());
+    for (const view of ["overview", "growth", "doctors", "records", "ai"]) crawled.push(await (await fetch(`${consoleBase}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ view, query: "range=30d", reason: "Gate: canary crawl of the export" }) })).text());
     // The action responses too (as support: a lookup by id, a refused partial lookup; as owner: an incident declared).
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", personId, reason: "Gate: canary lookup by id" }) })).text());
     crawled.push(await partial.clone().text().catch(() => ""));
@@ -265,7 +277,7 @@ async function main() {
     const leaks = needles.filter((x) => crawled.some((t) => t.includes(x)));
     const audited = await prisma.platformAuditLog.count({ where: { action: "patient.lookup", targetId: personId ?? undefined } });
     report("C8: no clinical canary, name, full phone or secret in any console page or API response; a lookup shows the masked phone, needs the exact number, and is audited",
-      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + 4,
+      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + 10,
       leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
 
     // C9 lockout

@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { ConsoleError, requireConsole } from "@/lib/platform/access";
 import * as views from "@/lib/platform/views";
+import { parseRange } from "@/lib/platform/metrics/query";
+import { doctorsData, growthData, overviewData, recordsData } from "@/lib/platform/metrics/screens";
 
 /** Platform console: a screen's data (docs/PLATFORM_CONSOLE_DESIGN.md §5). Any console member; no clinical content. */
 const SCREENS = {
-  overview: () => views.overview(), hospitals: () => views.hospitals(), doctors: () => views.doctorQueue(), people: () => views.people(),
+  // Console 2: the overview and the metrics screens come from the rollups (suppressed); no person table is read.
+  overview: () => overviewData(parseRange({}), {}), growth: () => growthData(parseRange({}), {}), records: () => recordsData(parseRange({}), {}), network: () => doctorsData(parseRange({}), {}),
+  hospitals: () => views.hospitals(), doctors: () => views.doctorQueue(), people: () => views.people(),
   switches: () => views.switchesAndSettings(), ai: () => views.aiView(), health: () => views.health(), security: () => views.security(),
   compliance: () => views.compliance(), integrations: () => views.integrations(), incidents: () => views.incidents(), pending: () => views.pendingActions(),
 } as const;
