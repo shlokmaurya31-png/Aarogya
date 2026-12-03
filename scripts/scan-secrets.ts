@@ -26,6 +26,8 @@ const PATTERNS: [string, RegExp][] = [
 ];
 // Placeholders and fixtures: documented examples, test-only values, and this scanner's own patterns.
 const ALLOW = [/your[-_]?(key|token|secret)/i,
+  // A test's fake key, marked as such in the value itself (the harness's scrub test, as it first appeared in history).
+  /NOT-A-REAL-KEY/,
   // A host under the reserved .invalid top-level domain (RFC 2606: it can never resolve), as test inputs use: no URL
   // there can be a working credential.
   /@[a-z0-9.-]+\.invalid(?::\d+)?\//i, /:<[A-Za-z0-9_-]+>@/, /<[A-Z_]+>/, /x{6,}/i, /\*\*\*/,
