@@ -48,7 +48,7 @@ async function load(metric: string, from: Date, to: Date, filters: Filters, wher
 }
 
 /** Point-in-time metrics (accounts, doctors, households…) are read on the last day; flows are summed over the days. */
-export const SNAPSHOT = new Set(["orgs.byStatus", "hospitals.byStage", "doctors.verified", "doctors.byLanguage", "doctors.queue", "doctors.complete", "patients.accounts", "households.members", "app.language", "patients.active", "persons.closing", "consents", "cohort.retained", "staff.weeklyActive"]);
+export const SNAPSHOT = new Set(["orgs.byStatus", "hospitals.byStage", "doctors.verified", "doctors.byLanguage", "doctors.queue", "doctors.complete", "patients.accounts", "households.members", "app.language", "patients.active", "persons.closing", "consents", "cohort.retained", "staff.weeklyActive", "ai.facilityBudget", "ai.providerLastOk"]);
 
 function aggregate(rows: Row[], metric: string, to: Date) {
   const use = SNAPSHOT.has(metric) ? rows.filter((r) => r.day.getTime() === Math.max(...rows.map((x) => x.day.getTime()), 0) && r.day <= to) : rows;
@@ -113,4 +113,9 @@ export async function breakdownKeyed(metric: string, key: (dims: Record<string, 
   const by = new Map<string, number>();
   for (const x of rows) { const k = key(x.dims); by.set(k, (by.get(k) ?? 0) + Number(x.value)); }
   return suppressBreakdown([...by].sort((a, b) => b[1] - a[1]).slice(0, top).map(([k, value]) => ({ key: k, value })), { withTotal: false });
+}
+
+/** Console 3: a flow metric's rows over the whole range (each day's rows, not summed by dimension). */
+export async function snapshotRowsRange(metric: string, r: Range, filters: Filters = {}) {
+  return (await load(metric, r.from, r.to, filters)).map((x) => ({ dims: x.dims, value: Number(x.value), sum: x.sum === null ? undefined : Number(x.sum) }));
 }

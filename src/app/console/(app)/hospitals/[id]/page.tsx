@@ -9,7 +9,7 @@ import { MetricsScreen, grid2, queryOf } from "@/components/console/screen";
 import { ConsoleAction, REASON } from "@/components/console/ConsoleAction";
 import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
 import { filterOptions } from "@/lib/platform/metrics/filters";
-import { hospitalMetrics, hospitalStaffWeekly } from "@/lib/platform/metrics/screens";
+import { facilityBudgetUse, hospitalMetrics, hospitalStaffWeekly } from "@/lib/platform/metrics/screens";
 import { MFA_REQUIRED_ROLES } from "@/lib/auth/mfaPolicy";
 
 /**
@@ -36,6 +36,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
     hospitalMetrics(id, range),
   ]);
   const staffWeekly = await hospitalStaffWeekly(id, range, filters);
+  const budgets = await facilityBudgetUse(range, { organizationId: id });
   const pendingKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, approvalStatus: "SUBMITTED" } });
   const failedKnowledge = await prisma.knowledgeDocumentVersion.count({ where: { document: { organizationId: id }, ingestionStatus: "FAILED" } });
   const byRole = new Map<string, number>();
@@ -61,6 +62,7 @@ export default async function Hospital({ params, searchParams }: { params: Promi
         </Card>
         <Card title="Staff by role"><Table caption="Staff by role" columns={["Role", "Staff"]} rows={[...byRole].sort().map(([r, c]) => [r.toLowerCase().replace(/_/g, " "), c])} /></Card>
       </div>
+      <Card title="AI token budget (the range's last day)"><Table caption="Token budget use" columns={["Facility", "Tokens used", "Daily budget", "Share"]} rows={budgets.map((b) => [b.facility, typeof b.used === "number" ? b.used.toLocaleString("en-IN") : b.used, b.budget.toLocaleString("en-IN"), b.share])} empty="No AI use that day." /></Card>
       <Card title="Facilities: AI, offline wards">
         <Table caption="Facilities" columns={["Facility", "City, state", "Status", "AI", "Offline wards", ""]} rows={org.facilities.map((f) => [f.name, [f.city, f.stateName].filter(Boolean).join(", ") || "—", f.status.toLowerCase(), f.aiSwitch?.enabled === false ? "off" : "on", `${f.wards.filter((w) => w.offlineEnabled).length} of ${f.wards.length}`,
           change ? <ConsoleAction key={f.id} op="facility.ai" label={f.aiSwitch?.enabled === false ? "Turn AI back on" : "Turn AI off"} danger={f.aiSwitch?.enabled !== false} fixed={{ facilityId: f.id, enabled: f.aiSwitch?.enabled === false }} fields={[REASON]} /> : "—"])} />

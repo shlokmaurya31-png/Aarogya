@@ -169,6 +169,29 @@ export const DAILY: Record<string, (b: Bucket) => Promise<MetricRow[]>> = {
     for (const x of r) { const key = `${new Date(weekStart(x.at).getTime() + IST_MS).toISOString().slice(0, 10)}|${x.org}|${x.role}`; const set = by.get(key) ?? new Set<string>(); set.add(x.uid); by.set(key, set); }
     return [...by].map(([k, set]) => { const [week, organizationId, role] = k.split("|"); return { dims: { week, organizationId, role }, value: set.size }; });
   },
+  // Console 3 (§14 g): AI budgets and provider health, from the accounting rows (aggregates only).
+  "ai.facilityBudget": async (b) => {
+    const r = await rows<{ org: string; fac: string; tok: bigint }>(Prisma.sql`SELECT "organizationId" org, "facilityId" fac, sum("inputTokens" + "outputTokens") tok FROM "AiInteraction" WHERE "facilityId" IS NOT NULL AND "organizationId" IS NOT NULL AND "createdAt" >= ${b.start} AND "createdAt" < ${b.end} GROUP BY 1, 2`);
+    const { facilityTokenBudget } = await import("@/lib/rag/tokenBudget");
+    const out: MetricRow[] = [];
+    for (const x of r) out.push({ dims: { organizationId: x.org, facilityId: x.fac }, value: n(x.tok), sum: (await facilityTokenBudget(x.fac))?.budget ?? 0 });
+    return out;
+  },
+  "ai.personBudget": async (b) => {
+    const r = await rows<{ pid: string; tok: bigint }>(Prisma.sql`SELECT "personId" pid, sum("inputTokens" + "outputTokens") tok FROM "AiInteraction" WHERE "personId" IS NOT NULL AND role = 'PATIENT' AND "createdAt" >= ${b.start} AND "createdAt" < ${b.end} GROUP BY 1`);
+    const { personTokenBudget } = await import("@/lib/rag/personTokenBudget");
+    const bands: Dims[] = [];
+    for (const x of r) {
+      const budget = await personTokenBudget(x.pid).catch(() => 0);
+      const share = budget > 0 ? n(x.tok) / budget : 0;
+      bands.push({ kind: share >= 1 ? "at the limit" : share >= 0.8 ? "80-100%" : share >= 0.5 ? "50-80%" : "under 50%" });
+    }
+    return group(bands);
+  },
+  "ai.provider": async (b) => (await rows<{ p: string | null; o: string; c: bigint; ms: bigint | null }>(Prisma.sql`SELECT provider p, outcome::text o, count(*) c, sum("latencyMs") ms FROM "AiInteraction" WHERE "createdAt" >= ${b.start} AND "createdAt" < ${b.end} AND provider IS NOT NULL AND tier IS DISTINCT FROM 0 GROUP BY 1, 2`))
+    .map((x) => ({ dims: { model: x.p ?? "none", outcome: x.o }, value: n(x.c), sum: n(x.ms) })),
+  "ai.providerLastOk": async (b) => (await rows<{ p: string | null; at: Date }>(Prisma.sql`SELECT provider p, max("createdAt") at FROM "AiInteraction" WHERE outcome::text = 'ANSWERED' AND provider IS NOT NULL AND tier IS DISTINCT FROM 0 AND "createdAt" < ${b.end} GROUP BY 1`))
+    .map((x) => ({ dims: { model: x.p ?? "none" }, value: Math.floor(x.at.getTime() / 1000) })),
   "events": async (b) => (await rows<{ st: string; c: bigint }>(Prisma.sql`SELECT status::text st, count(*) c FROM "DomainEventOutbox" WHERE "occurredAt" >= ${b.start} AND "occurredAt" < ${b.end} GROUP BY 1`)).map((r) => ({ dims: { status: r.st }, value: n(r.c) })),
 };
 

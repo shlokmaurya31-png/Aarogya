@@ -30,6 +30,12 @@ export default async function Ai({ searchParams }: { searchParams: Promise<Recor
         <Card title="By organisation"><Breakdown caption="AI by organisation" dim="Organisation" data={d.byOrganization} unit="usd" link={(k) => (k === "none" || k === "<5" ? null : `/console/hospitals/${k}`)} /></Card>
         <MetricChart title="Held-out Recall@8 by run (×1000)" points={evalPoints} kind="bar" />
       </div>
+      <Card title="Facility budget use (the range's last day)"><Table caption="Facility budget use" columns={["Facility", "Tokens used", "Daily budget", "Share"]} rows={d.budgets.map((b) => [b.facility, typeof b.used === "number" ? b.used.toLocaleString("en-IN") : b.used, b.budget.toLocaleString("en-IN"), b.share])} empty="No AI use on that day." /></Card>
+      <Card title="People's daily AI budgets (how far each got; counts under 5 shown as <5)"><Breakdown caption="Person budget use" dim="Share of budget" data={d.personBudget} /></Card>
+      <Card title="Provider health">
+        {d.health.pending ? <p className="mb-2 text-sm font-semibold" data-testid="provider-pending">{d.health.pending}</p> : null}
+        <Table caption="Provider health" columns={["Provider", "Requests (model)", "Error rate", "Average latency", "Last successful call"]} rows={d.health.providers.map((p) => [p.provider, p.requests, p.errorRate, p.avgLatencyMs === null ? "—" : `${p.avgLatencyMs} ms`, p.lastOk ? when(p.lastOk) : "—"])} empty="No model calls in this range." />
+      </Card>
       <Card title="Per-language AI switches"><Table caption="Language switches" columns={["Language", "On", "Evaluation", "Changed"]} rows={languages.map((l) => [l.language, l.enabled ? "yes" : "no", l.evaluationId ?? "—", when(l.changedAt)])} empty="Only English is on (no language switched yet)." /></Card>
       <Card title="Facilities with AI turned off"><Table caption="Facility AI switches" columns={["Facility", "Since", "By"]} rows={facilitiesOff.map((f) => [f.facilityId, when(f.changedAt), f.changedVia.toLowerCase().replace("_", " ")])} empty="None: AI is on everywhere it's allowed." /></Card>
       <Card title="Evaluation history (held-out runs)"><Table caption="Evaluations" columns={["Phase", "Split", "Commit", "Recall@8", "MRR", "Confidently wrong"]} rows={a.evaluations.map((e) => [String(e.phase), String(e.split ?? "default"), String(e.commit), String(e.recall8), String(e.mrr), String(e.confidentlyWrong ?? "—")])} /></Card>

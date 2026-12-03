@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/db";
-import { breakdown, breakdownKeyed, cohortTable, freshness, series, snapshotRows, total, type Filters, type Range } from "./query";
+import { breakdown, breakdownKeyed, cohortTable, freshness, series, snapshotRows, snapshotRowsRange, total, type Filters, type Range } from "./query";
 import { suppressBreakdown } from "./suppress";
 import type { Shown } from "./suppress";
 
 /**
  * Console 2 (§14): each metrics screen's data, built once and used by both its page and its CSV export, so an export
- * is exactly what's on screen (aggregates, suppressed). Reads the rollups only.
+ * is exactly what's on screen (aggregates, suppressed). Reads the rollups only (and facility names, platform data).
  */
 export async function overviewData(r: Range, f: Filters) {
   const stage = await breakdown("hospitals.byStage", "stage", r);
@@ -72,8 +72,40 @@ export async function recordsData(r: Range, f: Filters) {
   };
 }
 
+const small = (n: number): number | "<5" => (n > 0 && n < 5 ? "<5" : n);
+
+/**
+ * Console 3: provider health from the rollups: requests, error rate, average latency and the last successful call per
+ * provider. A provider with under 5 requests shows "<5" and no rate or latency (they'd describe a few people's
+ * questions). "pending" while the app runs on the mock providers (the same rule as getAIProvider).
+ */
+export async function providerHealth(r: Range) {
+  const real = (process.env.AI_PROVIDER ?? "anthropic") === "anthropic" && !!process.env.ANTHROPIC_API_KEY;
+  const rows = await snapshotRowsRange("ai.provider", r);
+  const last = await snapshotRows("ai.providerLastOk", r);
+  const by = new Map<string, { total: number; errors: number; ms: number }>();
+  for (const x of rows) { const p = by.get(x.dims.model) ?? { total: 0, errors: 0, ms: 0 }; p.total += x.value; p.ms += x.sum ?? 0; if (x.dims.outcome === "ERROR") p.errors += x.value; by.set(x.dims.model, p); }
+  return {
+    pending: real ? null : "pending: the mock providers are active (no real provider key)",
+    providers: [...by].sort((a, b) => b[1].total - a[1].total).map(([provider, p]) => {
+      const enough = p.total >= 5;
+      const v = last.find((x) => x.dims.model === provider)?.value;
+      return { provider, requests: small(p.total), errorRate: enough ? `${Math.round((p.errors / p.total) * 1000) / 10}%` : "—", avgLatencyMs: enough ? Math.round(p.ms / p.total) : null, lastOk: v ? new Date(v * 1000).toISOString() : null };
+    }),
+  };
+}
+
+/** Console 3: token use on the range's last day against each facility's daily budget (aggregate; under 5 shows <5). */
+export async function facilityBudgetUse(r: Range, f: Filters = {}) {
+  const rows = await snapshotRows("ai.facilityBudget", r, f);
+  const names = new Map((await prisma.facility.findMany({ where: { id: { in: rows.map((x) => x.dims.facilityId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
+  return rows.sort((a, b) => b.value - a.value).map((x) => ({ organizationId: x.dims.organizationId, facilityId: x.dims.facilityId, facility: names.get(x.dims.facilityId) ?? x.dims.facilityId, used: small(x.value), budget: x.sum ?? 0,
+    share: x.sum && x.value >= 5 ? `${Math.round((x.value / x.sum) * 1000) / 10}%` : x.value === 0 ? "0%" : "—" }));
+}
+
 export async function aiData(r: Range, f: Filters) {
   return {
+    budgets: await facilityBudgetUse(r, f), personBudget: await breakdown("ai.personBudget", "kind", r, f), health: await providerHealth(r),
     requests: await series("ai.requests", r, f), cost: await total("ai.requests", r, f),
     byMode: await breakdown("ai.requests", "mode", r, f), byModel: await breakdown("ai.requests", "model", r, f),
     byOutcome: await breakdown("ai.requests", "outcome", r, f), byOrganization: await breakdown("ai.requests", "organizationId", r, f),
@@ -109,6 +141,15 @@ export async function exportRows(view: ExportView, r: Range, f: Filters): Promis
     out.push([prefix, "", String(v), ""]);
   };
   // Console 3: the cohort table flattens to one row per cohort and week (already suppressed).
+  // Console 3: budgets and provider health flatten to one row each (already suppressed).
+  if ("budgets" in data) {
+    const d = data as { budgets: Awaited<ReturnType<typeof facilityBudgetUse>>; health: Awaited<ReturnType<typeof providerHealth>> };
+    for (const b of d.budgets) out.push(["budgets", b.facility, String(b.used), b.share]);
+    if (d.health.pending) out.push(["providers", "pending", d.health.pending, ""]);
+    for (const p of d.health.providers) out.push(["providers", p.provider, String(p.requests), p.errorRate]);
+    walk("", { ...data, budgets: undefined, health: undefined });
+    return out;
+  }
   if ("cohorts" in data) {
     const d = data as { cohorts: { cohortWeek: string; size: unknown; cells: { count: unknown; pct: string | null }[] }[] };
     for (const c of d.cohorts) { out.push(["cohorts", `${c.cohortWeek} size`, String(c.size), ""]); c.cells.forEach((x, i) => { if (x.count !== null) out.push(["cohorts", `${c.cohortWeek} W${i + 1}`, String(x.count), x.pct ?? ""]); }); }
