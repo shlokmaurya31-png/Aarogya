@@ -99,6 +99,12 @@ async function main() {
   await prisma.$disconnect();
 
   const { startServer, loginAs } = await import("./lib/appServer");
+  // Console 3: the rollups the console reads, for the last 30 days of the perf seed (timed; the screens read only these).
+  const { rollupDay } = await import("../src/lib/platform/metrics/rollup");
+  const r0 = Date.now();
+  for (let i = 29; i >= 0; i--) await rollupDay(new Date(Date.now() - i * 86_400_000));
+  console.log(`rollups: 30 days in ${((Date.now() - r0) / 1000).toFixed(1)} s`);
+  const perfOrgId = (await prisma.facility.findFirstOrThrow({ where: { id: "fac-amc-pune" }, select: { organizationId: true } })).organizationId;
   // Platform console: its host is 127.0.0.1; every other screen is measured on localhost (another host).
   const { base: consoleBase, child, serverLog } = await startServer({ SMS_PROVIDER: "outbox", ADMIN_HOST: "127.0.0.1" });
   const base = consoleBase.replace("127.0.0.1", "localhost");
@@ -158,6 +164,10 @@ async function main() {
       { name: "Console AI", as: "console", console: true, path: `/api/console/view/ai` },
       { name: "Console system health", as: "console", console: true, path: `/api/console/view/health` },
       { name: "Console security (audit log)", as: "console", console: true, path: `/api/console/view/security` },
+      // Console 3: the heaviest console screens, rendered whole, at 300 ms, on 30 days of rollups over the perf seed.
+      ...[["overview", "/console"], ["growth and patients", "/console/growth?range=30d"], ["doctors and network", "/console/network?range=30d"], ["records pipeline", "/console/records?range=30d"],
+        ["AI and quality", "/console/ai?range=30d"], ["hospital page", `/console/hospitals/${perfOrgId}?range=30d`], ["pipeline", "/console/pipeline"], ["launch readiness", "/console/launch"], ["infrastructure", "/console/infra"]]
+        .map(([n, p]) => ({ name: `Console page: ${n}`, as: "console", console: true, path: p, budgetMs: 300 })),
     ];
 
     const samples = Number(arg("--samples") ?? 40);
