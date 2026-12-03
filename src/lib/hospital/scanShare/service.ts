@@ -35,8 +35,15 @@ const ABHA_SYSTEM = "https://healthid.abdm.gov.in";
 /** 12 digits, with or without spaces or dashes: what an Aadhaar number looks like. */
 const AADHAAR_LIKE = /(^|\D)\d{4}[\s-]?\d{4}[\s-]?\d{4}(\D|$)/;
 
+/**
+ * The QR's signing secret. Production (NODE_ENV or VERCEL_ENV) needs SCAN_SHARE_QR_SECRET: no fallback, so a counter's
+ * QR can't be forged with a value from this repository. Elsewhere (development, tests) a fixed development value.
+ */
 function qrSecret() {
-  return process.env.SCAN_SHARE_QR_SECRET || process.env.SESSION_SECRET || "aarogya-scan-share-dev";
+  const s = process.env.SCAN_SHARE_QR_SECRET;
+  if (s) return s;
+  if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") throw new Error("SCAN_SHARE_QR_SECRET is not configured.");
+  return "aarogya-scan-share-dev";
 }
 /** The QR's signature: the counter can't be made up or changed by hand. */
 export function qrSignature(hipId: string, counterCode: string) {

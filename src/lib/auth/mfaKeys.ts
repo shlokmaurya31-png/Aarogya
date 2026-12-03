@@ -68,11 +68,14 @@ export function sealWith(secret: Buffer, key: Buffer): string {
 
 /**
  * For local production-mode servers (gates, e2e, perf, ZAP): the development key as version 1 when none is set, so
- * they open what the local, non-production processes sealed. Refuses outside this machine's databases.
+ * they open what the local, non-production processes sealed; and the Scan-and-Share QR secret's development value
+ * (a production server has no fallback for it), so codes signed by local processes verify. Refuses outside this
+ * machine's databases.
  */
 export function localTestKeys(env: Env = process.env): Env {
-  if (env.MFA_ENCRYPTION_KEY_1) return {};
+  const qr: Env = env.SCAN_SHARE_QR_SECRET ? {} : { SCAN_SHARE_QR_SECRET: "aarogya-scan-share-dev" };
+  if (env.MFA_ENCRYPTION_KEY_1) return qr;
   const url = env.DATABASE_URL ?? "";
   if (url && !/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new MfaKeyError("localTestKeys is for local databases only.");
-  return { MFA_ENCRYPTION_KEY_1: DEV_KEY_V1.toString("base64") };
+  return { MFA_ENCRYPTION_KEY_1: DEV_KEY_V1.toString("base64"), ...qr };
 }
