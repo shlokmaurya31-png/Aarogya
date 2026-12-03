@@ -43,8 +43,12 @@ async function axe(page: Page, where: string) {
   const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(r.violations.map((v) => `${where}: ${v.id} (${v.nodes.length})`)).toEqual([]);
 }
+// Sign-in allows 30 per client address per 15 minutes: this spec's contexts use addresses of their own, so its sign-ins
+// never spend the other journeys' allowance (as staff-ai.spec.ts does).
+let client = 0;
+const ownAddress = () => ({ "x-forwarded-for": `10.231.${Math.floor(Math.random() * 200)}.${++client}` });
 async function signIn(browser: Browser, who: { email: string; secret: string }, baseURL = CONSOLE()): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext({ baseURL, acceptDownloads: true });
+  const context = await browser.newContext({ baseURL, acceptDownloads: true, extraHTTPHeaders: ownAddress() });
   const page = await context.newPage();
   await page.goto("/console/login");
   await page.getByLabel("Email").fill(who.email);
@@ -139,7 +143,7 @@ test("5. a scheduled report's link needs sign-in", async ({ browser }) => {
   await expect(form.getByRole("status")).toContainText("Scheduled");
   const { reportId } = hospitalStep<{ reportId: string }>("cc-schedule-due");
   // The email's link, opened without a console session: the sign-in page, never the report.
-  const anon = await browser.newContext({ baseURL: CONSOLE() });
+  const anon = await browser.newContext({ baseURL: CONSOLE(), extraHTTPHeaders: ownAddress() });
   const p2 = await anon.newPage();
   await p2.goto(`/console/reports/${reportId}`);
   await expect(p2).toHaveURL(/\/console\/login/);
