@@ -69,7 +69,9 @@ async function main() {
     report("B1: the facility's token use against its daily budget, on the AI page and its hospital's page (12,500 of 5,000,000: 0.3%)", budgetRow(ai) && budgetRow(hosp), `AI page ${budgetRow(ai)}, hospital page ${budgetRow(hosp)}`);
 
     // ── B2 ──
-    const provRow = (p: string) => (strip(ai).match(new RegExp(`<tr>(?:(?!</tr>).)*?<td[^>]*>${p}</td>((?:(?!</tr>).)*)</tr>`, "s")) ?? [])[1] ?? "";
+    // Only the provider health table (the usage table above it also lists models by name).
+    const healthTable = strip(ai).slice(strip(ai).indexOf("<caption class=\"sr-only\">Provider health</caption>"));
+    const provRow = (p: string) => (healthTable.match(new RegExp(`<tr>(?:(?!</tr>).)*?<td[^>]*>${p}</td>((?:(?!</tr>).)*)</tr>`, "s")) ?? [])[1] ?? "";
     const big = provRow(BIG), small = provRow(SMALL);
     const bigOk = /<td[^>]*>8<\/td>/.test(big) && /25%/.test(big) && /550 ms/.test(big) && big.includes(lastOkAt.slice(0, 10));
     const smallOk = /<td[^>]*>&lt;5<\/td>/.test(small) && !/%|ms/.test(small);

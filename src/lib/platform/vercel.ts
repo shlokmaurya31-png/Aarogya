@@ -22,6 +22,8 @@ export function vercelConfigured(env: Env = process.env): boolean {
   return !!env.VERCEL_TOKEN && !!env.VERCEL_PROJECT_ID;
 }
 
+const STATES = ["QUEUED", "INITIALIZING", "BUILDING", "READY", "ERROR", "CANCELED"] as const;
+const stateOf = (d: { state?: string; readyState?: string }) => { const v = String(d.state ?? d.readyState ?? "").toUpperCase(); return (STATES as readonly string[]).includes(v) ? (v as (typeof STATES)[number]) : "UNKNOWN"; };
 interface Deployment { uid: string; createdAt: number; state?: string; readyState?: string; target?: string | null; url?: string | null; meta?: { githubCommitSha?: string } }
 
 export async function importVercel(opts: { env?: Env; fetchImpl?: typeof fetch; now?: Date } = {}): Promise<{ deploys: number; trends: boolean } | null> {
@@ -40,8 +42,8 @@ export async function importVercel(opts: { env?: Env; fetchImpl?: typeof fetch; 
       if (!d.uid || !d.createdAt) continue;
       await prisma.vercelDeployment.upsert({
         where: { uid: d.uid },
-        create: { uid: d.uid, createdAt: new Date(d.createdAt), state: String(d.state ?? d.readyState ?? "UNKNOWN").slice(0, 20), target: d.target?.slice(0, 20) ?? null, url: d.url?.slice(0, 200) ?? null, commitSha: d.meta?.githubCommitSha?.slice(0, 40) ?? null },
-        update: { state: String(d.state ?? d.readyState ?? "UNKNOWN").slice(0, 20), importedAt: new Date() },
+        create: { uid: d.uid, createdAt: new Date(d.createdAt), state: stateOf(d), target: d.target?.slice(0, 20) ?? null, url: d.url?.slice(0, 200) ?? null, commitSha: d.meta?.githubCommitSha?.slice(0, 40) ?? null },
+        update: { state: stateOf(d), importedAt: new Date() },
       });
       deploys += 1;
     }
