@@ -12258,7 +12258,7 @@ model DependentConsent {
   householdId       String
   method            DependentConsentMethod
   status            DependentConsentStatus @default(PENDING)
-  /// OWN_CODE: the code's hash and expiry (sent to the adult's own verified contact).
+  /// OWN_CODE: the code's hash and expiry (sent only to a contact the adult verified themselves).
   codeHash          String?
   codeExpiresAt     DateTime?
   /// Security wave 1: wrong tries at this code; the fifth voids it.

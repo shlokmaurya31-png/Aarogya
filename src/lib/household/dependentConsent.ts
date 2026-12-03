@@ -62,8 +62,10 @@ async function confirmTx(tx: Prisma.TransactionClient, consentId: string, actorU
 export async function sendOwnCode(userId: string, householdId: string, memberPersonId: string) {
   const { personId } = await requireManaged(userId, householdId);
   await pendingFor(memberPersonId, personId);
-  const contact = await prisma.personContact.findFirst({ where: { personId: memberPersonId, status: "ACTIVE" }, orderBy: { createdAt: "asc" } });
-  if (!contact) throw new ConflictError("Add their own phone or email first, or use an in-person check or a legal document.");
+  // Security wave 1: only a contact the adult verified themselves (a phone typed in by the manager is not proof the
+  // adult controls it). Without one, the in-person check or a legal document is the way.
+  const contact = await prisma.personContact.findFirst({ where: { personId: memberPersonId, status: "ACTIVE", verifiedAt: { not: null } }, orderBy: { verifiedAt: "desc" } });
+  if (!contact) throw new ConflictError("They have no phone or email they verified themselves: use an in-person check or a legal document.");
   const managerContacts = await prisma.personContact.findMany({ where: { personId, status: "ACTIVE" }, select: { value: true } });
   if (managerContacts.some((x) => x.value === contact.value)) throw new ConflictError("The code must go to their own phone or email, not yours.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
