@@ -11,10 +11,10 @@ export function MetricChart({ title, points, kind = "line", unit }: { title: str
   const [table, setTable] = useState(false);
   const data = points.map((p) => ({ t: p.t.slice(5), v: typeof p.value === "number" ? (unit === "usd" ? (typeof p.sum === "number" ? p.sum / 1_000_000 : null) : p.value) : null }));
   return (
-    <figure className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900" aria-label={title}>
-      <figcaption className="mb-2 flex items-center justify-between text-sm font-semibold text-slate-700 dark:text-slate-200">
-        {title}
-        <button type="button" onClick={() => setTable(!table)} className="rounded border border-slate-300 px-2 py-0.5 text-xs font-normal dark:border-slate-600" aria-pressed={table}>{table ? "Chart" : "Table"}</button>
+    <figure className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900" aria-label={title}>
+      <figcaption className="mb-2 flex items-start justify-between gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+        <span className="min-w-0 break-words">{title}</span>
+        <button type="button" onClick={() => setTable(!table)} className="shrink-0 rounded border border-slate-300 px-2 py-0.5 text-xs font-normal dark:border-slate-600" aria-pressed={table}>{table ? "Chart" : "Table"}</button>
       </figcaption>
       {table ? (
         <table className="w-full text-sm"><caption className="sr-only">{title}</caption>
