@@ -119,7 +119,8 @@ async function run() {
     const hasRevenue = nurseOv.sections.some((s) => s.key === "revenue");
     if (!hasRevenue && nurseOv.restrictedSections.includes("revenue") && nurseOv.restrictedSections.includes("claims")) ok("NURSE cannot see financial sections (revenue/claims restricted, not fabricated)"); else bad("financial privacy", `restricted=${nurseOv.restrictedSections.join(",")}`);
     const platOv = await getCommandCenterOverview(plat, {});
-    if (platOv.sections.some((s) => s.key === "revenue")) ok("platform admin (billing:view) sees revenue section"); else bad("revenue visible", "missing for platform");
+    // Security wave 1: platform staff hold no billing:view (bills are patient-level); their revenue view is the console's aggregates.
+    if (!platOv.sections.some((s) => s.key === "revenue")) ok("platform admin (no billing:view) does not see the revenue section"); else bad("revenue hidden from platform", "platform admin sees revenue");
   }
 
   // ── Drill-down privacy + financial authz (IDOR/privacy) ─────────────────────

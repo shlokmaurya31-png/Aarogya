@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
-import { NotFoundError, requirePermission } from "./rbac";
-import type { Permission } from "./permissions";
+import { ForbiddenError, NotFoundError, requirePermission } from "./rbac";
+import { CLINICAL_READ_PERMISSIONS, type Permission } from "./permissions";
 import type { Role } from "@prisma/client";
 
 /**
@@ -169,13 +169,17 @@ export async function resolveFacilityForStaff(args: {
   userId: string;
   role: Role;
   requestedFacilityId?: string | null;
+  /** The permission the caller is exercising: a clinical read is refused for platform staff, whatever their grants. */
+  permission?: Permission;
 }): Promise<ResolvedFacility> {
   const m = await loadActorMemberships(args.userId, args.role);
 
   // Platform administrator: no implicit facility, must name one; existence is
   // verified but membership is not required. Lifecycle is not enforced so the
-  // platform operator can recover a suspended tenant.
+  // platform operator can recover a suspended tenant. Never for clinical or
+  // patient-level reads (CLINICAL_READ_PERMISSIONS): platform staff see aggregates.
   if (m.isPlatformAdmin) {
+    if (args.permission && CLINICAL_READ_PERMISSIONS.includes(args.permission)) throw new ForbiddenError(args.permission);
     if (!args.requestedFacilityId) throw new NotFoundError();
     const fac = await prisma.facility.findUnique({
       where: { id: args.requestedFacilityId },

@@ -60,6 +60,8 @@ export interface E2eFixture {
   console3: { owner: ConsoleLogin };
   /** Week 5c: the facility admin (the desk), the visit to check in for, the gateway's secret reference. */
   desk: { email: string };
+  /** Security wave 1: authenticator secrets (base32) of accounts that must enrol before their first session, by email. */
+  mfa: Record<string, string>;
   /** Week 5 final: the hospital journeys' other logins. */
   labTech: { email: string };
   nurse: { email: string; name: string };
@@ -189,6 +191,11 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   const { uploadKnowledge, approveKnowledgeVersion } = await import("../../src/lib/knowledge/service");
   const { ingestKnowledgeVersion } = await import("../../src/lib/knowledge/ingest");
   const org = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
+  // Security wave 1: a hospital admin enrols an authenticator before their first session; the journeys answer its code.
+  const totpLib = await import("../../src/lib/auth/totp");
+  const adminTotp = await totpLib.beginTotpEnrolment(adminUser.id);
+  await totpLib.confirmTotpEnrolment(adminUser.id, totpLib.hotp(totpLib.base32Decode(adminTotp.secret), totpLib.stepAt(Date.now())));
+  await prisma.user.update({ where: { id: adminUser.id }, data: { mfaLastStep: null } });
   const kAdmin = { userId: adminUser.id, role: "HOSPITAL_ADMIN" as const, facilityId: PUNE, organizationId: org, orgAdmin: false };
   const kSuper = { userId: superintendentUser.id, role: "MEDICAL_SUPERINTENDENT" as const, facilityId: PUNE, organizationId: org, orgAdmin: false };
   const knowledge = { clinical: `Sepsis bundle ${tag}`, formulary: `Insulin storage ${tag}`, billing: `Cashless claims ${tag}`, allStaff: `Hand hygiene ${tag}`, critical: `Laboratory critical values ${tag}` };
@@ -277,7 +284,7 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   const fixture: E2eFixture = {
     tag, password, patient: { email, patientId, name, verifiedPhone }, doctor: { email: doctorUser.email, name: doctorName }, networkDoctor: { email: netUser.email, name: netName },
     console: { ...consoleLogins, pendingDoctor: pendName, hospitalAdminEmail: adminUser.email }, console2: console2Logins, console3: console3Logins,
-    desk: { email: adminUser.email }, appointmentId: appointment.id, gatewaySecretRef: E2E_GATEWAY_REF,
+    desk: { email: adminUser.email }, mfa: { [adminUser.email]: adminTotp.secret }, appointmentId: appointment.id, gatewaySecretRef: E2E_GATEWAY_REF,
     labTech: { email: labUser.email }, nurse: { email: nurseUser.email, name: nurseUser.displayName }, pharmacist: { email: pharmacistUser.email }, frontDesk: { email: frontDeskUser.email }, superintendent: { email: superintendentUser.email },
     shareId: redeemed.id, samplePdf, sampleTitle: `Blood count ${tag}`,
     importReview: { renamedFrom: `Imported Person ${tag}`, renamedTo: reviewNames[0], phoneChanged: reviewNames[1] },

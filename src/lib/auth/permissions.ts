@@ -522,7 +522,7 @@ export const OPERATIONAL_ONLY_ACTIONS = [
   "clinical:record:update",
 ] as const;
 
-const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
+export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   PATIENT: ["patient:self:read", "patient:self:manage"],
   DOCTOR: [
     "ai:knowledge:ask",
@@ -1179,21 +1179,17 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
     "institution:student:verify",
     "institution:cohort:manage",
   ],
+  // Platform staff read no clinical or patient-level data: no patient, chart, encounter, claim, incident or bill reads
+  // (CLINICAL_READ_PERMISSIONS, refused for platform admins in tenantContext.ts as well). Their oversight is aggregates.
   AAROGYA_ADMIN: [
     "student:case:view",
     "educator:case:review",
     "admin:student:review",
     "admin:verification:manage",
-    "hospital:command-center:view",
     "hospital:admin:manage",
-    "patient:read",
-    "clinical:chart:read",
-    "encounter:read",
-    "billing:view",
     // Phase 5 — cross-facility oversight only, no day-to-day billing operations.
     "billing:tariff:manage",
     "billing:reconciliation:view",
-    "insurance:claim:review",
     // Phase 6A — view-only oversight, matching its existing narrow billing footprint.
     "inventory:item:view",
     "inventory:report:view",
@@ -1201,17 +1197,14 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
     // Phase B10 — cross-facility read-only oversight of quality + workforce
     // (matching its existing narrow, view-only footprint). No mutation.
     "quality:command:view",
-    "quality:incident:read",
     "workforce:command:view",
     "workforce:staff:read",
     "credential:read",
     "privilege:read",
     // Phase C6 — the CHECKER half of production enablement, and nothing else
     // from the control plane. AAROGYA_ADMIN can approve a facility's move to a
-    // live national environment; it still cannot configure that facility's
-    // integration, read its patients' clinical data, or disable it unilaterally
-    // outside the audited emergency path. It is an oversight role, not a
-    // clinical or operational superuser. See [[aarogya-phase-c4-trust-layer]].
+    // live national environment; it cannot configure that facility's
+    // integration or disable it unilaterally outside the audited emergency path.
     "interop:integration:approve",
     "interop:overview:view",
     // Phase D1 — the platform administrator operates the enterprise control
@@ -1259,6 +1252,9 @@ const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   MEDICAL_SUPERINTENDENT: ["knowledge:approve", "ai:knowledge:ask"],
   QUALITY_LEAD: ["knowledge:approve", "ai:knowledge:ask"],
 };
+
+/** Reads of patient-level or clinical data: never granted to, and refused for, platform staff (AAROGYA_ADMIN). */
+export const CLINICAL_READ_PERMISSIONS: readonly Permission[] = ["patient:read", "clinical:chart:read", "encounter:read", "insurance:claim:review", "quality:incident:read", "billing:view", "hospital:command-center:view"];
 
 export function roleHasPermission(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;

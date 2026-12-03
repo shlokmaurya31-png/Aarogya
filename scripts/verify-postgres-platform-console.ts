@@ -4,7 +4,8 @@
  *
  *   C1  host: the console (pages and API) is 404 on any other host; the console host serves nothing else; every console
  *       response is noindex with the console's own CSP (no third-party origin)
- *   C2  who: a member without an authenticator, an AAROGYA_ADMIN who isn't a member and a hospital admin are refused;
+ *   C2  who: a member without an authenticator (no session at all: administrators enrol first), an AAROGYA_ADMIN who
+ *       isn't a member and a hospital admin are refused;
  *       the database refuses a console role on a non-platform account; a member signs in with password then code
  *   C3  a viewer changes nothing: every action is 403
  *   C4  the platform audit log is append-only, even to SQL: update, delete and truncate are refused
@@ -45,7 +46,7 @@ import { askOps } from "../src/lib/rag/opsAsk";
 import { chatGeneral } from "../src/lib/rag/assistant";
 import { EMAIL_OUTBOX_FILE } from "../src/lib/email/send";
 import { readFile } from "node:fs/promises";
-import { startServer } from "./lib/appServer";
+import { loginAs, startServer } from "./lib/appServer";
 
 let pass = 0, fail = 0;
 function report(name: string, ok: boolean, detail?: string) {
@@ -110,6 +111,8 @@ async function main() {
   const D = await platformAccount("supportD", "PLATFORM_SUPPORT");
   const E = await platformAccount("viewerE", "PLATFORM_VIEWER");
   const F = await platformAccount("nomfaF", "PLATFORM_ADMIN", false);
+  // C9: an enrolled member with an open session (administrators without an authenticator get no session at all).
+  const L = await platformAccount("lockL", "PLATFORM_VIEWER");
   const outsider = await platformAccount("outsider", undefined);
   const G = await platformAccount("grantG", undefined);
 
@@ -252,13 +255,14 @@ async function main() {
       `public host ${pub.join("/")}; console host other paths ${consoleOnlyServes.join("/")}`);
 
     // C2 / C9 sign-ins
-    const sA = await signIn(A), sE = await signIn(E), sD = await signIn(D), sF = await signIn(F), sOut = await signIn(outsider);
-    const hosp = await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: "admin@amc-demo.aarogya", password: "Hospital@123" }) });
-    const hospCookie = hosp.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const sA = await signIn(A), sE = await signIn(E), sD = await signIn(D), sF = await signIn(F), sL = await signIn(L), sOut = await signIn(outsider);
+    // A hospital admin (who enrols an authenticator before any session, security wave 1) signed in on the console host
+    // is still no console member.
+    const hospCookie = await loginAs(consoleBase, "admin@amc-demo.aarogya", "Hospital@123");
     const view = (cookie: string) => fetch(`${consoleBase}/api/console/view/overview`, { headers: { cookie } }).then(async (r) => `${r.status}:${(await r.json().catch(() => ({}))).code ?? ""}`);
     const [vA, vF, vOut, vHosp] = await Promise.all([view(sA.cookie), view(sF.cookie), view(sOut.cookie), view(hospCookie)]);
     report("C2: a member signs in with password then code; without an authenticator, not a member, or a hospital admin: refused; no console role on a hospital account",
-      sA.mfaRequired && sA.status === 200 && vA.startsWith("200") && vF === "403:MFA_REQUIRED" && vOut === "403:NOT_A_CONSOLE_MEMBER" && vHosp === "403:NOT_A_CONSOLE_MEMBER" && hospitalRole !== null,
+      sA.mfaRequired && sA.status === 200 && vA.startsWith("200") && vF === "401:SIGN_IN" && sF.detail === "login 403" && vOut === "403:NOT_A_CONSOLE_MEMBER" && vHosp === "403:NOT_A_CONSOLE_MEMBER" && hospitalRole !== null,
       `member ${vA} (${sA.detail}); no authenticator ${vF} (${sF.detail}); not a member ${vOut}; hospital admin ${vHosp}; database ${hospitalRole}`);
 
     // C3 viewer: every op
@@ -290,11 +294,11 @@ async function main() {
       leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
 
     // C9 lockout
-    for (let i = 0; i < 5; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: F.email, password: "wrong password here" }) });
+    for (let i = 0; i < 5; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: L.email, password: "wrong password here" }) });
     // The route's own limit (in the server's memory) now answers 429 to any try; the lock is the account's own, and its
     // existing console session is refused too.
-    const fm = await prisma.platformMember.findUniqueOrThrow({ where: { userId: F.userId }, select: { lockedUntil: true } });
-    const sessionAfter = await view(sF.cookie);
+    const fm = await prisma.platformMember.findUniqueOrThrow({ where: { userId: L.userId }, select: { lockedUntil: true } });
+    const sessionAfter = await view(sL.cookie);
     report("C9: 5 failed console sign-ins lock the account for 30 minutes; its open console session is refused while locked",
       !!fm.lockedUntil && fm.lockedUntil.getTime() > Date.now() + 25 * 60_000 && sessionAfter === "423:LOCKED", `locked until ${fm.lockedUntil?.toISOString() ?? "—"}; session ${sessionAfter}`);
 

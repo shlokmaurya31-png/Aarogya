@@ -68,13 +68,50 @@ let loginCount = 0;
 const ADDRESS_BLOCK = 20 + Math.floor(Math.random() * 200);
 /** Logs in and returns the session cookie. A distinct client address per login keeps the per-IP limit out of the way. */
 export async function loginAs(base: string, email: string, password: string): Promise<string> {
-  loginCount++;
-  const res = await fetch(base + "/api/scholar-auth/login", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-forwarded-for": `10.${ADDRESS_BLOCK}.${Math.floor(loginCount / 250)}.${loginCount % 250}` },
-    body: JSON.stringify({ email, password }),
-  });
-  const cookies = res.headers.getSetCookie().map((c) => c.split(";")[0]);
+  const post = async (p: string, body: unknown, cookie = "") => {
+    loginCount++;
+    return fetch(base + p, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": `10.${ADDRESS_BLOCK}.${Math.floor(loginCount / 250)}.${loginCount % 250}`, ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify(body),
+    });
+  };
+  let res = await post("/api/scholar-auth/login", { email, password });
+  // Security wave 1: administrators enrol an authenticator before their first session. A test account that hasn't is
+  // enrolled here (local test database only), then signs in with the current code like any enrolled account.
+  if (res.status === 403 && ((await res.clone().json().catch(() => ({}))) as { code?: string }).code === "MFA_ENROLMENT_REQUIRED") {
+    await enrolTestAuthenticator(email);
+    res = await post("/api/scholar-auth/login", { email, password });
+  }
+  let cookies = res.headers.getSetCookie().map((c) => c.split(";")[0]);
+  const body = (await res.clone().json().catch(() => ({}))) as { mfaRequired?: boolean };
+  if (res.status === 200 && body.mfaRequired) {
+    const m = await post("/api/scholar-auth/mfa", { code: await currentTestCode(email) }, cookies.join("; "));
+    if (m.status !== 200) throw new Error(`login as ${email} failed at the code: HTTP ${m.status} ${await m.text()}`);
+    cookies = m.headers.getSetCookie().map((c) => c.split(";")[0]);
+  }
   if (res.status !== 200 || cookies.length === 0) throw new Error(`login as ${email} failed: HTTP ${res.status} ${await res.text()}`);
   return cookies.join("; ");
+}
+
+/** Enrols an authenticator for a test account (local test databases only), as the account's owner would. */
+export async function enrolTestAuthenticator(email: string): Promise<void> {
+  const { prisma } = await import("../../src/lib/db");
+  const { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } = await import("../../src/lib/auth/totp");
+  const u = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, mfaEnabledAt: true } });
+  if (u.mfaEnabledAt) return;
+  const b = await beginTotpEnrolment(u.id);
+  await confirmTotpEnrolment(u.id, hotp(base32Decode(b.secret), stepAt(Date.now())));
+  await prisma.user.update({ where: { id: u.id }, data: { mfaLastStep: null } });
+}
+
+/** The current authenticator code of an enrolled test account (its secret opened with the local key). */
+export async function currentTestCode(email: string): Promise<string> {
+  const { prisma } = await import("../../src/lib/db");
+  const { hotp, stepAt } = await import("../../src/lib/auth/totp");
+  const { openMfaSecret } = await import("../../src/lib/auth/mfaKeys");
+  const u = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, mfaTotpSecret: true, mfaTotpKeyVersion: true } });
+  if (!u.mfaTotpSecret) throw new Error(`${email} has no authenticator`);
+  await prisma.user.update({ where: { id: u.id }, data: { mfaLastStep: null } });
+  return hotp(openMfaSecret(u.mfaTotpSecret, u.mfaTotpKeyVersion), stepAt(Date.now()));
 }
