@@ -88,14 +88,14 @@ export async function ingestWebhook(input: { providerKind: BillingProviderKind; 
         result = await applyCapture(tx, input.providerKind, event);
       } else if (event.providerPaymentRef) {
         // Synchronous-confirmation model (payment already recorded by our flow).
-        const payment = await tx.billingPayment.findFirst({ where: { providerPaymentRef: event.providerPaymentRef } });
+        const payment = await tx.billingPayment.findFirst({ where: { providerKind: input.providerKind, providerPaymentRef: event.providerPaymentRef } });
         if (!payment) {
           await flag(tx, "UNKNOWN_REFERENCE", input.providerKind, event, "captured event for an unknown payment reference");
           result = { status: "RECONCILE", detail: "unknown provider payment reference" };
         }
       }
     } else if (FAIL_EVENTS.has(event.eventType)) {
-      result = await applyFailure(tx, event);
+      result = await applyFailure(tx, input.providerKind, event);
     } else {
       result = { status: "IGNORED", detail: `no handler for ${event.eventType}` };
     }
@@ -111,7 +111,7 @@ export async function ingestWebhook(input: { providerKind: BillingProviderKind; 
 
 /** Record a captured payment against the attempt's invoice, advancing renewal if applicable. */
 async function applyCapture(tx: Prisma.TransactionClient, providerKind: BillingProviderKind, event: { providerResourceRef?: string; providerPaymentRef?: string; amountMinor?: number }): Promise<IngestResult> {
-  const attempt = await tx.billingPaymentAttempt.findFirst({ where: { providerRequestRef: event.providerResourceRef }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const attempt = await tx.billingPaymentAttempt.findFirst({ where: { providerKind, providerRequestRef: event.providerResourceRef }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   if (!attempt) {
     await flag(tx, "UNKNOWN_REFERENCE", providerKind, event, "captured event for an unknown order/request reference");
     return { status: "RECONCILE", detail: "unknown order reference" };
@@ -151,9 +151,9 @@ async function applyCapture(tx: Prisma.TransactionClient, providerKind: BillingP
 }
 
 /** Mark the attempt failed. Dunning is handled separately (processBillingDunning). */
-async function applyFailure(tx: Prisma.TransactionClient, event: { providerResourceRef?: string; failureCode?: string }): Promise<IngestResult> {
+async function applyFailure(tx: Prisma.TransactionClient, providerKind: BillingProviderKind, event: { providerResourceRef?: string; failureCode?: string }): Promise<IngestResult> {
   if (!event.providerResourceRef) return { status: "IGNORED", detail: "failure event without order reference" };
-  const attempt = await tx.billingPaymentAttempt.findFirst({ where: { providerRequestRef: event.providerResourceRef }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const attempt = await tx.billingPaymentAttempt.findFirst({ where: { providerKind, providerRequestRef: event.providerResourceRef }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   if (!attempt) return { status: "IGNORED", detail: "failure for unknown order" };
   if (!canTransitionAttempt(attempt.status, "FAILED")) return { status: "DUPLICATE", detail: "attempt no longer pending" };
   const r = await tx.billingPaymentAttempt.updateMany({

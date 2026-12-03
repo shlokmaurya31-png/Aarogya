@@ -22,6 +22,8 @@
  *   DATABASE_URL=postgresql://... npx tsx scripts/verify-postgres-saas-billing.ts
  */
 import "./lib/gateBootstrap";
+// These gates exercise the deterministic FAKE billing provider: allowed only with this explicit test flag.
+process.env.BILLING_TEST_PROVIDERS = "1";
 import { prisma } from "../src/lib/db";
 import { ensureCommercialBootstrap } from "../src/lib/commercial/bootstrap";
 import { ensureBillingBootstrap } from "../src/lib/billing/bootstrap";

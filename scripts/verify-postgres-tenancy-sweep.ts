@@ -49,6 +49,8 @@
  * Usage: DATABASE_URL=postgresql://... npx tsx scripts/verify-postgres-tenancy-sweep.ts [--no-build]
  */
 import "./lib/gateBootstrap";
+// These gates exercise the deterministic FAKE billing provider: allowed only with this explicit test flag.
+process.env.BILLING_TEST_PROVIDERS = "1";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { ItemCategory, Prisma, Role, UnitOfMeasure } from "@prisma/client";

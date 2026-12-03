@@ -19,6 +19,8 @@ process.env.RAZORPAY_KEY_SECRET ||= "test_secret_gate";
 process.env.RAZORPAY_WEBHOOK_SECRET ||= "whsec_gate";
 
 import "./lib/gateBootstrap";
+// These gates exercise the deterministic FAKE billing provider: allowed only with this explicit test flag.
+process.env.BILLING_TEST_PROVIDERS = "1";
 import { createHmac } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../src/lib/db";
