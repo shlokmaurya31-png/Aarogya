@@ -6,7 +6,8 @@ import { z } from "zod";
 import { Course, LearningTrack, VerificationMethod, VerificationStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
-import { createSession } from "@/lib/auth/session";
+import { markEmailVerificationPending, NEUTRAL_REGISTRATION, sendAccountExistsEmail, sendVerificationEmail } from "@/lib/auth/emailVerification";
+import { logError } from "@/lib/safeLog";
 import { decideInitialVerificationStatus } from "@/lib/verification/decide";
 import { getVerificationProvider } from "@/lib/verification/provider";
 import { recordAuditEvent } from "@/lib/auth/audit";
@@ -44,10 +45,6 @@ export async function POST(req: NextRequest) {
   const weak = checkNewPassword(input.password, { email: input.email, names: [input.fullLegalName, input.preferredName] });
   if (weak) return NextResponse.json({ error: weak }, { status: 400 });
 
-  const existing = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
-  if (existing) {
-    return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
-  }
 
   // Check the optional verification document BEFORE creating anything, so a
   // rejected file never leaves a half-created account behind. The storage
@@ -65,7 +62,12 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Security wave 1: the same answer whether or not the email has an account (the password is hashed either way).
   const passwordHash = await hashPassword(input.password);
+  if (await prisma.user.findUnique({ where: { email: input.email.toLowerCase() }, select: { id: true } })) {
+    await sendAccountExistsEmail(input.email.toLowerCase()).catch((e) => logError("student.register.existsEmail", e));
+    return NextResponse.json(NEUTRAL_REGISTRATION, { status: 202 });
+  }
   const status = await decideInitialVerificationStatus(input.verificationMethod, input.institutionEmail || undefined);
 
   const { user } = await registerStudentAccount({
@@ -97,7 +99,7 @@ export async function POST(req: NextRequest) {
   });
 
   await recordAuditEvent("student.verification.submitted", user.id, { method: input.verificationMethod, status });
-  await createSession(user.id, user.role);
-
-  return NextResponse.json({ ok: true, verificationStatus: status });
+  await markEmailVerificationPending(user.id);
+  await sendVerificationEmail(user.id, user.email);
+  return NextResponse.json(NEUTRAL_REGISTRATION, { status: 202 });
 }

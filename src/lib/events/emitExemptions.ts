@@ -133,6 +133,8 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/platform/metrics/rollup.ts#rollupHour": { category: "BOOKKEEPING", reason: "Console 2: a projection (aggregate counts recomputed from their sources); no reaction depends on it" },
   "src/lib/doctors/directoryMisses.ts#recordDirectoryMiss": { category: "OPERATIONAL_DETAIL", reason: "Console 3: a no-result directory search (specialty and language only, no person or free text), for the console's gaps; no reaction depends on it" },
   "src/lib/platform/vercel.ts#importVercel": { category: "INTEGRATION_PROTOCOL", reason: "Console 3: Vercel deploy history and hourly error/latency figures, imported for the infrastructure screen; no reaction depends on it" },
+  "src/lib/auth/emailVerification.ts#markEmailVerificationPending": { category: "ACCOUNT_SECURITY", reason: "security wave 1: a new self-registered account waits for its owner to confirm the email; the registration is the audited act" },
+  "src/lib/auth/emailVerification.ts#confirmEmailVerification": { category: "ACCOUNT_SECURITY", reason: "security wave 1: the owner opened the confirmation link (once); the sign-in that follows is the audited act" },
   "src/lib/auth/session.ts#createSession": { category: "ACCOUNT_SECURITY", reason: "a sign-in's session row (only the sha-256 of its id); the sign-in itself is the audited act" },
   "src/lib/auth/session.ts#destroySession": { category: "ACCOUNT_SECURITY", reason: "sign-out ends the session row; no event carries a session" },
   "src/lib/auth/session.ts#getSession": { category: "BOOKKEEPING", reason: "the session row's last-active time, at most once a minute (the idle timeout)" },

@@ -43,8 +43,8 @@ export default function PatientLoginPage() {
       });
       const data = await res.json();
       if (!res.ok) { push(data.error ?? "Registration failed.", "red"); return; }
-      router.push("/patient");
-      router.refresh();
+      // The account is ready once its email is confirmed (the same answer for every registration).
+      push(data.message ?? "Check your email to finish setting up your account.", "emerald");
     } finally {
       setLoading(false);
     }

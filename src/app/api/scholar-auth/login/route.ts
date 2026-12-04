@@ -67,6 +67,9 @@ export async function POST(req: NextRequest) {
   if (member?.failedSignIns) await clearConsoleSignInFailures(member.id);
 
   // Platform console: a locked account, and maintenance mode for every account but the platform team's.
+  // Security wave 1: a self-registered account is usable once its owner has opened the emailed link (asked only after
+  // the right password, so it tells nothing to anyone else).
+  if (user.emailVerificationPending) return NextResponse.json({ code: "EMAIL_NOT_CONFIRMED", error: "Confirm your email first: open the link we sent you." }, { status: 403 });
   if (user.lockedAt) { await failed("ACCOUNT_LOCKED", user); return NextResponse.json({ error: "This account is locked. Contact Aarogya support." }, { status: 423 }); }
   if (user.role !== "AAROGYA_ADMIN" && (await switchOn("MAINTENANCE"))) return NextResponse.json({ error: "Aarogya is under maintenance. Please try again shortly." }, { status: 503 });
   await resetRateLimit(emailKey);

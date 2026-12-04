@@ -76,6 +76,8 @@ enum Role {
 model User {
   id                  String   @id @default(cuid())
   email               String   @unique
+  /// Security wave 1: a self-registered account waits for its owner to open the emailed link (existing accounts: false).
+  emailVerificationPending Boolean @default(false)
   passwordHash        String
   /// Bumped to invalidate every existing session for this user (logout-all,
   /// password change, role change, admin revoke). Sessions are stateless HMAC

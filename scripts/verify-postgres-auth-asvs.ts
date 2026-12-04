@@ -50,7 +50,7 @@ async function main() {
     const short = await reg("short-pw-1", 1), common = await reg("Password@1234!", 2), mail = await reg(`asvs-reg3-${tag}`, 3), good = await reg("tamarind monsoon ladder", 4);
     const bodies = await Promise.all([short, common, mail].map((r) => r.text()));
     report("A1: V2.1 a short, a breached, or an email-as-password new password is refused; a passphrase is accepted",
-      short.status === 400 && common.status === 400 && mail.status === 400 && [200, 201].includes(good.status) && !bodies.some((b) => /short-pw-1|Password@1234!/.test(b)),
+      short.status === 400 && common.status === 400 && mail.status === 400 && [200, 201, 202].includes(good.status) && !bodies.some((b) => /short-pw-1|Password@1234!/.test(b)),
       `${short.status}/${common.status}/${mail.status}/${good.status}`);
 
     // ── A2 ──

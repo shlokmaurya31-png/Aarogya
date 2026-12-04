@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, ChevronRight, ChevronLeft, GraduationCap } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -34,7 +33,6 @@ const METHODS = [
 const STEPS = ["Who are you?", "Institution", "Program & year", "Verification method", "Review"];
 
 export function VerificationWizard() {
-  const router = useRouter();
   const push = useToastStore((s) => s.push);
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -88,13 +86,8 @@ export function VerificationWizard() {
         push(data.error ?? "Registration failed.", "red");
         return;
       }
-      push("Verification submitted.", "emerald");
-      if (data.verificationStatus === "VERIFIED") {
-        router.push("/student/dashboard");
-      } else {
-        router.push("/student/verify");
-      }
-      router.refresh();
+      // The account is ready once its email is confirmed: the link signs the student in (the same answer for every registration).
+      push(data.message ?? "Check your email to finish setting up your account.", "emerald");
     } finally {
       setSubmitting(false);
     }
