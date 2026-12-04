@@ -22,10 +22,15 @@ export async function signIn(page: Page, url: string, email: string, password: s
   // Security wave 1: administrators have an authenticator; the sign-in form asks for its code in a prompt. Answer it
   // (waiting for the next 30-second step if this account's current code was just used), then stop listening so the
   // journey's own dialogs behave as before.
+  // The server refuses a code from a 30-second step this account already used (replay protection), and the suite signs
+  // the same administrator in several times a minute, so never answer with a step this process has used for the secret.
   const onDialog = async (d: Dialog) => {
     if (!/authenticator/i.test(d.message())) return;
-    if (/didn't work/i.test(d.message())) await new Promise((r) => setTimeout(r, 30_000 - (Date.now() % 30_000) + 300));
-    await d.accept(totp(secret));
+    if (/didn't work/i.test(d.message()) || Math.floor(Date.now() / 30_000) <= (usedStep.get(secret) ?? -1))
+      await new Promise((r) => setTimeout(r, 30_000 - (Date.now() % 30_000) + 300));
+    const at = Date.now();
+    usedStep.set(secret, Math.floor(at / 30_000));
+    await d.accept(totp(secret, at));
   };
   page.on("dialog", onDialog);
   const accepted = page.waitForResponse((r) => r.url().endsWith("/api/scholar-auth/mfa") && r.status() === 200, { timeout: 90_000 });
@@ -33,6 +38,9 @@ export async function signIn(page: Page, url: string, email: string, password: s
   await accepted;
   page.off("dialog", onDialog);
 }
+
+/** The last 30-second step answered per authenticator secret (one worker: playwright.config.ts). */
+const usedStep = new Map<string, number>();
 
 /** The current TOTP code for a base32 secret (RFC 6238, 30-second steps, 6 digits). */
 export function totp(secret: string, at = Date.now()): string {

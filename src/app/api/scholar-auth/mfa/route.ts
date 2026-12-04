@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createSession } from "@/lib/auth/session";
-import { clientIp, rateLimit } from "@/lib/auth/rateLimit";
+import { clientIp, rateLimit, resetRateLimit } from "@/lib/auth/rateLimit";
 import { MFA_CHALLENGE_COOKIE, readMfaChallenge } from "@/lib/auth/mfaChallenge";
 import { verifyTotp } from "@/lib/auth/totp";
 
@@ -19,6 +19,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const code = typeof body?.code === "string" ? body.code.replace(/\s+/g, "") : "";
   if (!(await verifyTotp(userId, code))) return NextResponse.json({ error: "That code didn't work. Enter the current code from your authenticator app." }, { status: 401 });
+  // A right code clears the account's count, as a right password does: the limit is on wrong codes, not on signing in.
+  await resetRateLimit(`mfa:user:${userId}`);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, role: true, displayName: true, email: true } });
   await createSession(user.id, user.role);
   const res = NextResponse.json({ id: user.id, role: user.role, displayName: user.displayName, email: user.email });
