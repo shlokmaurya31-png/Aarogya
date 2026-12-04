@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { sqlAlias } from "@/lib/sqlSafe";
 import type { Bucket, MetricRow } from "./definitions";
 
 /**
@@ -24,8 +25,10 @@ type OrgFac = { org: string; fac: string };
 const counts = async (q: Prisma.Sql, extra: (r: OrgFac & Record<string, unknown>) => Record<string, string> = () => ({})) =>
   (await rows<OrgFac & { c: bigint; s?: unknown } & Record<string, unknown>>(q)).map((r) => ({ dims: { organizationId: r.org, facilityId: r.fac, ...extra(r) }, value: n(r.c), ...(r.s !== undefined ? { sum: Math.round(n(r.s)) } : {}) }));
 /** Durations: (org, fac, band[, extra dims]) → count and total minutes. */
-const durations = (inner: Prisma.Sql, extraCols: string[] = []) => {
-  const extra = extraCols.length ? Prisma.raw(`, ${extraCols.join(", ")}`) : Prisma.empty;
+const DURATION_DIMS = ["kind", "status"] as const;
+const durations = (inner: Prisma.Sql, extraCols: (typeof DURATION_DIMS)[number][] = []) => {
+  // Security wave 1: extra dimension columns only from this allow-list (src/lib/sqlSafe.ts), never a built string.
+  const extra = extraCols.length ? Prisma.sql`, ${Prisma.join(extraCols.map((c) => sqlAlias(c, DURATION_DIMS)), ", ")}` : Prisma.empty;
   return counts(Prisma.sql`SELECT org, fac, ${BAND(Prisma.raw("m"))} band${extra}, count(*) c, sum(m) s FROM (${inner}) x GROUP BY org, fac, band${extra}`,
     (r) => ({ band: String(r.band), ...Object.fromEntries(extraCols.map((k) => [k, String(r[k])])) }));
 };

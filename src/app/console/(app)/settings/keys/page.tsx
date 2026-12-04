@@ -18,7 +18,7 @@ export default async function SecurityKeys() {
             : <><Badge tone="good">Two-person rule</Badge> <span className="ml-1">{others.length} other owner{others.length === 1 ? "" : "s"} or admin{others.length === 1 ? "" : "s"} can approve: every dangerous action needs a second person.</span></>}
         </p>
       </Section>
-      <Section title="Your keys" description={`At least ${RECOMMENDED_KEYS} recommended: one you carry, one kept somewhere safe (RUNBOOK §10).`}>
+      <Section title="Your keys" description={`At least ${RECOMMENDED_KEYS} recommended: one you carry, one kept somewhere safe (RUNBOOK §12).`}>
         {may(me.role, "APPROVE") && keys.length < RECOMMENDED_KEYS ? <p role="note" className="mb-3 rounded-md bg-cc-warn-tint px-3 py-2 text-sm text-cc-warn" data-testid="keys-warning">{keys.length === 0 ? "You have no key yet." : "You have one key: add a second so losing one doesn't lock you out of dangerous actions."}</p> : null}
         <PasskeyManager keys={keys.map((k) => ({ id: k.id, name: k.name, createdAt: k.createdAt.toISOString(), lastUsedAt: k.lastUsedAt?.toISOString() ?? null }))} canHold={may(me.role, "APPROVE")} />
       </Section>

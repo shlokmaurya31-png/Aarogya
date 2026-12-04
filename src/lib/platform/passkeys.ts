@@ -112,7 +112,7 @@ export async function renamePasskey(actor: ConsoleActor, id: string, name: unkno
 }
 
 /** Revoke one of one's own keys, with a fresh authenticator code. (A second owner revokes another member's key by
- *  removing or re-adding the member; RUNBOOK §10.) */
+ *  removing or re-adding the member; RUNBOOK §12.) */
 export async function revokePasskey(actor: ConsoleActor, id: string, code: unknown) {
   keyHolder(actor);
   await freshCode(actor, code);

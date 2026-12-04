@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { emitDomainEvent } from "@/lib/events/emit";
 import { sendEmail } from "@/lib/email/send";
 import { verifyTotp } from "@/lib/auth/totp";
+import { hasPasskey, verifyStepUp } from "./passkeys";
 import { logError } from "@/lib/safeLog";
 import { recordStaffAccess } from "@/lib/audit/recordAccess";
 import { breakGlassChart, patientFacility } from "@/lib/hospital/platformBreakGlassRead";
@@ -15,7 +16,8 @@ import { consoleEvent, writeAuditRow, type ConsoleActionRecord, type ConsoleOutc
  *
  *   - a stated reason (20+ characters), one patient, time-boxed (default 60 minutes, at most 240);
  *   - two people: another owner or admin approves (never the one who asked); access starts at approval;
- *   - one owner (no one else can approve): a fresh authenticator code with the request, then a 1-hour wait before it
+ *   - one owner (no one else can approve): the owner's passkey (whenever one is enrolled, bound to this patient and
+ *     duration) and a fresh authenticator code with the request, then a 1-hour wait before it
  *     opens, and an email to the owner (a passkey is added to this when the console supports them);
  *   - every step is a console action (append-only audit row and its event); every read is in the record-access log,
  *     seen by the hospital admin (security/record-access) and the patient (their access log, via BREAK_GLASS).
@@ -33,7 +35,13 @@ async function act<T>(r: Omit<ConsoleActionRecord, "outcome"> & { outcome?: Cons
 }
 const needChange = (a: ConsoleActor) => { if (!may(a.role, "CHANGE") || (a.role !== "PLATFORM_OWNER" && a.role !== "PLATFORM_ADMIN")) throw new ConsoleError(403, "ROLE", "Only an owner or admin can use break-glass."); };
 
-export async function requestBreakGlass(actor: ConsoleActor, body: { patientId?: unknown; reason?: unknown; code?: unknown; durationMinutes?: unknown }) {
+/** What a single owner's passkey step-up for break-glass is bound to: this patient and this duration. */
+export function breakGlassStepUp(body: { patientId?: unknown; durationMinutes?: unknown }): { kind: string; params: Record<string, unknown> } {
+  const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "";
+  return { kind: "BREAK_GLASS", params: { patientId, durationMinutes: Math.min(240, Math.max(15, Number(body.durationMinutes ?? 60) || 60)) } };
+}
+
+export async function requestBreakGlass(actor: ConsoleActor, body: { patientId?: unknown; reason?: unknown; code?: unknown; durationMinutes?: unknown; passkey?: unknown }) {
   needChange(actor);
   const patientId = typeof body.patientId === "string" ? body.patientId.trim() : "";
   const reason = typeof body.reason === "string" ? body.reason.trim() : "";
@@ -45,6 +53,8 @@ export async function requestBreakGlass(actor: ConsoleActor, body: { patientId?:
   const now = new Date();
   if (approvers.length === 0) {
     // One owner: a fresh authenticator code now, the access opens in an hour, and the owner is emailed.
+    // Command centre §16: with a passkey or security key enrolled, it is required too, bound to this patient and duration.
+    if (await hasPasskey(actor.userId)) { const su = breakGlassStepUp(body); await verifyStepUp(actor, su.kind, su.params, body.passkey); }
     if (typeof body.code !== "string" || !(await verifyTotp(actor.userId, body.code.trim()))) throw new ConsoleError(400, "CODE", "A current code from your authenticator app is required.");
     const activatesAt = new Date(now.getTime() + SINGLE_OWNER_WAIT_MS);
     const g = await act({ actor: { userId: actor.userId, role: actor.role }, action: "breakGlass.request", targetType: "PlatformBreakGlass", reason }, (tx) =>

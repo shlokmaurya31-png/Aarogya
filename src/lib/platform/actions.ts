@@ -184,7 +184,7 @@ export async function requestDangerous(actor: ConsoleActor, kind: unknown, param
   });
   if (mode === "SINGLE_OWNER") {
     await notifyOne(actor.email, `Aarogya console: ${k} runs in 1 hour unless you cancel it`,
-      `You requested ${k} in the Aarogya platform console, confirmed with your passkey and authenticator code.\n\nIt runs after ${executeAfter!.toISOString()} unless it is cancelled. To cancel, sign in to the console: Approvals.\n\nIf this wasn't you, sign in and cancel it now, then follow RUNBOOK §10.\n`);
+      `You requested ${k} in the Aarogya platform console, confirmed with your passkey and authenticator code.\n\nIt runs after ${executeAfter!.toISOString()} unless it is cancelled. To cancel, sign in to the console: Approvals.\n\nIf this wasn't you, sign in and cancel it now, then follow RUNBOOK §12.\n`);
   } else {
     await notifyAll(`Aarogya console: ${k} waits for a second approver`,
       `${actor.displayName} requested ${k} in the Aarogya platform console.\nReason: ${why.slice(0, 300)}\n\nA different owner or admin must approve it in the console before anything changes.\n`);
@@ -239,7 +239,7 @@ export async function runDueActions(now = new Date()): Promise<number> {
       await execute(a.kind as DangerousKind, a.params as P, { userId: a.requestedByUserId, role: member.role }, a.id); ran += 1;
       if (a.mode === "SINGLE_OWNER") {
         const owner = await prisma.user.findUnique({ where: { id: a.requestedByUserId }, select: { email: true } });
-        if (owner) await notifyOne(owner.email, `Aarogya console: ${a.kind} has run`, `The ${a.kind} you requested in the Aarogya platform console ran at ${now.toISOString()}, after its 1-hour wait.\n\nIf this wasn't you, sign in to the console and follow RUNBOOK §10.\n`);
+        if (owner) await notifyOne(owner.email, `Aarogya console: ${a.kind} has run`, `The ${a.kind} you requested in the Aarogya platform console ran at ${now.toISOString()}, after its 1-hour wait.\n\nIf this wasn't you, sign in to the console and follow RUNBOOK §12.\n`);
         await prisma.platformPendingAction.update({ where: { id: a.id }, data: { executedNotifiedAt: new Date() } });
       }
     }

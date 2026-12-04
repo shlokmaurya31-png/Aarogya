@@ -402,7 +402,7 @@ Every change to these is a console action: role-checked, written to the append-o
 - **Protocol:** relying party id is the console host's name (`ADMIN_HOST` without the port); the origin is checked against the console's own origin; attestation `none`; user verification required; algorithms ES256 (-7), EdDSA (-8) and RS256 (-257). The challenge is 32 random bytes, stored server-side for 5 minutes, used once. The sign counter is stored and must increase when the authenticator reports one (a clone check).
 - **Storage:** `PlatformPasskey`: credential id, the COSE public key, sign count, transports, a name the member gives it, created, last used, revoked. No private material exists server-side.
 - **Management:** rename and revoke (revoking needs a fresh authenticator code). Every add, rename, revoke and failed assertion is audited, with its event.
-- **Recovery:** RUNBOOK.md §10. A lost key is revoked by its owner from another key's session, or by a second owner. With one owner and every key lost, the owner enrols a new key with their authenticator code. That is enough because the guarded actions still wait an hour, email, and can be cancelled. If the authenticator is lost too, the documented break-glass is a database-level reset by two company directors, never a web route.
+- **Recovery:** RUNBOOK.md §12. A lost key is revoked by its owner from another key's session, or by a second owner. With one owner and every key lost, the owner enrols a new key with their authenticator code. That is enough because the guarded actions still wait an hour, email, and can be cancelled. If the authenticator is lost too, the documented break-glass is a database-level reset by two company directors, never a web route.
 
 ### 16.4 Gates
 

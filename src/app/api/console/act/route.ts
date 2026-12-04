@@ -77,6 +77,7 @@ export async function POST(req: NextRequest) {
       case "flag.set": await c2.setFlag(actor, s(b, "key"), s(b, "organizationId"), b.enabled === true); break;
       case "cost.enter": await c2.enterCost(actor, b); break;
       // Security wave 1: platform break-glass (one patient, a reason, time-boxed; a second person, or one owner's code and wait).
+      case "breakglass.passkeyOptions": { const su = bg.breakGlassStepUp(b); result = await keys.stepUpOptions(actor, su.kind, su.params); break; }
       case "breakglass.request": result = await bg.requestBreakGlass(actor, b); break;
       case "breakglass.approve": result = await bg.approveBreakGlass(actor, s(b, "id")); break;
       case "breakglass.refuse": result = await bg.endBreakGlass(actor, s(b, "id"), "refuse"); break;

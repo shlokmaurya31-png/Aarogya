@@ -208,3 +208,16 @@ CREATE INDEX "EngineeringGateResult_gate_at_idx" ON "EngineeringGateResult"("gat
 -- CreateIndex
 CREATE UNIQUE INDEX "EngineeringGateResult_runId_gate_key" ON "EngineeringGateResult"("runId", "gate");
 
+
+-- Security wave 1: row-level security on every table, deny by default (20261208160000); these tables came after it.
+ALTER TABLE "PlatformPasskey" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PlatformWebAuthnChallenge" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ConsoleUserPref" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PlatformReport" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PlatformReportSchedule" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PlatformJobRun" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "PlatformErrorGroup" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RateLimitHit" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "EngineeringRun" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "EngineeringGateResult" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "EngineeringPr" ENABLE ROW LEVEL SECURITY;
