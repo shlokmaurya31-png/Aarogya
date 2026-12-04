@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/lib/net/outbound";
 import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { logError } from "@/lib/safeLog";
@@ -24,12 +25,11 @@ const RUN_STATUS = (status: string | null, conclusion: string | null) => {
 export async function importGithub(opts: { env?: Env; fetchImpl?: typeof fetch } = {}): Promise<{ runs: number; prs: number } | null> {
   const env = opts.env ?? process.env;
   if (!githubConfigured(env)) return null;
-  const f = opts.fetchImpl ?? fetch;
   const headers = { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", "user-agent": "aarogya-console" };
   const base = `https://api.github.com/repos/${env.GITHUB_REPOSITORY}`;
   try {
-    const runsRes = await f(`${base}/actions/runs?per_page=50`, { headers });
-    const prsRes = await f(`${base}/pulls?state=open&per_page=50`, { headers });
+    const runsRes = await outboundFetch("GITHUB", `${base}/actions/runs?per_page=50`, { headers }, { fetchImpl: opts.fetchImpl });
+    const prsRes = await outboundFetch("GITHUB", `${base}/pulls?state=open&per_page=50`, { headers }, { fetchImpl: opts.fetchImpl });
     if (!runsRes.ok || !prsRes.ok) { logError("console.githubImport", Object.assign(new Error("http"), { code: `HTTP_${runsRes.ok ? prsRes.status : runsRes.status}` })); return { runs: 0, prs: 0 }; }
     const runs = ((await runsRes.json()) as { workflow_runs?: { id: number; name?: string; head_branch?: string; head_sha?: string; status: string | null; conclusion: string | null; run_started_at?: string; created_at: string; updated_at?: string; html_url?: string }[] }).workflow_runs ?? [];
     for (const r of runs) {

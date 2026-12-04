@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/lib/net/outbound";
 /**
  * Phase D4 — a tiny injectable HTTP transport for provider adapters.
  *
@@ -23,7 +24,8 @@ export interface HttpResponse {
 export type HttpTransport = (req: HttpRequest) => Promise<HttpResponse>;
 
 export const fetchTransport: HttpTransport = async (req) => {
-  const res = await fetch(req.url, { method: req.method, headers: req.headers, body: req.body });
+  // Security wave 2: the gateway's base URL is configurable (RAZORPAY_BASE_URL): only through the outbound helper.
+  const res = await outboundFetch("RAZORPAY", req.url, { method: req.method, headers: req.headers, body: req.body });
   const body = await res.text();
   return { status: res.status, body };
 };
