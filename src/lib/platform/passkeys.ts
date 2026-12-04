@@ -53,9 +53,9 @@ export async function claimChallenge(userId: string, id: unknown, purpose: "REGI
 }
 
 export async function listPasskeys(userId: string) {
-  return prisma.platformPasskey.findMany({ where: { userId, revokedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, createdAt: true, lastUsedAt: true, transports: true } });
+  return prisma.platformPasskey.findMany({ where: { userId, revokedAt: null, scope: "CONSOLE" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, createdAt: true, lastUsedAt: true, transports: true } });
 }
-export async function hasPasskey(userId: string) { return (await prisma.platformPasskey.count({ where: { userId, revokedAt: null } })) > 0; }
+export async function hasPasskey(userId: string) { return (await prisma.platformPasskey.count({ where: { userId, revokedAt: null, scope: "CONSOLE" } })) > 0; }
 
 /** Step 1 of adding a key: a fresh authenticator code, then the browser's creation options. */
 export async function registrationOptions(actor: ConsoleActor, code: unknown) {
@@ -63,7 +63,7 @@ export async function registrationOptions(actor: ConsoleActor, code: unknown) {
   await freshCode(actor, code);
   const rp = await currentRp();
   const c = await newChallenge(actor.userId, "REGISTER");
-  const existing = await prisma.platformPasskey.findMany({ where: { userId: actor.userId, revokedAt: null }, select: { credentialId: true, transports: true } });
+  const existing = await prisma.platformPasskey.findMany({ where: { userId: actor.userId, revokedAt: null, scope: "CONSOLE" }, select: { credentialId: true, transports: true } });
   return {
     challengeId: c.id,
     publicKey: {
@@ -105,7 +105,7 @@ export async function renamePasskey(actor: ConsoleActor, id: string, name: unkno
   keyHolder(actor);
   if (typeof name !== "string" || !name.trim() || name.length > 60) throw new ConsoleError(400, "BAD_PARAMS", "Give the key a name (1–60 characters).");
   await prisma.$transaction(async (tx) => {
-    const r = await tx.platformPasskey.updateMany({ where: { id, userId: actor.userId, revokedAt: null }, data: { name: name.trim() } });
+    const r = await tx.platformPasskey.updateMany({ where: { id, userId: actor.userId, revokedAt: null, scope: "CONSOLE" }, data: { name: name.trim() } });
     if (!r.count) throw new ConsoleError(404, "NOT_FOUND");
     await record(tx, { actor, action: "passkey.rename", targetType: "PlatformPasskey", targetId: id, outcome: "DONE" });
   });
@@ -117,7 +117,7 @@ export async function revokePasskey(actor: ConsoleActor, id: string, code: unkno
   keyHolder(actor);
   await freshCode(actor, code);
   await prisma.$transaction(async (tx) => {
-    const r = await tx.platformPasskey.updateMany({ where: { id, userId: actor.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    const r = await tx.platformPasskey.updateMany({ where: { id, userId: actor.userId, revokedAt: null, scope: "CONSOLE" }, data: { revokedAt: new Date() } });
     if (!r.count) throw new ConsoleError(404, "NOT_FOUND");
     await record(tx, { actor, action: "passkey.revoke", targetType: "PlatformPasskey", targetId: id, outcome: "DONE" });
   });
@@ -125,7 +125,7 @@ export async function revokePasskey(actor: ConsoleActor, id: string, code: unkno
 
 /** Step-up for one action: options for navigator.credentials.get, bound to the action's kind and parameters. */
 export async function stepUpOptions(actor: ConsoleActor, kind: string, params: Record<string, unknown>) {
-  const keys = await prisma.platformPasskey.findMany({ where: { userId: actor.userId, revokedAt: null }, select: { credentialId: true, transports: true } });
+  const keys = await prisma.platformPasskey.findMany({ where: { userId: actor.userId, revokedAt: null, scope: "CONSOLE" }, select: { credentialId: true, transports: true } });
   if (!keys.length) throw new ConsoleError(403, "PASSKEY_REQUIRED", "Add a passkey or security key first (Settings → Security keys).");
   const rp = await currentRp();
   const c = await newChallenge(actor.userId, "STEP_UP", bindingOf(kind, params));
@@ -142,7 +142,7 @@ export async function verifyStepUp(actor: ConsoleActor, kind: string, params: Re
   if (!a) throw new ConsoleError(403, "PASSKEY_REQUIRED", "Confirm with your passkey or security key.");
   const challenge = await claimChallenge(actor.userId, x.challengeId, "STEP_UP", bindingOf(kind, params)).catch(async (e) => { throw e instanceof ConsoleError ? await refuse("CHALLENGE") : e; });
   const key = await prisma.platformPasskey.findUnique({ where: { credentialId: String(x.credentialId ?? "") } });
-  if (!key || key.userId !== actor.userId || key.revokedAt) throw await refuse("UNKNOWN_KEY");
+  if (!key || key.userId !== actor.userId || key.revokedAt || key.scope !== "CONSOLE") throw await refuse("UNKNOWN_KEY");
   const rp = await currentRp();
   try {
     const { signCount } = verifyAssertion({ clientDataJSON: String(x.clientDataJSON ?? ""), authenticatorData: String(x.authenticatorData ?? ""), signature: String(x.signature ?? "") }, { challenge, ...rp }, { publicKey: Buffer.from(key.publicKey), signCount: Number(key.signCount) });
@@ -156,7 +156,7 @@ export async function verifyStepUp(actor: ConsoleActor, kind: string, params: Re
 /** Security posture (§18.5): console members with and without a key, by role. Counts only. */
 export async function passkeyCoverage() {
   const members = await prisma.platformMember.findMany({ where: { removedAt: null }, select: { role: true, userId: true } });
-  const withKey = new Set((await prisma.platformPasskey.groupBy({ by: ["userId"], where: { revokedAt: null } })).map((r) => r.userId));
+  const withKey = new Set((await prisma.platformPasskey.groupBy({ by: ["userId"], where: { revokedAt: null, scope: "CONSOLE" } })).map((r) => r.userId));
   const keyCounts = new Map((await prisma.platformPasskey.groupBy({ by: ["userId"], where: { revokedAt: null }, _count: { _all: true } })).map((r) => [r.userId, r._count._all]));
   const by = new Map<string, { role: string; members: number; withKey: number; withTwo: number }>();
   for (const m of members) {

@@ -293,6 +293,8 @@ const SEGMENT_MODELS: Record<string, string> = {
   "charges/[chargeId]": "Charge",
   "holds/[holdId]": "DischargeHold",
   "packages/[id]": "PackageDefinition",
+  // Security wave 2: a second-factor reset request, the facility's own.
+  "security/mfa-resets/[id]": "MfaResetRequest",
   "adjustments/[id]": "FinancialAdjustment",
   "compatibility/[id]": "BloodCompatibilityTest",
   "issues/[id]": "BloodIssue",

@@ -59,7 +59,7 @@ function opsKpi(key: keyof OpsSummary): Render {
 }
 
 export const RENDER: Record<string, Render> = {
-  ...Object.fromEntries((["opdVisits", "opdWaitAvg", "edTriageAvg", "bedOccupancy", "otUtilisation", "labTatAvg", "criticalAckAvg", "medRoundCompletion", "noShowRate", "billsRaisedMinor"] as (keyof OpsSummary)[]).map((k) => [`ops.${k}`, opsKpi(k)])),
+  ...Object.fromEntries((["opdVisits", "opdWaitAvg", "edTriageAvg", "bedOccupancy", "otUtilisation", "labTatAvg", "criticalAckAvg", "medRoundCompletion", "noShowRate"] as (keyof OpsSummary)[]).map((k) => [`ops.${k}`, opsKpi(k)])),
   "ops.byHospital": (d: Awaited<ReturnType<typeof opsData>>, _m, c) => <OpsTable caption="Operations by hospital" rows={d.rows} hrefFor={(k) => c.link(`/console/operations/${k}`)} testId="tile-ops-table" />,
   "spine.dead": (d, m, c) => <KpiTile label={m.title} value={d.dead} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,
   "spine.liveLag": (d, m, c) => <KpiTile label={m.title} value={Math.round(d.lanes[0].oldestSeconds / 60)} unit="min" hint={`${d.lanes[0].waiting} waiting`} goodWhen="down" href={c.link(m.href)} testId={`tile-${m.id}`} />,

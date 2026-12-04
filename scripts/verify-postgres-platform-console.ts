@@ -143,6 +143,9 @@ async function main() {
   // Console 2: an announcement to every hospital, and a flag marked dangerous turned on for one.
   const announceAll = await prisma.announcement.create({ data: { title: `Gate announcement ${tag}`, body: "Gate: a message to every hospital admin.", audience: "ALL", status: "DRAFT", createdByUserId: A.userId } });
   const dangerFlag = await prisma.featureFlag.create({ data: { key: `gate.danger.${tag}`, description: "Gate: a dangerous flag", dangerous: true } });
+  // Security wave 2: a staff member whose second factor the platform resets (STAFF_MFA_RESET).
+  const resetVictim = await prisma.user.create({ data: { email: `gate-mfa-victim-${tag}@verify.aarogya`, passwordHash: await hashPassword(PW), role: "NURSE", displayName: "Gate reset victim" } });
+  { const b = await beginTotpEnrolment(resetVictim.id); await confirmTotpEnrolment(resetVictim.id, hotp(base32Decode(b.secret), stepAt(Date.now()))); }
   const params: Record<DangerousKind, Record<string, unknown>> = {
     REAL_DATA_ON: {}, PHI_ANTHROPIC_ON: {}, PHI_VOYAGE_ON: {}, AI_RESUME: {},
     EXTERNAL_KNOWLEDGE_ON: { organizationId: knowledgeOrg.id }, LANGUAGE_ON: { language: "ta", evaluationId: evaluation.id },
@@ -151,6 +154,7 @@ async function main() {
     MEMBER_GRANT_PRIVILEGED: { userId: G.userId, role: "PLATFORM_ADMIN" }, MEMBER_REMOVE_PRIVILEGED: { memberId: "set-below" },
     FACILITY_TIME_ZONE: { requestId: tzId ?? "missing", decision: "REJECT" },
     ANNOUNCE_ALL: { announcementId: announceAll.id }, FLAG_ON_DANGEROUS: { flagKey: dangerFlag.key, organizationId: knowledgeOrg.id },
+    STAFF_MFA_RESET: { userId: resetVictim.id },
   };
   const effect: Record<DangerousKind, () => Promise<boolean>> = {
     REAL_DATA_ON: () => switchOn("REAL_DATA"), PHI_ANTHROPIC_ON: () => switchOn("PHI_ANTHROPIC"), PHI_VOYAGE_ON: () => switchOn("PHI_VOYAGE"),
@@ -166,8 +170,9 @@ async function main() {
     FACILITY_TIME_ZONE: async () => (await prisma.facilityTimeZoneChange.findUnique({ where: { id: tzId ?? "missing" } }))?.status === "REJECTED",
     ANNOUNCE_ALL: async () => (await prisma.announcement.findUniqueOrThrow({ where: { id: announceAll.id } })).status === "SENT",
     FLAG_ON_DANGEROUS: async () => (await prisma.facilityFeature.findUnique({ where: { flagKey_organizationId: { flagKey: dangerFlag.key, organizationId: knowledgeOrg.id } } }))?.enabled === true,
+    STAFF_MFA_RESET: async () => (await prisma.user.findUniqueOrThrow({ where: { id: resetVictim.id } })).mfaEnabledAt === null,
   };
-  const order: DangerousKind[] = ["REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON", "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "FACILITY_TIME_ZONE", "AI_RESUME", "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS"];
+  const order: DangerousKind[] = ["REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON", "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "FACILITY_TIME_ZONE", "AI_RESUME", "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS", "STAFF_MFA_RESET"];
   const c5: string[] = [];
   for (const kind of order) {
     if (kind === "CLINICAL_SIGNOFF_REVOKE") params[kind].signOffId = (await activeSignOff())?.id ?? "none";

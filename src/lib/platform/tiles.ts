@@ -36,7 +36,6 @@ export const TILES: TileMeta[] = [
   { id: "ops.criticalAckAvg", area: "Operations", title: "Critical result acknowledgement", size: "S", source: "ops", href: "/console/operations" },
   { id: "ops.medRoundCompletion", area: "Operations", title: "Medication-round completion", size: "S", source: "ops", href: "/console/operations" },
   { id: "ops.noShowRate", area: "Operations", title: "No-show rate", size: "S", source: "ops", href: "/console/operations" },
-  { id: "ops.billsRaisedMinor", area: "Operations", title: "Billed", size: "S", source: "ops", href: "/console/operations" },
   { id: "ops.byHospital", area: "Operations", title: "Operations by hospital", size: "L", source: "ops", href: "/console/operations" },
   // §18.2: the patient platform
   { id: "pp.linkSuccess", area: "Patients", title: "Linking success", size: "S", source: "pp", href: "/console/patient-platform" },

@@ -23,7 +23,7 @@ export default async function Operations({ searchParams }: { searchParams: Promi
   const withPrev = opd.map((p, i) => ({ t: p.t, value: p.value, prev: prevOpd[i]?.value ?? null }));
   return (
     <div className="space-y-5">
-      <PageHeader title="Hospital operations" intro="OPD, ED, admissions, beds, theatres, lab and radiology turnaround, critical results, pharmacy, medication rounds, billing, pre-auths and no-shows, per hospital. Aggregates only: never a patient, never a bill." actions={<ExportCsv view="operations" query={query} />} />
+      <PageHeader title="Hospital operations" intro="OPD, ED, admissions, beds, theatres, lab and radiology turnaround, critical results, pharmacy, medication rounds, pre-auths and no-shows, per hospital (billing totals are on Revenue, for owners and admins). Aggregates only: never a patient, never a bill." actions={<ExportCsv view="operations" query={query} />} />
       <RangeBar path="/console/operations" range={range} filters={filters} filterOptions={opts} />
       <OpsKpis all={d.all} prev={d.prev} />
       <Grid cols={3}>

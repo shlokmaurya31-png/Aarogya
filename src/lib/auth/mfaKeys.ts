@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { hkdfSync } from "node:crypto";
+import { openField, sealField } from "@/lib/crypto/field";
 
 /**
  * RAG Phase 8b, decision 2a: the key that encrypts authenticator (TOTP) secrets at rest, separate from AUTH_SECRET.
@@ -46,24 +47,19 @@ export function mfaKeyFor(version: number | null, env: Env = process.env): Buffe
   throw new MfaKeyError(`MFA_ENCRYPTION_KEY_${version} is not configured.`);
 }
 
-/** Seal a secret with the current key: the ciphertext and the version to store beside it. */
-export function sealMfaSecret(secret: Buffer, env: Env = process.env): { sealed: string; version: number } {
+/** Seal a secret with the current key: the ciphertext and the version to store beside it. `aad`: the User row's
+ *  fieldAad("User", "mfaTotp", userId) (security wave 2). */
+export function sealMfaSecret(secret: Buffer, env: Env = process.env, aad?: Buffer): { sealed: string; version: number } {
   const version = currentMfaKeyVersion(env);
-  return { sealed: sealWith(secret, mfaKeyFor(version, env)), version };
+  return { sealed: sealWith(secret, mfaKeyFor(version, env), aad), version };
 }
 
-export function openMfaSecret(sealed: string, version: number | null, env: Env = process.env): Buffer {
-  const buf = Buffer.from(sealed, "base64");
-  const d = createDecipheriv("aes-256-gcm", mfaKeyFor(version, env), buf.subarray(0, 12));
-  d.setAuthTag(buf.subarray(12, 28));
-  return Buffer.concat([d.update(buf.subarray(28)), d.final()]);
+export function openMfaSecret(sealed: string, version: number | null, env: Env = process.env, aad?: Buffer): Buffer {
+  return openField(sealed, mfaKeyFor(version, env), aad, env);
 }
 
-export function sealWith(secret: Buffer, key: Buffer): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key, iv);
-  const body = Buffer.concat([c.update(secret), c.final()]);
-  return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64");
+export function sealWith(secret: Buffer, key: Buffer, aad?: Buffer): string {
+  return sealField(secret, key, aad);
 }
 
 /**

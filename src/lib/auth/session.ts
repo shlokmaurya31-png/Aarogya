@@ -1,4 +1,4 @@
-import { purposeKey } from "./keys";
+import { currentSigningKey, keyForVersion, splitVersioned } from "./keys";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies, headers } from "next/headers";
 import type { Role } from "@prisma/client";
@@ -47,26 +47,27 @@ export interface SessionPayload {
   sid?: string;
 }
 
-function getSecret(): Buffer {
-  // Security wave 1: the session-signing key, derived for this purpose from AUTH_SECRET (src/lib/auth/keys.ts).
-  return purposeKey("session");
-}
-
-function sign(payload: string): string {
-  return createHmac("sha256", getSecret()).update(payload).digest("base64url");
+// Security wave 1: a session-signing key of its own (HKDF from the root). Security wave 2: versioned, so the previous
+// version still verifies during a rotation window (src/lib/auth/keys.ts); a cookie names its version (`.k<n>`, none: 0).
+function sign(payload: string, key: Buffer): string {
+  return createHmac("sha256", key).update(payload).digest("base64url");
 }
 
 function encode(session: SessionPayload): string {
   const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
-  const signature = sign(payload);
-  return `${payload}.${signature}`;
+  const k = currentSigningKey("session");
+  const signature = sign(payload, k.key);
+  return k.version ? `${payload}.${signature}.k${k.version}` : `${payload}.${signature}`;
 }
 
 function decode(token: string): SessionPayload | null {
-  const [payload, signature] = token.split(".");
-  if (!payload || !signature) return null;
+  const t = splitVersioned(token);
+  if (!t) return null;
+  const key = keyForVersion("session", t.version);
+  if (!key) return null;
+  const { body: payload, signature } = t;
 
-  const expected = sign(payload);
+  const expected = sign(payload, key);
   const a = Buffer.from(signature);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
@@ -80,7 +81,8 @@ function decode(token: string): SessionPayload | null {
   }
 }
 
-export async function createSession(userId: string, role: Role) {
+/** `opts.wardDeviceId`: signed in on a registered ward tablet with its credential as the second factor (wardFactor.ts). */
+export async function createSession(userId: string, role: Role, opts: { wardDeviceId?: string } = {}) {
   // Embed the caller's CURRENT tokenVersion so the cookie matches
   // requireSession's revocation check. Without this the cookie carries no
   // `ver` (read as 0) and any user whose tokenVersion was ever bumped — by a
@@ -90,7 +92,7 @@ export async function createSession(userId: string, role: Role) {
   const now = Date.now();
   const sid = randomBytes(32).toString("base64url");
   const ua = (await headers()).get("user-agent");
-  await prisma.userSession.create({ data: { userId, tokenHash: sessionTokenHash(sid), expiresAt: new Date(now + SESSION_TTL_MS), device: deviceLabel(ua) } });
+  await prisma.userSession.create({ data: { userId, tokenHash: sessionTokenHash(sid), expiresAt: new Date(now + SESSION_TTL_MS), device: deviceLabel(ua), keyVersion: currentSigningKey("session").version, ...(opts.wardDeviceId ? { wardDeviceId: opts.wardDeviceId, viaWardDevice: true } : {}) } });
   const session: SessionPayload = {
     userId,
     role,
@@ -133,8 +135,14 @@ export function deviceLabel(ua: string | null | undefined): string | null {
 export const WARD_LOCK_IDLE_MS = 5 * 60_000;
 type SessionState = "LIVE" | "LOCKED" | "DEAD";
 async function sessionState(sid: string, now = Date.now(), touch = true): Promise<SessionState> {
-  const row = await prisma.userSession.findUnique({ where: { tokenHash: sessionTokenHash(sid) }, select: { id: true, revokedAt: true, expiresAt: true, lastSeenAt: true, wardDeviceId: true } });
+  const row = await prisma.userSession.findUnique({ where: { tokenHash: sessionTokenHash(sid) }, select: { id: true, revokedAt: true, expiresAt: true, lastSeenAt: true, wardDeviceId: true, viaWardDevice: true } });
   if (!row || row.revokedAt || row.expiresAt.getTime() <= now) return "DEAD";
+  // Security wave 2: a session whose second factor was the ward tablet lives only on that tablet (its credential).
+  if (row.viaWardDevice) {
+    const { WARD_DEVICE_COOKIE, wardDeviceFromCookie } = await import("./wardFactor");
+    const d = await wardDeviceFromCookie((await cookies()).get(WARD_DEVICE_COOKIE)?.value);
+    if (!d || d.id !== row.wardDeviceId) return "DEAD";
+  }
   const idle = now - row.lastSeenAt.getTime();
   if (row.wardDeviceId ? idle > WARD_LOCK_IDLE_MS : idle > SESSION_IDLE_MS) return row.wardDeviceId ? "LOCKED" : "DEAD";
   if (touch && idle > TOUCH_MS) await prisma.userSession.update({ where: { id: row.id }, data: { lastSeenAt: new Date(now) } });
