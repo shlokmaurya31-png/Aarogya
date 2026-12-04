@@ -142,6 +142,8 @@ export type AuditEventType =
   | "household.claim.completed"
   | "household.code.voided"
   | "security.passwordSpray"
+  | "security.accessAlert"
+  | "platform.breakGlass"
   | "household.proxy.shared"
   | "person.account.closed"
   | "person.account.reopened"

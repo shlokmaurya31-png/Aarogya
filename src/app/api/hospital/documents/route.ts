@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { recordStaffDocument } from "@/lib/documents/staffDocuments";
 import { prisma } from "@/lib/db";
 import { requireFacilityStaff } from "@/lib/auth/hospitalRbac";
+import { recordStaffAccess } from "@/lib/audit/recordAccess";
 import { withApiErrors, BadRequestError, NotFoundError } from "@/lib/auth/rbac";
 import { recordAuditEvent } from "@/lib/auth/audit";
 import { buildAuthorizationActor } from "@/lib/auth/authorize/context";
@@ -14,12 +15,14 @@ import { resolvePatientIdsForRead } from "@/lib/patient/merge";
 export async function GET(req: NextRequest) {
   return withApiErrors(async () => {
     const { searchParams } = new URL(req.url);
-    const { facilityId } = await requireFacilityStaff("patient:read", searchParams.get("facilityId") ?? undefined);
+    const { session, facilityId } = await requireFacilityStaff("patient:read", searchParams.get("facilityId") ?? undefined);
     const patientId = searchParams.get("patientId");
     if (!patientId) throw new BadRequestError("patientId is required.");
 
     const patient = await prisma.patient.findUnique({ where: { id: patientId } });
     if (!patient || patient.facilityId !== facilityId) throw new NotFoundError("Patient not found.");
+    // Security wave 1: the document list is a read of the record (record-access log, in this request).
+    await recordStaffAccess({ actorUserId: session.userId, actorRole: session.role, facilityId, patientId, surface: "DOCUMENT" });
 
     const includeSuperseded = searchParams.get("includeSuperseded") === "true";
     // Phase 0: a patient's uploads reach staff only under personAccess.

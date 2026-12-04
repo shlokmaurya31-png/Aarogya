@@ -219,6 +219,7 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/household/households.ts#startAddMinor": { category: "PROCESS_STEP", reason: "Week 5b: a pending parental consent (the code sent); confirming it creates the child's profile", boundary: ["HouseholdMemberStatusChanged", "ProxyGrantChanged"] },
   "src/lib/household/comingOfAge.ts#startClaimOwnContact": { category: "PROCESS_STEP", reason: "Week 5b: an open claim (the code sent to the member's own contact)", boundary: ["MemberAccountClaimed"] },
   "src/lib/household/comingOfAge.ts#startClaimInPerson": { category: "PROCESS_STEP", reason: "Week 5b: an open claim after the in-person check (audited)", boundary: ["MemberAccountClaimed"] },
+  "src/lib/audit/recordAccess.ts#recordStaffAccess": { category: "BOOKKEEPING", reason: "security wave 1: a staff read of a record in the append-only record-access log: part of the read, not a state change (alerts are audited)" },
   "src/lib/sharing/accessLog.ts#logRecordAccess": { category: "BOOKKEEPING", reason: "a read of the person's record in their access log (docs/CONSENT_SHARING_DESIGN.md §7.1): part of the read, no record changes" },
   "src/lib/rag/interactions.ts#logAssistantInteraction": { category: "BOOKKEEPING", reason: "metadata of a portal-assistant request (RAG Phase 1), part of the interaction log; no text, no record changes" },
   "src/lib/rag/opsAsk.ts#askOps": { category: "BOOKKEEPING", reason: "metadata of an OPS_QA request (RAG Phase 5): part of the interaction log; reads live state, changes nothing" },
