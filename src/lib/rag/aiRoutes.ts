@@ -35,4 +35,6 @@ export const ALLOWED_AI_WRITES: Record<string, string> = {
   PersonAccessLogEntry: "the person's access log: a staff member's AI read of their record is shown to them",
   DomainEventOutbox: "only the AI's own events (token budget alerts, access-log events); checked by type",
   Notification: "the facility token budget alert to its administrators",
+  RateLimitBucket: "security wave 1: the request's rate-limit counter (a hashed key and a count; shared by every server)",
+  RecordAccessLog: "security wave 1: a staff member's AI answer drawn from a record is logged as an access to it (append-only)",
 };
