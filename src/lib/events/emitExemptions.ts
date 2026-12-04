@@ -140,6 +140,8 @@ export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
   "src/lib/auth/rateLimit.ts#purgeRateLimitBuckets": { category: "OPERATIONAL_DETAIL", reason: "security wave 1: the tick removes rate-limit counters whose window and block have ended" },
   "src/lib/auth/signInLockout.ts#noteSignInFailure": { category: "ACCOUNT_SECURITY", reason: "security wave 1: a wrong-password counter and lock (hashed key); the failed sign-in itself is recorded, and a spray is audited" },
   "src/lib/auth/signInLockout.ts#clearSignInFailures": { category: "ACCOUNT_SECURITY", reason: "security wave 1: a successful sign-in clears its wrong-password counter (hashed key)" },
+  "src/lib/storage/deletionQueue.ts#queueObjectDeletions": { category: "OPERATIONAL_DETAIL", reason: "security wave 1: the stored objects an erasure removes, queued in the erasure's own transaction (the purge is the audited act)" },
+  "src/lib/storage/deletionQueue.ts#drainObjectDeletions": { category: "OPERATIONAL_DETAIL", reason: "security wave 1: a queued object deleted or its retry scheduled; repeated failure is audited (storage.deletionFailing)" },
   "src/lib/auth/session.ts#createSession": { category: "ACCOUNT_SECURITY", reason: "a sign-in's session row (only the sha-256 of its id); the sign-in itself is the audited act" },
   "src/lib/auth/session.ts#destroySession": { category: "ACCOUNT_SECURITY", reason: "sign-out ends the session row; no event carries a session" },
   "src/lib/auth/session.ts#getSession": { category: "BOOKKEEPING", reason: "the session row's last-active time, at most once a minute (the idle timeout)" },

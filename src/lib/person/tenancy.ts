@@ -17,6 +17,8 @@ export const PERSON_SCOPED_MODELS = [
   "PersonContact",
   "PersonIdentifier",
   "PersonAccessLogEntry",
+  // Security wave 1: an erasure's ledger entry (read only by the operator's erasure:export / erasure:replay).
+  "DeletionLedgerEntry",
   "PersonConsent",
   "PersonMergeRequest",
   "PersonMergeRecord",

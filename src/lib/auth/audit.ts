@@ -144,6 +144,8 @@ export type AuditEventType =
   | "security.passwordSpray"
   | "security.accessAlert"
   | "platform.breakGlass"
+  | "storage.deletionFailing"
+  | "person.erasure.replayed"
   | "household.proxy.shared"
   | "person.account.closed"
   | "person.account.reopened"

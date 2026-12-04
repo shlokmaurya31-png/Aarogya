@@ -28,6 +28,11 @@ export function activeStorageProviderName(): string {
   return getStorageAdapter().name;
 }
 
+/** Test-only: use this adapter (a gate's failing store), until reset. */
+export function __setStorageAdapterForTests(adapter: StorageAdapter): void {
+  cached = adapter;
+}
+
 /** Test-only: drop the cached adapter so env changes take effect. */
 export function __resetStorageAdapterForTests(): void {
   cached = null;

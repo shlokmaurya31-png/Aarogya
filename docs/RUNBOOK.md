@@ -38,7 +38,7 @@ Related: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) (restores), [MONITORIN
    - An integration sending bad data: disable it from the hospital's integration screen (disabling needs no authenticator code: the fail-safe direction is never obstructed).
 3. **Investigate** with the console's Security page (failed sign-ins, lockouts, console audit) and System health. The audit logs are append-only; nobody can edit them, including you.
 4. **Recover**: roll back (§3), or restore. Resuming AI is two-person: a second owner approves.
-5. **Tell**: hospitals affected (their admin), and if personal data was involved, the data-protection officer, for the DPDP Act notification duties. Notify within the time the law and our contracts set; the incident record holds the timeline.
+5. **Tell**: hospitals affected (their admin), and if personal data was involved, the data-protection officer, for the DPDP Act notification duties. Notify within the time the law and our contracts set; the incident record holds the timeline. The deadlines, who to tell and templates for each are in docs/BREACH_RESPONSE.md (CERT-In within 6 hours).
 6. **Close** with a short write-up in the incident: cause, what was lost or exposed, what changes.
 
 ## 5. Key rotation

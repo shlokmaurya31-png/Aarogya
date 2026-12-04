@@ -13873,3 +13873,30 @@ model AccessHistoryTombstone {
   lastAt   DateTime?
   kinds    Json
 }
+
+/// Security wave 1: a stored object waiting to be deleted (an account's erasure); retried by the tick with backoff, and
+/// alerted after 5 failed tries. Never silently dropped.
+model PendingObjectDeletion {
+  id            String    @id @default(cuid())
+  storageRef    String    @unique
+  reason        String
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastErrorKind String?
+  alertedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([nextAttemptAt])
+}
+
+/// Security wave 1: each erasure (a closed account's purge), so it can be re-applied after a backup is restored
+/// (npm run erasure:export before a restore, npm run erasure:replay after; docs/BACKUP_AND_RECOVERY.md).
+model DeletionLedgerEntry {
+  id          String   @id @default(cuid())
+  at          DateTime @default(now())
+  kind        String
+  personId    String
+  objectCount Int
+
+  @@index([personId])
+}

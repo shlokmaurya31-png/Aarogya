@@ -2,6 +2,7 @@ import { dispatchPendingDomainEvents, type DispatchResult } from "@/lib/events/d
 import { sweepMfaReminders } from "@/lib/auth/mfaReminders";
 import { purgeFailedSignIns } from "@/lib/auth/failedSignIns";
 import { purgeRateLimitBuckets } from "@/lib/auth/rateLimit";
+import { drainObjectDeletions } from "@/lib/storage/deletionQueue";
 import { requestMetricsRollup } from "@/lib/platform/metrics/schedule";
 import { purgeExpiredUploads } from "@/lib/patient/experience/resumableUpload";
 import { tickWorkflows, type TickResult } from "@/lib/workflows/engine";
@@ -99,6 +100,7 @@ export interface RunTickResult {
   /** Decision 2b (Phase 8b): failed sign-in rows past their 90 days. */
   failedSignInsPurged: number;
   rateLimitBucketsPurged: number;
+  objectDeletions: { deleted: number; waiting: number };
   /** Console 2: whether this tick asked for the hour's metrics rollup (once an hour). */
   metricsRollupRequested: boolean;
   durationMs: number;
@@ -161,6 +163,8 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   const failedSignInsPurged = Date.now() - started < budgetMs ? await purgeFailedSignIns(opts.now ?? new Date()) : 0;
   // Security wave 1: rate-limit and lockout counters whose window and block have ended.
   const rateLimitBucketsPurged = Date.now() - started < budgetMs ? await purgeRateLimitBuckets(opts.now ?? new Date()) : 0;
+  // Security wave 1: erased objects the store refused before, retried (alerted after repeated failures).
+  const objectDeletions = Date.now() - started < budgetMs ? await drainObjectDeletions({ now: opts.now }) : { deleted: 0, waiting: 0 };
   const metricsRollupRequested = Date.now() - started < budgetMs ? await requestMetricsRollup(opts.now ?? new Date()) : false;
 
   return {
@@ -187,6 +191,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     mfaReminders,
     failedSignInsPurged,
     rateLimitBucketsPurged,
+    objectDeletions,
     metricsRollupRequested,
     durationMs: Date.now() - started,
     moreWork: events.claimed >= eventBatchSize || workflows.timersFired >= workflowBatchSize || workflows.instancesRun >= workflowBatchSize || mar.missed >= marBatchSize,
