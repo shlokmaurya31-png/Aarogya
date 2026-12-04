@@ -12,6 +12,7 @@ import { loadActorMemberships } from "@/lib/auth/tenantContext";
 import { ConsoleError, consoleMembers, may, otherApprovers, type ConsoleActor } from "./access";
 import { consoleEvent, writeAuditRow, type ConsoleActionRecord, type ConsoleOutcome } from "./audit";
 import { emitDomainEvent } from "@/lib/events/emit";
+import { verifyStepUp } from "./passkeys";
 
 
 // The action's audit row and its event, in the same transaction (a private helper, so the emit rule sees the emit).
@@ -31,8 +32,10 @@ async function act<T>(r: Omit<ConsoleActionRecord, "outcome"> & { outcome?: Cons
  *
  *   request  an owner or admin, with a reason and a fresh authenticator code: a PlatformPendingAction; nothing changes
  *   approve  a different owner or admin, with a fresh code: the action runs at once
- *   24 hours when nobody else could approve (one owner, no admin): everyone with console access is emailed; it runs
- *            at the first tick after 24 hours (runDueActions), unless cancelled
+ *   single owner (command centre §16.2) when nobody else could approve (one owner, no admin):
+ *            - a guarded kind (SINGLE_OWNER_GUARDED) needs a passkey assertion bound to this action, a fresh code, and
+ *              waits 1 hour; the owner is emailed on request and again when it runs; cancellable until then
+ *            - any other dangerous kind runs at once after a fresh code
  *   cancel   the requester, or any member but a viewer, while pending
  *
  * Each kind is one registered executor below; there is no path that runs an arbitrary change.
@@ -45,12 +48,19 @@ export const DANGEROUS_KINDS = [
   "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS",
 ] as const;
 export type DangerousKind = (typeof DANGEROUS_KINDS)[number];
-export const WAIT_MS = 24 * 3600_000;
+/** Command centre §16.2: the kinds that, with a single owner, need a passkey, a fresh code and the 1-hour wait. */
+export const SINGLE_OWNER_GUARDED: ReadonlySet<DangerousKind> = new Set<DangerousKind>([
+  "REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON",
+  "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "AI_RESUME",
+  "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED",
+]);
+/** Command centre §16.2: the single-owner wait (replacing the 24 hours of §4.3). */
+export const SINGLE_OWNER_WAIT_MS = 3600_000;
 
 type P = Record<string, unknown>;
 const str = (p: P, k: string) => { const v = p[k]; if (typeof v !== "string" || !v.trim() || v.length > 200) throw new ConsoleError(400, "BAD_PARAMS", `${k} is required.`); return v.trim(); };
 
-/** Validates a request's parameters (at request time, so a bad one never waits 24 hours). */
+/** Validates a request's parameters (at request time, so a bad one never waits). */
 function validate(kind: DangerousKind, p: P): P {
   switch (kind) {
     case "REAL_DATA_ON": case "PHI_ANTHROPIC_ON": case "PHI_VOYAGE_ON": case "AI_RESUME": return {};
@@ -127,26 +137,59 @@ async function freshCode(actor: ConsoleActor, code: unknown) {
 async function notifyAll(subject: string, text: string) {
   for (const m of await consoleMembers()) await sendEmail({ to: m.email, subject, text }).catch((err) => logError("platform.notify", err));
 }
+async function notifyOne(to: string, subject: string, text: string) {
+  await sendEmail({ to, subject, text }).catch((err) => logError("platform.notify", err));
+}
 
-export async function requestDangerous(actor: ConsoleActor, kind: unknown, params: unknown, reason: unknown, code: unknown) {
+/** The dangerous kind and its validated parameters (also what a passkey step-up is bound to). */
+export function prepareDangerous(kind: unknown, params: unknown): { kind: DangerousKind; params: P } {
   if (typeof kind !== "string" || !(DANGEROUS_KINDS as readonly string[]).includes(kind)) throw new ConsoleError(400, "BAD_KIND");
-  const k = kind as DangerousKind;
-  const p = validate(k, (params && typeof params === "object" ? params : {}) as P);
+  return { kind: kind as DangerousKind, params: validate(kind as DangerousKind, (params && typeof params === "object" ? params : {}) as P) };
+}
+
+/** Command centre §16.2: which path a request takes, from the live membership (never a stored setting). */
+export async function dangerousMode(actor: Pick<ConsoleActor, "userId">, kind: DangerousKind): Promise<"TWO_PERSON" | "SINGLE_OWNER" | "SINGLE_OWNER_INSTANT"> {
+  if ((await otherApprovers(actor.userId)).length > 0) return "TWO_PERSON";
+  return SINGLE_OWNER_GUARDED.has(kind) ? "SINGLE_OWNER" : "SINGLE_OWNER_INSTANT";
+}
+
+export async function requestDangerous(actor: ConsoleActor, kind: unknown, params: unknown, reason: unknown, code: unknown, passkey?: unknown) {
+  const { kind: k, params: p } = prepareDangerous(kind, params);
   if (typeof reason !== "string" || reason.trim().length < 10) throw new ConsoleError(400, "REASON", "Give a reason (10 characters or more).");
   if (!mayRequest(actor.role, k, p)) throw new ConsoleError(403, "ROLE", "Your console role can't request this.");
+  const mode = await dangerousMode(actor, k);
+  const why = reason.trim();
   await freshCode(actor, code);
-  const approvers = await otherApprovers(actor.userId);
-  const executeAfter = approvers.length === 0 ? new Date(Date.now() + WAIT_MS) : null;
+
+  if (mode === "SINGLE_OWNER_INSTANT") {
+    // Not on the single-owner list: the owner acts at once, after the fresh code (audited as the dangerous kind).
+    const row = await act({ actor, action: `dangerous.${k}`, targetType: "PlatformPendingAction", reason: why, outcome: "APPROVED" }, (tx) =>
+      tx.platformPendingAction.create({ data: { kind: k, params: p as Prisma.InputJsonValue, reason: why.slice(0, 500), requestedByUserId: actor.userId, mode, status: "EXECUTED", decidedByUserId: actor.userId, decidedAt: new Date(), executedAt: new Date() } }));
+    try { await execute(k, p, actor, row.id); }
+    catch (err) {
+      await act({ actor, action: `dangerous.${k}`, targetType: "PlatformPendingAction", targetId: row.id, outcome: "FAILED" }, (tx) =>
+        tx.platformPendingAction.update({ where: { id: row.id }, data: { status: "FAILED", failure: (err as { code?: string }).code ?? (err as Error).name } }));
+      throw err;
+    }
+    return { id: row.id, executeAfter: null, mode };
+  }
+
+  let passkeyCredentialId: string | null = null;
+  if (mode === "SINGLE_OWNER") passkeyCredentialId = await verifyStepUp(actor, k, p, passkey);
+  const executeAfter = mode === "SINGLE_OWNER" ? new Date(Date.now() + SINGLE_OWNER_WAIT_MS) : null;
   const row = await prisma.$transaction(async (tx) => {
-    const r = await tx.platformPendingAction.create({ data: { kind: k, params: p as Prisma.InputJsonValue, reason: reason.trim().slice(0, 500), requestedByUserId: actor.userId, executeAfter } });
-    await record(tx, { actor, action: `dangerous.${k}`, targetType: "PlatformPendingAction", targetId: r.id, reason: reason.trim(), outcome: "REQUESTED" });
+    const r = await tx.platformPendingAction.create({ data: { kind: k, params: p as Prisma.InputJsonValue, reason: why.slice(0, 500), requestedByUserId: actor.userId, executeAfter, mode, passkeyCredentialId, ownerNotifiedAt: mode === "SINGLE_OWNER" ? new Date() : null } });
+    await record(tx, { actor, action: `dangerous.${k}`, targetType: "PlatformPendingAction", targetId: r.id, reason: why, outcome: "REQUESTED" });
     return r;
   });
-  await notifyAll(
-    executeAfter ? `Aarogya console: ${k} runs in 24 hours unless cancelled` : `Aarogya console: ${k} waits for a second approver`,
-    `${actor.displayName} requested ${k} in the Aarogya platform console.\nReason: ${reason.trim().slice(0, 300)}\n\n${executeAfter ? `No second owner or admin can approve it, so it runs after ${executeAfter.toISOString()} unless someone with console access cancels it.` : "A different owner or admin must approve it in the console before anything changes."}\n`,
-  );
-  return { id: row.id, executeAfter };
+  if (mode === "SINGLE_OWNER") {
+    await notifyOne(actor.email, `Aarogya console: ${k} runs in 1 hour unless you cancel it`,
+      `You requested ${k} in the Aarogya platform console, confirmed with your passkey and authenticator code.\n\nIt runs after ${executeAfter!.toISOString()} unless it is cancelled. To cancel, sign in to the console: Approvals.\n\nIf this wasn't you, sign in and cancel it now, then follow RUNBOOK §12.\n`);
+  } else {
+    await notifyAll(`Aarogya console: ${k} waits for a second approver`,
+      `${actor.displayName} requested ${k} in the Aarogya platform console.\nReason: ${why.slice(0, 300)}\n\nA different owner or admin must approve it in the console before anything changes.\n`);
+  }
+  return { id: row.id, executeAfter, mode };
 }
 
 export async function approveDangerous(actor: ConsoleActor, id: string, code: unknown) {
@@ -181,7 +224,8 @@ export async function cancelDangerous(actor: ConsoleActor, id: string) {
   });
 }
 
-/** The tick: actions past their 24-hour wait run, as their requester (unless cancelled meanwhile). */
+/** The tick: actions past their wait (1 hour single-owner; 24 hours for rows requested before the command centre) run,
+ *  as their requester, unless cancelled meanwhile. A single-owner action emails its owner when it has run. */
 export async function runDueActions(now = new Date()): Promise<number> {
   const due = await prisma.platformPendingAction.findMany({ where: { status: "PENDING", executeAfter: { lte: now } }, take: 20 });
   let ran = 0;
@@ -191,7 +235,14 @@ export async function runDueActions(now = new Date()): Promise<number> {
     const claimed = await act({ actor: member ? { userId: a.requestedByUserId, role: member.role } : null, action: `dangerous.${a.kind}`, targetType: "PlatformPendingAction", targetId: a.id, outcome: live ? "APPROVED" : "CANCELLED" }, (tx) =>
       tx.platformPendingAction.updateMany({ where: { id: a.id, status: "PENDING" }, data: live ? { status: "EXECUTED", executedAt: now } : { status: "CANCELLED", decidedAt: now, failure: "REQUESTER_REMOVED" } }));
     if (!claimed.count || !member || !live) continue;
-    try { await execute(a.kind as DangerousKind, a.params as P, { userId: a.requestedByUserId, role: member.role }, a.id); ran += 1; }
+    try {
+      await execute(a.kind as DangerousKind, a.params as P, { userId: a.requestedByUserId, role: member.role }, a.id); ran += 1;
+      if (a.mode === "SINGLE_OWNER") {
+        const owner = await prisma.user.findUnique({ where: { id: a.requestedByUserId }, select: { email: true } });
+        if (owner) await notifyOne(owner.email, `Aarogya console: ${a.kind} has run`, `The ${a.kind} you requested in the Aarogya platform console ran at ${now.toISOString()}, after its 1-hour wait.\n\nIf this wasn't you, sign in to the console and follow RUNBOOK §12.\n`);
+        await prisma.platformPendingAction.update({ where: { id: a.id }, data: { executedNotifiedAt: new Date() } });
+      }
+    }
     catch (err) {
       await act({ actor: { userId: a.requestedByUserId, role: member.role }, action: `dangerous.${a.kind}`, targetType: "PlatformPendingAction", targetId: a.id, outcome: "FAILED" }, (tx) =>
         tx.platformPendingAction.update({ where: { id: a.id }, data: { status: "FAILED", failure: (err as { code?: string }).code ?? (err as Error).name } }));

@@ -1,3 +1,4 @@
+import { CC_EXPORTS, ccExportRows } from "./exportsCc";
 import { prisma } from "@/lib/db";
 import { breakdown, breakdownKeyed, cohortTable, freshness, series, snapshotRows, snapshotRowsRange, total, type Filters, type Range } from "./query";
 import { suppressBreakdown } from "./suppress";
@@ -120,11 +121,12 @@ export async function hospitalMetrics(organizationId: string, r: Range) {
   return { activity, activitySeries: await series("activity", r, f, { kind: "opdVisits" }), ai: await total("ai.requests", r, f), aiByMode: await breakdown("ai.requests", "mode", r, f), aiByFacility: await breakdown("ai.requests", "facilityId", r, f) };
 }
 
-export const EXPORTABLE = ["overview", "growth", "doctors", "records", "ai"] as const;
+export const EXPORTABLE = ["overview", "growth", "doctors", "records", "ai", ...CC_EXPORTS] as const;
 export type ExportView = (typeof EXPORTABLE)[number];
 
 /** CSV rows for a view: every breakdown and series flattened (already suppressed). */
 export async function exportRows(view: ExportView, r: Range, f: Filters): Promise<string[][]> {
+  if ((CC_EXPORTS as readonly string[]).includes(view)) return ccExportRows(view as (typeof CC_EXPORTS)[number], r, f);
   const data = view === "overview" ? await overviewData(r, f) : view === "growth" ? await growthData(r, f) : view === "doctors" ? await doctorsData(r, f) : view === "records" ? await recordsData(r, f) : await aiData(r, f);
   const out: string[][] = [["section", "key", "value", "sum"]];
   const walk = (prefix: string, v: unknown) => {

@@ -154,6 +154,8 @@ export async function incidents() {
   return prisma.platformIncident.findMany({ orderBy: { declaredAt: "desc" }, take: 50, include: { entries: { orderBy: { at: "asc" } } } });
 }
 
-export async function pendingActions() {
-  return prisma.platformPendingAction.findMany({ where: { status: "PENDING" }, orderBy: { requestedAt: "asc" }, select: { id: true, kind: true, params: true, reason: true, requestedByUserId: true, requestedAt: true, executeAfter: true } });
+export async function pendingActions(now = new Date()) {
+  const rows = await prisma.platformPendingAction.findMany({ where: { status: "PENDING" }, orderBy: { requestedAt: "asc" }, select: { id: true, kind: true, params: true, reason: true, requestedByUserId: true, requestedAt: true, executeAfter: true, mode: true } });
+  // Command centre §16.2: the time left before a waiting action runs, for the countdown.
+  return rows.map((r) => ({ ...r, minutesLeft: r.executeAfter ? Math.max(0, Math.round((r.executeAfter.getTime() - now.getTime()) / 60_000)) : null }));
 }

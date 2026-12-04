@@ -49,7 +49,7 @@ export default async function Infra() {
         </div>
         <Table caption="Deploy history" columns={["When", "State", "Target", "Commit", "Link"]} rows={deploys.map((d) => [when(d.createdAt), d.state.toLowerCase(), d.target ?? "preview", d.commitSha?.slice(0, 7) ?? "—", d.url ? <a key="u" href={`https://${d.url}`} className="underline" rel="noreferrer">{d.url}</a> : "—"])} empty={vercel ? "No deploys imported yet (the hourly job imports them)." : "Nothing imported: no Vercel token."} />
       </Card>
-      <p className="text-xs text-slate-600 dark:text-slate-300">As of {when(new Date())}.</p>
+      <p className="text-xs text-cc-ink-2">As of {when(new Date())}.</p>
     </Page>
   );
 }

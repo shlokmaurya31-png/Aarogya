@@ -349,3 +349,332 @@ Every change to these is a console action: role-checked, written to the append-o
   - AI budgets and provider health, suppressed on screen and in the export (`verify-postgres-console-ai-budgets`);
   - the Vercel import against a mocked API: idempotent; the token is in no row, log or page (`verify-postgres-vercel-import`);
   - every console screen at phone width: no sideways scroll, every action reachable, axe clean (`e2e/console-phone.spec.ts`); the nine heaviest screens at 300 ms in perf:gate.
+
+---
+
+# Command centre (platform/command-centre)
+
+- **Status:** design, written before the code, then built on branch `platform/command-centre` (2026-12-03). Everything above still holds; this adds to it and, where it says so, replaces it.
+- **Goal:** the owner can track the whole platform from one place, generate internal reports, and control everything from one account, without weakening security and without the console ever showing a patient's clinical data.
+- **Rules that never change** (§8 restated): no clinical content; "<5" suppression everywhere, reports and exports included; aggregates only, except the existing support lookup; the canary crawl covers every new route, report and export; secrets are shown only as "set" or "not set"; the append-only audit covers every action, including generating and downloading a report.
+
+## 16. One account, full control
+
+### 16.1 The owner sees and does everything
+
+`PLATFORM_OWNER` holds every console capability (§2). No screen, tile, report or action is hidden from an owner. Every new screen in this section is visible to every console role (viewers included, read-only), and every new action is open to the owner.
+
+### 16.2 Single-owner mode
+
+**When it applies.** Single-owner mode is on while the console has exactly one owner, no admin, and the requester is that owner (`otherApprovers()` is empty). Once a second owner or an admin with an authenticator exists, single-owner mode is off and the two-person rule (§4) applies as before, to every dangerous kind.
+
+**The dangerous list in single-owner mode** (`SINGLE_OWNER_GUARDED`):
+- turning on the real-data switch, a per-provider PHI flag, the external-knowledge setting or a per-language AI switch (`REAL_DATA_ON`, `PHI_ANTHROPIC_ON`, `PHI_VOYAGE_ON`, `EXTERNAL_KNOWLEDGE_ON`, `LANGUAGE_ON`);
+- recording or revoking clinical sign-off (`CLINICAL_SIGNOFF_RECORD`, `CLINICAL_SIGNOFF_REVOKE`);
+- suspending or offboarding a hospital (`ORG_SUSPEND`, `ORG_OFFBOARD`);
+- turning the global AI switch back on (`AI_RESUME`);
+- changing owners or admins (`MEMBER_GRANT_PRIVILEGED`, `MEMBER_REMOVE_PRIVILEGED`).
+
+**What each needs** (all three, or it is refused and the refusal is audited):
+1. **A passkey or hardware security key** (WebAuthn, §16.3), asserted for this request. The assertion's challenge is bound to the action's kind and parameters, so an assertion for one action can't be replayed for another.
+2. **A fresh authenticator code** in the request itself (§2).
+3. **A 1-hour wait**, replacing the 24 hours of §4.3:
+   - the owner is emailed when it is requested and again when it runs;
+   - the email says what was requested and when it runs; it never carries a link that acts;
+   - the owner (or any non-viewer member) can cancel it from the console (Approvals, the notifications centre, or the pending banner) until it runs;
+   - it runs at the first tick after the hour, as the requester, in one transaction with its event and audit row (as today).
+
+**Everything else the owner does is instant**, with the authenticator step-up where it already applies. In single-owner mode that includes the three kinds that are dangerous today but not on the list above: `FACILITY_TIME_ZONE`, `ANNOUNCE_ALL` and `FLAG_ON_DANGEROUS`. They run at once after a fresh authenticator code, and are audited as `dangerous.<kind>` with outcome `DONE`, mode `SINGLE_OWNER_INSTANT`.
+
+**Back to two people.** Mode is decided per request from the live membership, never stored as a setting. A pending single-owner action keeps its 1-hour clock if a second owner joins meanwhile; the second owner can approve it at once (two-person) or cancel it.
+
+**Without a passkey.** An owner with no active passkey can't request a guarded kind in single-owner mode. The console answers "Add a passkey or security key first" and links to the security-keys screen. Nothing waits.
+
+| Mode | Guarded kinds | Other dangerous kinds | Everything else |
+|---|---|---|---|
+| Single owner | passkey + fresh code + 1-hour wait, emails, cancellable | fresh code, instant | instant (step-up where it already applies) |
+| Two or more owners/admins | two-person, each with a fresh code (§4) | two-person (§4) | unchanged |
+
+### 16.3 Passkeys for platform staff
+
+- **What:** WebAuthn credentials (a platform passkey or a hardware security key), added as a new step-up factor alongside the authenticator app. TOTP stays mandatory for sign-in; passkeys add to it and replace nothing.
+- **Enrolment:** Settings → Security keys. Adding a key needs a fresh authenticator code. The screen recommends at least two keys (one kept somewhere safe), and warns while a member has fewer than two.
+- **Protocol:** relying party id is the console host's name (`ADMIN_HOST` without the port); the origin is checked against the console's own origin; attestation `none`; user verification required; algorithms ES256 (-7), EdDSA (-8) and RS256 (-257). The challenge is 32 random bytes, stored server-side for 5 minutes, used once. The sign counter is stored and must increase when the authenticator reports one (a clone check).
+- **Storage:** `PlatformPasskey`: credential id, the COSE public key, sign count, transports, a name the member gives it, created, last used, revoked. No private material exists server-side.
+- **Management:** rename and revoke (revoking needs a fresh authenticator code). Every add, rename, revoke and failed assertion is audited, with its event.
+- **Recovery:** RUNBOOK.md §12. A lost key is revoked by its owner from another key's session, or by a second owner. With one owner and every key lost, the owner enrols a new key with their authenticator code. That is enough because the guarded actions still wait an hour, email, and can be cancelled. If the authenticator is lost too, the documented break-glass is a database-level reset by two company directors, never a web route.
+
+### 16.4 Gates
+
+- `verify-postgres-single-owner` (S1–S8):
+  - a guarded action without a passkey is refused;
+  - an assertion for another action, or with an old challenge, is refused;
+  - with passkey and code: pending, `executeAfter` one hour out, the owner emailed;
+  - it doesn't run before the hour; it runs after it and the owner is emailed again;
+  - cancel before the hour stops it;
+  - a non-guarded dangerous kind runs at once in single-owner mode;
+  - once a second owner exists, the same request goes back to two-person (no `executeAfter`);
+  - every step is audited, with its event.
+- `src/lib/platform/webauthn.test.ts`: registration and assertion verified against keys made in the test (ES256, EdDSA and RS256), plus wrong origin, wrong rp, missing user verification, a replayed challenge and a decreasing counter.
+- Browser journey: the owner adds a passkey (Chromium's virtual authenticator), requests a guarded action with passkey and code, sees the 1-hour wait, and cancels it.
+
+## 17. Console design system
+
+The console gets one design system, written here first and then applied everywhere. One-off styles are replaced.
+
+### 17.1 Tokens
+
+CSS custom properties on `[data-console]`, with a dark set under `.dark [data-console]` (the theme follows the system setting, and a toggle overrides it, stored per user). Tailwind reads them through `@theme` (`bg-surface`, `text-ink-2`…).
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--c-bg` | `#f6f7f9` | `#0b0f14` | page |
+| `--c-surface` | `#ffffff` | `#121821` | cards, tables |
+| `--c-surface-2` | `#f0f2f5` | `#18202b` | table heads, hovers, the sidebar |
+| `--c-line` | `#dde1e7` | `#273140` | borders |
+| `--c-ink` | `#0f1720` | `#e8edf3` | primary text (≥ 15:1) |
+| `--c-ink-2` | `#3d4a5a` | `#b4c0cf` | secondary text (≥ 7:1) |
+| `--c-ink-3` | `#5b6878` | `#8e9bab` | captions (≥ 4.5:1 on surface) |
+| `--c-accent` | `#0b6e79` | `#4fc3cf` | links, focus, selected, the primary series |
+| `--c-accent-ink` | `#ffffff` | `#04252a` | text on accent |
+| `--c-good` / `--c-warn` / `--c-bad` | `#1d6b3a` / `#8a5a00` / `#b42318` | `#6fd49a` / `#f2c14e` / `#ff8a80` | status text and badges (each ≥ 4.5:1 on surface and on its tint) |
+| `--c-focus` | `#0b6e79` | `#7fdbe4` | the 2 px focus ring, 2 px offset |
+
+The chart series palette is six colours with checked contrast against both surfaces (`--c-s1`…`--c-s6`). Series also differ by dash pattern, so colour is never the only cue. Comparison overlays are the same hue, dashed, at 60%.
+
+### 17.2 Type and spacing
+
+- **Type scale** (system UI font; no web fonts, per the CSP): 12 caption · 13 small and table · 14 body · 16 card title · 20 section · 24 page title · 30 KPI value. Line heights 1.35–1.5. Tabular figures for every number.
+- **Spacing:** a 4 px base: 4, 8, 12, 16, 24, 32, 48. Cards 16 px padding; page gutter 16 px (phone) and 24 px (desktop). Radius 8 px for cards, 6 px for controls.
+- **Motion:** 120–200 ms ease-out for the drawer, the modal and the palette. Under `prefers-reduced-motion` there is no motion, only instant changes.
+
+### 17.3 Components
+
+All are in `src/components/console/ds/`. Server components unless they need state.
+
+| Component | What it is |
+|---|---|
+| `KpiTile` | label, value (suppressed-aware), previous period and change, sparkline, drill-down link, state |
+| `ChartCard` | title, chart (line / bar / stacked / area), table toggle, comparison overlay, deploy and incident annotations, hover details, export |
+| `DataTable` | sorting, column choice, density toggle, sticky header, pagination (server for large sets), row drill-down in a `Drawer`, keyboard rows |
+| `FilterBar` | the range (with comparison) and the filters of §12, in the URL |
+| `Drawer` | side panel for drill-down; focus trapped, Esc closes, focus returns |
+| `Modal` | confirmation and dangerous-action dialogs; focus trapped |
+| `EmptyState` | what's missing and what to do next |
+| `Skeleton` | loading placeholders the size of what they replace (every route has a `loading.tsx`) |
+| `ErrorState` | what failed, a retry, and the error id (never the message) |
+| `PendingState` | "pending: no key" for data waiting on a token (Vercel, GitHub, CI import) with the runbook step |
+| `Badge` | neutral / good / warn / bad / info, always with text |
+| `Timeline` | dated entries (incidents, a lead's stages, a pending action's life) |
+
+### 17.4 Navigation and shell
+
+- **Sidebar:** collapsible, grouped by area: Overview, Hospitals, Patients, Doctors, Operations, AI, Platform internals, Security, Compliance, Business, Reports, Settings. The collapsed state is kept per user. On a phone it is a drawer behind a menu button.
+- **Breadcrumbs** on every screen below the top level.
+- **Command palette** (Ctrl/Cmd-K): jump to any screen, hospital, report or setting; run safe actions (generate a report, pause the live refresh, switch theme, pin the current screen to home). Dangerous actions are never runnable from the palette: it opens their screen instead.
+- **Recent items and favourites**, per user, in the palette and the sidebar.
+- **Notifications centre** (the bell): alerts (§14 a), pending dangerous actions with their countdown and a cancel button, scheduled reports ready, waivers expiring within 14 days, and checklist items due within 7 days. Read state is kept per user.
+- **Near-live data:** the overview and the internals screens refresh every 30 s by polling (`router.refresh()`, no new service). They show "updated hh:mm:ss" and a pause button; the refresh pauses while the tab is hidden.
+- **Home:** a customisable owner dashboard. Any tile or chart from any area can be pinned, moved and resized (S / M / L), with buttons as well as dragging so the keyboard can do it. Layouts are saved per user (`ConsoleUserPref.layout`). The default layout is the current overview.
+- **Every screen** has designed empty, loading, error and "pending: no key" states; passes axe; works at 360 px wide without sideways scroll; respects reduced motion; and stays inside perf:gate's 300 ms at perf-seed volume. Client code is split per area: each area's charts load only on its routes.
+
+## 18. Track everything, A to Z
+
+Every metric below is a **count or a sum per bucket and dimension** in `PlatformMetricDaily` (§10): computed, not incremented, backfilled by `npm run metrics:backfill`, suppressed by §11, with no person id in any row. The exceptions are the live system views in 18.3 and 18.4. Those read only system metadata (the outbox's ids and statuses, Postgres catalogues), never a person or clinical row, and are marked **live** below.
+
+Times: India days. For **durations**, the row's `value` is the number of intervals and `sum` the total minutes. The screen shows the average (sum ÷ count), and the median and 90th percentile estimated from a `band` dimension (<15 m, 15–30 m, 30–60 m, 1–2 h, 2–4 h, 4–12 h, >12 h). Every duration, count and rate is suppressed when its count is under 5.
+
+### 18.1 Hospital operations (per organisation and facility)
+
+| Metric | Formula (per day) | Source (rollup only) | Dimensions |
+|---|---|---|---|
+| `ops.opd.visits` | OPD encounters registered | `Encounter(type OPD).registeredAt` | org, facility |
+| `ops.opd.wait` | OPD-doctor queue entries started that day; minutes from entering the queue to the consultation starting | `QueueEntry(queueType OPD_DOCTOR).enteredAt → startedAt` | org, facility, band |
+| `ops.ed.arrivals` | ED encounters registered | `Encounter(type ED).registeredAt` | org, facility |
+| `ops.ed.toTriage` | ED arrivals triaged that day; minutes from registration to the first triage assessment | `Encounter.registeredAt → TriageAssessment.createdAt` (first) | org, facility, band |
+| `ops.ed.toDoctor` | ED queue entries started that day; minutes from registration to the doctor starting | `Encounter.registeredAt → QueueEntry(queueType ED).startedAt` | org, facility, band |
+| `ops.admissions` | admissions | `Admission.admittedAt` | org, facility |
+| `ops.discharges` | discharges completed, with length of stay in hours as the sum | `Discharge.dischargedAt`, `Admission.admittedAt` | org, facility |
+| `ops.beds` | beds by status at the end of the day; occupancy = OCCUPIED ÷ all | `Bed.status` (snapshot) | org, facility, status |
+| `ops.ot` | theatre minutes scheduled that day (sum) by status; utilisation = completed or in-progress minutes ÷ (theatres × 600 staffed minutes) | `SurgerySchedule`, `OperatingTheatre` | org, facility, status |
+| `ops.lab.tat` | lab results that day; minutes from order to result | `LabOrder.orderedAt → LabResult.resultedAt` | org, facility, band |
+| `ops.rad.tat` | imaging reports that day; minutes from order to report | `ImagingOrder.orderedAt → ImagingReport.reportedAt` | org, facility, band |
+| `ops.critical.ack` | critical results that day; minutes to acknowledgement; status acknowledged or open | `LabResult` / `ImagingReport` (`isCritical`, `resultedAt`/`reportedAt` → `acknowledgedAt`) | org, facility, kind (lab, imaging), status, band |
+| `ops.pharmacy.dispensed` | dispensing records by status | `DispensingRecord.createdAt` | org, facility, status |
+| `ops.medRound` | doses due that day by outcome; completion = GIVEN ÷ (all − CANCELLED) | `MedicationAdministration.scheduledAt`, `status` | org, facility, status |
+| `ops.billing.raised` | invoices issued; sum = total in minor units | `Invoice.issuedAt`, `totalMinor` | org, facility |
+| `ops.billing.collected` | payments received (not voided); sum = amount in minor units | `Payment.receivedAt`, `amountMinor` | org, facility |
+| `ops.preauth` | pre-authorisations decided that day by outcome; sum = minutes from request to decision | `PreAuthorization.requestedAt → decidedAt` | org, facility, status |
+| `ops.noShow` | appointments scheduled that day by outcome; no-show rate = NO_SHOW ÷ (all − CANCELLED) | `Appointment.scheduledStart`, `status`, `noShowAt` | org, facility, status |
+
+Billing is never per patient: counts and totals per facility and day only.
+
+### 18.2 Patient platform
+
+| Metric | Formula | Source | Dimensions |
+|---|---|---|---|
+| `patients.signupSource` | accounts created, by source: `hospital` when the person existed at least a day before the account (the hospital registered them first), else `self` | `PersonAccount.createdAt`, `Person.createdAt` | source, language |
+| `patients.links` | patient links created, by status (verification and linking success = ACTIVE ÷ all) | `PersonPatientLink` | status |
+| `records.uploaded`, `records.confirmed` | as §9 | | |
+| `shares.created` / `shares.ended` | shares created / ended, by kind and category (one row per category on the share) | `RecordShare` | kind, category, status |
+| `consents.decided` | consent decisions by status (granted = ACTIVE, revoked or lapsed) and scope category | `PersonConsent` | status, category |
+| `households.*`, `proxies.byStatus` | households and members (§9); proxy grants by status | `ProxyGrant` | status |
+| `bookings.*` | as §9 | | |
+| `scanShare.checkins` | Scan and Share check-ins by status | `ScanShareCheckIn.createdAt` | org, facility, status |
+| `persons.closing` | closures waiting, by age band (<7 d, 7–21 d, 21–30 d) | `Person` closure dates | ageBand |
+| `dsr.requests` | data-subject requests by kind and age band (closures today; access and correction once that flow exists, §7.3) | the closure rows | kind, ageBand |
+
+### 18.3 Workflow spine internals
+
+- **Event explorer** (live): event types with counts by status over the range, the oldest waiting, and attempts. The list shows event id, type, version, aggregate type and aggregate id, lane, status, attempts, times and the error **code**, and nothing else: never the payload, the error message, the person id or the actor.
+- **Dead letters**: inspection by type and consumer, with **retry** (an owner, admin or support member; a typed reason; audited, with its event). It reuses the hospital enterprise-events retry, which puts the event back to RETRY with its attempts reset.
+- **Per consumer** (rollup): `spine.deliveries`, deliveries by consumer and status per day, plus throughput per hour (`spine.throughput`, hourly).
+- **Outbox lanes** (rollup `outbox.backlog`, hourly, as §9) and the live lane view (live and bulk).
+- **Cron and worker runs**: `PlatformJobRun`, one row per tick: start, duration, outcome, and each step's counts (numbers only). Kept 30 days.
+
+### 18.4 System internals (live, system catalogues only)
+
+| View | Source | Notes |
+|---|---|---|
+| Table sizes and growth | `pg_total_relation_size` per table (live); `db.tableBytes` daily rollup for growth | top 50 |
+| Index usage and bloat | `pg_stat_user_indexes` (scans, size); `pg_stat_user_tables` (`n_dead_tup ÷ n_live_tup` as the bloat estimate) | unused indexes over 1 MB flagged |
+| Slow query fingerprints | `pg_stat_statements` when the extension is installed, else "pending: pg_stat_statements not installed" | every query text normalised by `fingerprint()`: string, number, list, uuid, email and phone literals become `?`; the text is capped at 300 characters. A gate proves no literal survives |
+| Connection pool | `pg_stat_activity` counts by state for this database, against `max_connections` | |
+| Migrations | `_prisma_migrations` (name, applied, finished) for this environment, labelled by `APP_ENV` / `VERCEL_ENV` | other environments: their own console |
+| Configuration | every setting the app reads, as "set" / "not set". Non-secret settings show their value only if on the explicit `SAFE_TO_SHOW` list | a gate fails if a secret's value appears |
+| API route metrics | per route: calls, p50 / p95 / p99, error rate. Production: the Vercel import per route when `VERCEL_TOKEN` is set, else "pending: no Vercel token". Beside it, CI's own measurements from perf:gate (`.perf-report/latest.json`) | |
+| Error explorer | `PlatformErrorGroup`: every `logError` grouped by (kind, route, error class or code): count, first and last seen. The message is never stored, only a fingerprint of it after scrubbing (digits, emails, phones, uuids, tokens removed) | a gate logs an error carrying a canary and checks it is absent |
+| Storage | storage objects by bucket: count and bytes (rollup `storage.bytes`, from the documents' recorded sizes) | |
+| Background jobs | `PlatformJobRun` (18.3) | |
+
+### 18.5 Security posture
+
+| Metric | Source |
+|---|---|
+| Failed sign-ins and lockouts | `signins.failed` (§9), console lockouts from the audit log |
+| Authenticator and passkey coverage by role | `security.mfaCoverage` (daily snapshot: users by role with and without an authenticator); passkeys by console role (console's own table) |
+| Active sessions | `security.sessions` (daily snapshot: live sessions by role) |
+| Rate-limit hits | `RateLimitHit` (new): hits by bucket prefix per hour (the key's prefix only, never the address or account) |
+| Access requests and break-glass | `security.accessRequests` (by status), `security.breakGlass` (by status), per day |
+| ASVS status | `docs/SECURITY_CHECKLIST.md` summary |
+| Dependency audit and secret scan | CI's `security/` outputs and `security/audit-waivers.json` |
+| Latest ZAP result | the CI import (§18.7) or "pending" |
+| Waivers with expiry | `security/audit-waivers.json` (review dates); expiring within 14 days goes to notifications |
+| Key versions in use and their age | MFA rows per key version (`security.mfaKeyVersions`, daily snapshot) and the oldest enrolment on each; the configured current version; other keys "set / not set" |
+
+### 18.6 AI and quality
+
+Usage, cost, budgets, provider health, the evaluation history, and language and facility switches as §14 g. Plus:
+- abstention and refusal rates from `ai.requests` by outcome;
+- knowledge pipeline health: `knowledge.ingest` (documents by status per organisation);
+- every section of the AI screen is also a dashboard tile.
+
+### 18.7 Engineering
+
+- **CI runs and durations, deploys and open PRs:** from the GitHub API (`GITHUB_TOKEN`, read-only, on the hourly job) into `EngineeringRun` and `EngineeringPr`. Until it's set, "pending: no GitHub token".
+- **Gate pass rates and flaky gates:** `EngineeringGateResult`, imported from `.verify-report` history. CI posts each run's `report.md` summary to `POST /api/console/ci-import` with `CI_IMPORT_TOKEN`; locally, `npm run console:ci-import` imports `.verify-report/runs/*`. A gate is **flaky** when it both passed and failed on the same commit.
+- **Test counts:** from the same import (unit tests and gates per run).
+- **Deploys:** `VercelDeployment` (Console 3).
+
+### 18.8 Business and finance
+
+| Metric | Formula |
+|---|---|
+| Cost to serve per hospital (month) | infrastructure share + AI cost. Infrastructure share = that month's non-AI `CostEntry` total × the hospital's share of `activity.*` events that month. AI cost = `ai.costMicroUsd` for the organisation |
+| Monthly cost against budget and forecast | `CostEntry` by component against the budget line; forecast = month-to-date × days in month ÷ days elapsed (the starting forecast is `docs/COST_BENCHMARK.md`) |
+| Pipeline value and stage conversion | `PlatformLead.expectedMonthlyValueMinor` (new, optional) summed by stage; conversion = leads that reached stage N+1 ÷ leads that reached stage N, from `PlatformLeadEvent` |
+| Cohorts and retention | §9 `cohort.retained` |
+
+Cost and pipeline are company numbers, so they are not suppressed (§11). Per-hospital AI cost is suppressed with its request count.
+
+### 18.9 Compliance
+
+The pre-launch checklist, clinical sign-offs, native-speaker reviews, legal items and external applications (`LaunchItem`, §13). Data-subject requests (18.2), with ageing against the 30-day deadline. Retention jobs: the purge steps of each tick, from `PlatformJobRun`. The last restore drill: a `LaunchItem` of kind `RESTORE_DRILL`, with its date and evidence.
+
+### 18.10 Metric gates
+
+`verify-postgres-command-centre` (M1–M6) runs the rollups over seeded synthetic hospital-operations and patient-platform data and checks:
+- each new metric equals its formula computed by hand;
+- no rollup row's dimensions or keys hold a person, patient, user or account id (a scan of every row);
+- a facility with 3 events shows "<5" on screen, in the export and in every report;
+- a re-run and a backfill change nothing.
+
+## 19. Internal reports
+
+- **Templates** (`src/lib/platform/reports/templates.ts`), each a list of sections built from the same suppressed builders as the screens:
+  - `WEEKLY_BUSINESS`: growth, hospitals, pipeline, cost;
+  - `MONTHLY_BOARD`: KPIs, cohorts, unit economics, milestones (launch items), risks (open incidents, launch blockers, waivers);
+  - `SECURITY`: posture, incidents, sign-in anomalies, waivers;
+  - `COMPLIANCE`: checklist, sign-offs, data-subject requests, retention;
+  - `AI_QUALITY`: evaluations, abstention, cost, switches;
+  - `HOSPITAL_OPERATIONS`: §18.1 for one organisation (a required filter);
+  - `ENGINEERING`: CI, gates, deploys.
+- **Generation:** pick a time range and filters → the report is built server-side, **already suppressed**, and stored as a version in `PlatformReport` (template, range, filters, the built JSON, who, when). It renders as a print-ready page (`/console/reports/<id>`, print CSS) with charts. PDF (`pdf-lib`: text, tables and bar charts drawn as vectors) and CSV come from the same stored JSON, so every format shows the same numbers.
+- **Archive:** every report, newest first, by template; versions of the same template and range are numbered.
+- **Compare:** two reports of the same template side by side, with the change per number. "This month against last" generates the missing one if needed.
+- **Scheduling:** `PlatformReportSchedule` (template, WEEKLY on Monday 07:00 IST or MONTHLY on the 1st 07:00 IST, filters, recipients chosen from console members). The tick generates the report into the archive, then emails each recipient that "a report is ready" with a link to `/console/reports/<id>`. The link needs console sign-in. **A report is never attached to an email**, and the email has no numbers.
+- **Audit:** generation, view, PDF download, CSV download, schedule create, change and delete: each is a console action (audit row and event). Downloads need no typed reason (they're recorded either way); CSV exports of screens still ask for one (§12).
+- **Suppression and canaries:** every report section goes through §11. The canary crawl renders every template as HTML, PDF (text extracted) and CSV.
+
+## 20. New tables (all additive, no patient data)
+
+| Table | Holds |
+|---|---|
+| `PlatformPasskey`, `PlatformWebAuthnChallenge` | §16.3 |
+| `PlatformPendingAction` + `mode`, `passkeyCredentialId`, `ownerNotifiedAt`, `executedNotifiedAt` | §16.2 |
+| `ConsoleUserPref` | per member: sidebar state, theme, favourites, recent items, the home layout, notification read marks |
+| `PlatformReport`, `PlatformReportSchedule` | §19 |
+| `PlatformJobRun` | tick history (numbers only) |
+| `PlatformErrorGroup` | grouped, scrubbed errors |
+| `RateLimitHit` | rate-limit hits per prefix per hour |
+| `EngineeringRun`, `EngineeringGateResult`, `EngineeringPr` | §18.7 |
+| `PlatformLead.expectedMonthlyValueMinor` | §18.8 |
+
+Writes to the console's own tables are console actions, each with an audit row and its event. The operational writes (`PlatformJobRun`, `PlatformErrorGroup`, `RateLimitHit`, `PlatformWebAuthnChallenge`, `ConsoleUserPref`, the engineering imports) are named exemptions in `emitExemptions.ts`. They are telemetry about the system, not domain changes.
+
+## 21. Gates (this section)
+
+- **Single owner:** §16.4.
+- **Metrics:** §18.10.
+- **Reports:** `verify-postgres-console-reports`:
+  - every template generates, renders as HTML, PDF and CSV, and shows "<5" for the 3-patient facility;
+  - every generation and download is audited, with its event;
+  - a scheduled report lands in the archive and its email has a sign-in link and no numbers.
+- **Internals:**
+  - the configuration view shows no secret value (a canary secret in the environment);
+  - slow-query fingerprints carry no literal (canary literals in real queries);
+  - the error explorer is scrubbed (a canary phone, email and name in a logged error).
+- **Canary crawl:** C8 extended to every new route, report (HTML, PDF and CSV) and export.
+- **Browser journeys** (`e2e/command-centre.spec.ts`):
+  - home customisation;
+  - the palette to a hospital;
+  - a weekly report generated, downloaded and found in the archive;
+  - a scheduled report's link needs sign-in;
+  - single-owner passkey, code, wait and cancel;
+  - hospital-operations drill-down;
+  - a dead-letter event retried;
+  - a viewer changes nothing;
+  - every new screen at phone width.
+- **Performance:** every console screen in perf:gate at 300 ms at perf-seed volume.
+
+## 22. Decisions taken for you (command centre)
+
+1. **Console 3 had no PR.** The branch existed but no pull request had been opened. With the owner's go-ahead, #34 was opened, CI passed on every check, and it was merged with a merge commit before this branch was cut.
+2. **Single-owner mode is decided per request from live membership** (no other owner or admin with an authenticator), not stored as a setting. A pending single-owner action keeps its 1-hour clock if a second owner appears; that owner may approve it or cancel it.
+3. **Three of today's dangerous kinds are not on the single-owner list** (`FACILITY_TIME_ZONE`, `ANNOUNCE_ALL`, `FLAG_ON_DANGEROUS`). In single-owner mode they run at once after a fresh authenticator code, as the brief's "everything else is instant" says. With two people they stay two-person.
+4. **Gate C6 changed meaning.** It tested the old 24-hour single-owner wait, which the brief replaces. It now proves a single owner without a passkey is refused. The full passkey, code and 1-hour path is `verify-postgres-single-owner`. No assertion was weakened: the old behaviour no longer exists.
+5. **Passkeys are for owners and admins** (the roles that request dangerous actions). Support members and viewers can't add keys, so "a viewer changes nothing" stays literally true.
+6. **WebAuthn is verified with node's own crypto**, with a 60-line CBOR reader and no new dependency. Attestation is "none": the key's maker isn't checked, only that the key belongs to this site and that the user verified.
+7. **ADMIN_HOST accepts a comma-separated list.** The browser journeys use `127.0.0.1` and `console.localhost`, because browsers refuse WebAuthn on an IP address.
+8. **Durations use bands.** A day's median and 90th percentile can't be summed across days, so durations are stored as count, sum and a band breakdown. Screens show the average plus the median and p90 estimated from the bands.
+9. **API route latency comes from Vercel's import** (when its token is set) and from CI's perf:gate measurements. Per-request timing in the app would mean a write on every request.
+10. **UI preferences are not audited.** Layout, favourites, recent items, theme and notification reads are a member's own view of the console, not an action on the platform. Pinning a tile and saving a layout are recorded as `prefs.layout` in the audit log anyway, as an audit of deliberate choices; automatic recent-item tracking is not.
+11. **Commit 8babea7 carries more than its message says.** The Console 3 session, still working in the same worktree, committed its phone-width fix on this branch. Its `git add -A` swept in this branch's uncommitted work (the migration, schema, design-system primitives, passkeys, WebAuthn and nav). Everything in it is intended. The history was left as it is rather than rewritten after it was pushed. Its CSS fix lives on in `ChartCard`.
+12. **Checks ran on a second local Postgres.** Both sessions' checks shared `aarogya_verify`, so with the owner's approval this branch's checks ran on `aarogya-db-cc` (localhost:5433, database still named `aarogya_verify`, so `gateGuard` is unchanged).
+13. **Loading skeletons on the command centre's own routes only.** A route-level `loading.tsx` streams the page. React then emits large tables out of order, and the Console 2/3 gates read the finished HTML. Those screens render whole, as before. The new screens (operations, patient platform, spine, internals, engineering, business, reports, notifications) stream behind a skeleton.
+14. **Viewers open and download reports but don't generate them.** Generation adds a version to the archive, which is a change. Owners, admins and support generate; owners and admins schedule.
+15. **Viewers may still arrange their own home.** Layout and favourites are a member's own view of the console (audited all the same).
+16. **Bed occupancy and OT utilisation are suppressed by the people behind them.** 1–4 occupied beds or theatre cases show "<5", because an occupancy rate reveals how many inpatients there are.
+17. **System counts aren't suppressed.** Outbox, consumers, tables, CI and costs are platform-operational numbers (§11), so the event explorer and internals show them as they are.
+18. **The CI import is a token-gated route** (`POST /api/console/ci-import`, `CI_IMPORT_TOKEN`, 24+ characters, constant-time compare, off when unset). It is recorded in the console audit with no actor. Wiring CI to call it is a follow-up for the owner (it needs the console's public address and the secret in GitHub).
+19. **Route latency and the restore drill depend on records.** Per-route p50/p95/p99 comes from perf:gate's JSON until the Vercel import is live. The last restore drill is a `RESTORE_DRILL` launch item the owner marks done; locally, the newest `dr:drill` report is shown.

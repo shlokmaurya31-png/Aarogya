@@ -548,3 +548,42 @@ body {
   .aarogya-pop { animation: none; }
 }
 
+
+/* ── Command centre §17: the console's design tokens (light; dark under data-theme=dark). Contrast checked:
+   ink ≥ 15:1, ink-2 ≥ 7:1, ink-3 ≥ 4.5:1 on surface; status colours ≥ 4.5:1 on surface and on their tint. ── */
+[data-console] {
+  --cc-bg: #f6f7f9; --cc-surface: #ffffff; --cc-surface-2: #f0f2f5; --cc-line: #dde1e7; --cc-line-strong: #c3c9d2;
+  --cc-ink: #0f1720; --cc-ink-2: #3d4a5a; --cc-ink-3: #5b6878;
+  --cc-accent: #0b6e79; --cc-accent-ink: #ffffff; --cc-accent-tint: #e3f3f5; --cc-focus: #0b6e79;
+  --cc-good: #1d6b3a; --cc-good-tint: #e5f4ea; --cc-warn: #8a5a00; --cc-warn-tint: #fdf2dc; --cc-bad: #b42318; --cc-bad-tint: #fde8e6;
+  --cc-info: #1f4fa8; --cc-info-tint: #e6eefb;
+  --cc-s1: #0b6e79; --cc-s2: #a3428d; --cc-s3: #b25e00; --cc-s4: #3b5bdb; --cc-s5: #2f7d32; --cc-s6: #6b4fbb;
+  background: var(--cc-bg); color: var(--cc-ink);
+}
+[data-theme="dark"] [data-console], [data-console][data-theme="dark"] {
+  --cc-bg: #0b0f14; --cc-surface: #121821; --cc-surface-2: #18202b; --cc-line: #273140; --cc-line-strong: #3a475a;
+  --cc-ink: #e8edf3; --cc-ink-2: #b4c0cf; --cc-ink-3: #8e9bab;
+  --cc-accent: #4fc3cf; --cc-accent-ink: #04252a; --cc-accent-tint: #10333a; --cc-focus: #7fdbe4;
+  --cc-good: #6fd49a; --cc-good-tint: #11301f; --cc-warn: #f2c14e; --cc-warn-tint: #342808; --cc-bad: #ff8a80; --cc-bad-tint: #3a1512;
+  --cc-info: #8fb4ff; --cc-info-tint: #15233f;
+  --cc-s1: #4fc3cf; --cc-s2: #e58fd2; --cc-s3: #f0a650; --cc-s4: #8fa8ff; --cc-s5: #7fd483; --cc-s6: #b9a3ff;
+}
+[data-console] :focus-visible { outline: 2px solid var(--cc-focus); outline-offset: 2px; border-radius: 4px; }
+[data-console] .cc-num { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { [data-console] *, [data-console] *::before, [data-console] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+@keyframes cc-pulse { 50% { opacity: .55; } }
+[data-console] .cc-skeleton { background: var(--cc-surface-2); border-radius: 6px; animation: cc-pulse 1.4s ease-in-out infinite; }
+@media print {
+  [data-console] { background: #fff; color: #000; }
+  [data-console] .cc-noprint { display: none !important; }
+  [data-console] .cc-print-page { box-shadow: none; border: 0; padding: 0; }
+  [data-console] .cc-avoid-break { break-inside: avoid; }
+}
+@theme inline {
+  --color-cc-bg: var(--cc-bg); --color-cc-surface: var(--cc-surface); --color-cc-surface-2: var(--cc-surface-2);
+  --color-cc-line: var(--cc-line); --color-cc-line-strong: var(--cc-line-strong);
+  --color-cc-ink: var(--cc-ink); --color-cc-ink-2: var(--cc-ink-2); --color-cc-ink-3: var(--cc-ink-3);
+  --color-cc-accent: var(--cc-accent); --color-cc-accent-ink: var(--cc-accent-ink); --color-cc-accent-tint: var(--cc-accent-tint);
+  --color-cc-good: var(--cc-good); --color-cc-good-tint: var(--cc-good-tint); --color-cc-warn: var(--cc-warn); --color-cc-warn-tint: var(--cc-warn-tint);
+  --color-cc-bad: var(--cc-bad); --color-cc-bad-tint: var(--cc-bad-tint); --color-cc-info: var(--cc-info); --color-cc-info-tint: var(--cc-info-tint);
+}

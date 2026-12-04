@@ -222,6 +222,48 @@ async function main() {
       await rollupDay(new Date());
       return out({ rare });
     }
+    // ── Command centre (docs/PLATFORM_CONSOLE_DESIGN.md §16–19) ──
+    case "cc-rollup": {
+      // The rollups over the fixture's hospital activity (operations metrics), and the hospital to drill into.
+      const { rollupDay } = await import("../../src/lib/platform/metrics/rollup");
+      await rollupDay(new Date());
+      const fac = await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true, organization: { select: { name: true } } } });
+      return out({ organizationId: fac.organizationId, name: fac.organization.name });
+    }
+    case "cc-single-owner-on": {
+      // Single-owner mode for the passkey journey: every other live member is set aside (restored by cc-single-owner-off).
+      const owner = await prisma.user.findUniqueOrThrow({ where: { email: f.commandCentre.owner.email }, select: { id: true } });
+      const others = await prisma.platformMember.findMany({ where: { removedAt: null, userId: { not: owner.id } }, select: { id: true } });
+      await prisma.platformMember.updateMany({ where: { id: { in: others.map((o) => o.id) } }, data: { removedAt: new Date() } });
+      return out({ setAside: others.map((o) => o.id) });
+    }
+    case "cc-single-owner-off": {
+      const ids = JSON.parse(arg ?? "[]") as string[];
+      await prisma.platformMember.updateMany({ where: { id: { in: ids } }, data: { removedAt: null } });
+      await prisma.platformPendingAction.updateMany({ where: { status: "PENDING", mode: "SINGLE_OWNER" }, data: { status: "CANCELLED", decidedAt: new Date() } });
+      return out({ restored: ids.length });
+    }
+    case "cc-dead-letter": {
+      // One dead-lettered event (ids only on screen), for the event explorer's retry journey.
+      const { emitDomainEvent } = await import("../../src/lib/events/emit");
+      const { writeAuditRow, consoleEvent } = await import("../../src/lib/platform/audit");
+      // A real console action (audit row and event together), whose event is then dead-lettered.
+      const aggregateId = await prisma.$transaction(async (tx) => { const id = await writeAuditRow(tx, { actor: null, action: "e2e.dead-letter", outcome: "DONE" }); await emitDomainEvent(tx, { ...consoleEvent(id, { actor: null, action: "e2e.dead-letter", outcome: "DONE" }), type: "PlatformActionRecorded" });
+        // Dead-lettered in the same transaction, so the running worker never claims it as pending.
+        await tx.domainEventOutbox.updateMany({ where: { aggregateId: id }, data: { status: "DEAD_LETTER", lastErrorCode: "E2E" } }); return id; });
+      const ev = await prisma.domainEventOutbox.findFirstOrThrow({ where: { aggregateId }, select: { eventId: true } });
+      await prisma.domainEventOutbox.update({ where: { eventId: ev.eventId }, data: { status: "DEAD_LETTER", lastErrorCode: "E2E" } });
+      return out({ eventId: ev.eventId });
+    }
+    case "cc-schedule-due": {
+      // A schedule made in the browser, run now as the hourly job would: its report lands in the archive.
+      const { runDueSchedules } = await import("../../src/lib/platform/reports/service");
+      const sched = await prisma.platformReportSchedule.findFirstOrThrow({ where: { active: true, ...(arg ? { id: arg } : {}) }, orderBy: { createdAt: "desc" }, select: { id: true } });
+      await prisma.platformReportSchedule.update({ where: { id: sched.id }, data: { nextRunAt: new Date(Date.now() - 60_000) } });
+      await runDueSchedules();
+      const r = await prisma.platformReport.findFirstOrThrow({ where: { scheduleId: sched.id }, orderBy: { createdAt: "desc" }, select: { id: true } });
+      return out({ reportId: r.id });
+    }
     default:
       throw new Error(`unknown step ${cmd}`);
   }

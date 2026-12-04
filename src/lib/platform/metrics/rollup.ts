@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/db";
-import { DAILY, HOURLY, type Bucket, type Dims, type MetricRow } from "./definitions";
+import { DAILY as DAILY_BASE, HOURLY, type Bucket, type Dims, type MetricRow } from "./definitions";
+import { DAILY_CC, DAILY_CC_SECURITY, DAILY_CC_SYSTEM, HOURLY_CC } from "./definitionsCc";
+
+/** Every daily metric: Console 2/3 and the command centre (§18). A null result keeps the stored day (a snapshot). */
+export const DAILY: Record<string, (b: Bucket) => Promise<MetricRow[] | null>> = { ...DAILY_BASE, ...DAILY_CC, ...DAILY_CC_SYSTEM, ...DAILY_CC_SECURITY };
+const HOURLY_ALL = { ...HOURLY, ...HOURLY_CC };
 
 /**
  * Console 2 (§10): rollups are COMPUTED, not incremented. Each (metric, bucket) is recomputed from its source and
@@ -50,7 +55,7 @@ async function replace(table: "daily" | "hourly", metric: string, bucket: Date, 
 export async function rollupDay(at: Date, metrics = Object.keys(DAILY)): Promise<number> {
   const d = indiaDay(at);
   let written = 0;
-  for (const m of metrics) { const r = await DAILY[m](d); await replace("daily", m, d.date, r); written += r.length; }
+  for (const m of metrics) { const r = await DAILY[m](d); if (r === null) continue; await replace("daily", m, d.date, r); written += r.length; }
   return written;
 }
 
@@ -59,9 +64,9 @@ export async function rollupHour(at: Date, now = new Date()): Promise<number> {
   const h = hourOf(at);
   const current = h.start.getTime() === hourOf(now).start.getTime();
   let written = 0;
-  for (const m of Object.keys(HOURLY)) {
-    const r = await HOURLY[m](h, current);
-    if (!current && !r.length && (m === "outbox.backlog" || m === "db.bytes")) continue; // never erase a snapshot taken then
+  for (const m of Object.keys(HOURLY_ALL)) {
+    const r = await HOURLY_ALL[m](h, current);
+    if (!current && !r.length && (m === "outbox.backlog" || m === "db.bytes" || m === "db.tableBytes")) continue; // never erase a snapshot taken then
     await replace("hourly", m, h.start, r);
     written += r.length;
   }

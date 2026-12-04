@@ -11,8 +11,8 @@
  *   C4  the platform audit log is append-only, even to SQL: update, delete and truncate are refused
  *   C5  two people, for every dangerous kind (13): the requester can't approve; support and viewer can't request;
  *       a second owner or admin approves and the change happens; a fresh authenticator code each time
- *   C6  one owner, nobody else: the action waits 24 hours, everyone with console access is emailed, it can be cancelled,
- *       and after 24 hours the tick runs it
+ *   C6  one owner, nobody else, no passkey: a guarded action is refused and nothing waits (command centre §16.2; the
+ *       passkey, code and 1-hour path is verify-postgres-single-owner)
  *   C7  the AI kill switch bites on the next request on every AI path (record, knowledge, operations, assistant, HTTP)
  *       and resuming (two-person) brings it back
  *   C8  canary crawl: synthetic clinical canaries (a patient's name, diagnosis, allergy, phone) and a secret's value
@@ -32,7 +32,7 @@ import { rollupDay } from "../src/lib/platform/metrics/rollup";
 import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
-import { approveDangerous, cancelDangerous, requestDangerous, runDueActions, DANGEROUS_KINDS, type DangerousKind } from "../src/lib/platform/actions";
+import { approveDangerous, requestDangerous, runDueActions, DANGEROUS_KINDS, type DangerousKind } from "../src/lib/platform/actions";
 import { pauseAi, switchOff } from "../src/lib/platform/operations";
 import { switchOn } from "../src/lib/platform/switches";
 import type { ConsoleActor } from "../src/lib/platform/access";
@@ -47,6 +47,10 @@ import { chatGeneral } from "../src/lib/rag/assistant";
 import { EMAIL_OUTBOX_FILE } from "../src/lib/email/send";
 import { readFile } from "node:fs/promises";
 import { loginAs, startServer } from "./lib/appServer";
+import { ALL_SCREENS } from "../src/lib/platform/nav";
+import { EXPORTABLE } from "../src/lib/platform/metrics/screens";
+import { TEMPLATES } from "../src/lib/platform/reports/templates";
+import { pdfText } from "./lib/pdfText";
 
 let pass = 0, fail = 0;
 function report(name: string, ok: boolean, detail?: string) {
@@ -91,18 +95,17 @@ async function main() {
   // ── C6 first: one owner, nobody else who could approve. ──
   await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } }); // no stray members from earlier runs
   const A = await platformAccount("ownerA", "PLATFORM_OWNER");
-  const r1 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path", await code(A));
-  const mailsA = (await readFile(EMAIL_OUTBOX_FILE, "utf8")).trim().split("\n").map((l) => JSON.parse(l) as { to: string; subject: string }).filter((m) => m.to === A.email && /24 hours/.test(m.subject));
-  const waits = !!r1.executeAfter && Math.abs(r1.executeAfter.getTime() - Date.now() - 24 * 3600_000) < 60_000;
-  await cancelDangerous(A, r1.id);
-  const cancelled = (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r1.id } })).status === "CANCELLED";
-  const r2 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path, run", await code(A));
-  const early = await runDueActions(new Date());
-  const notYet = !(await switchOn("REAL_DATA"));
+  // Command centre §16.2 replaced the 24-hour wait: a single owner's guarded action needs a passkey, a fresh code and
+  // 1 hour (the full path is verify-postgres-single-owner). Here: without a passkey it is refused and nothing waits,
+  // nobody is emailed, and the switch stays off even after the old 24 hours.
+  const mailsBefore = (await readFile(EMAIL_OUTBOX_FILE, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).length;
+  const r1 = await refused(requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, no passkey", await code(A)));
+  const waiting = await prisma.platformPendingAction.count({ where: { requestedByUserId: A.userId, status: "PENDING" } });
+  const mailsAfter = (await readFile(EMAIL_OUTBOX_FILE, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).length;
   const later = await runDueActions(new Date(Date.now() + 25 * 3600_000));
-  report("C6: one owner: waits 24 hours, everyone emailed, cancellable, then the tick runs it",
-    waits && mailsA.length >= 1 && cancelled && early === 0 && notYet && later === 1 && (await switchOn("REAL_DATA")) && (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r2.id } })).status === "EXECUTED",
-    `waits ${waits}, emails ${mailsA.length}, cancelled ${cancelled}, ran early ${early}, ran after 24 h ${later}`);
+  report("C6: one owner, no passkey: the guarded action is refused; nothing waits, nobody is emailed, nothing runs later",
+    r1 === "PASSKEY_REQUIRED" && waiting === 0 && mailsAfter === mailsBefore && later === 0 && !(await switchOn("REAL_DATA")),
+    `request ${r1}, waiting ${waiting}, emails ${mailsAfter - mailsBefore}, ran later ${later}`);
   await switchOff(A, "REAL_DATA", "Gate: back off");
 
   // ── Members for the rest. ──
@@ -240,9 +243,13 @@ async function main() {
     return { status: r.status, cookie, mfaRequired: !!body?.mfaRequired, detail: `login ${r.status}` };
   };
   const demoOrgId = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
-  const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags", `/console/hospitals/${demoOrgId}`,
+  const BASE_PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags", `/console/hospitals/${demoOrgId}`,
     // Console 3: the new screens' content (cohorts, staff activity, gaps, budgets, provider health, Vercel) under the new filters.
     `/console/growth?range=90d&state=Maharashtra&role=DOCTOR&organizationId=${demoOrgId}`, "/console/network?range=30d&city=Pune&language=en", `/console/ai?range=30d&organizationId=${demoOrgId}&facilityId=${PUNE}`, `/console/hospitals/${demoOrgId}?range=30d&role=NURSE`, "/console?range=30d&state=Maharashtra"];
+  // Command centre: every screen in the navigation (one list for the sidebar, palette and this crawl), the operations
+  // drill-down, and every CSV export the console offers.
+  const PAGES = [...new Set([...BASE_PAGES, ...ALL_SCREENS.map((x) => x.href), `/console/operations/${demoOrgId}`])];
+  const EXPORTS = [...EXPORTABLE];
   const VIEWS = ["overview", "growth", "records", "network", "hospitals", "doctors", "people", "switches", "ai", "health", "security", "compliance", "integrations", "incidents", "pending"];
   try {
     // C1
@@ -281,7 +288,15 @@ async function main() {
     for (const v of VIEWS) crawled.push(await (await fetch(`${consoleBase}/api/console/view/${v}`, { headers: { cookie: sA.cookie } })).text());
     crawled.push(lookupText);
     crawled.push(await (await fetch(`${consoleBase}/api/console/search?q=${encodeURIComponent(CANARY.name.split(" ")[1])}`, { headers: { cookie: sA.cookie } })).text());
-    for (const view of ["overview", "growth", "doctors", "records", "ai"]) crawled.push(await (await fetch(`${consoleBase}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ view, query: "range=30d", reason: "Gate: canary crawl of the export" }) })).text());
+    for (const view of EXPORTS) crawled.push(await (await fetch(`${consoleBase}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ view, query: "range=30d", reason: "Gate: canary crawl of the export" }) })).text());
+    // Command centre §19: every report template, generated by the owner, as HTML, PDF (its text) and CSV.
+    for (const t of Object.keys(TEMPLATES)) {
+      const g = await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ op: "report.generate", template: t, query: "range=30d", filters: t === "HOSPITAL_OPERATIONS" ? { organizationId: demoOrgId } : {} }) })).json() as { id?: string };
+      crawled.push(await (await fetch(`${consoleBase}/console/reports/${g.id}`, { headers: { cookie: sA.cookie } })).text());
+      const pdf = await fetch(`${consoleBase}/api/console/reports/${g.id}/pdf`, { headers: { cookie: sA.cookie } });
+      crawled.push(pdf.ok ? await pdfText(new Uint8Array(await pdf.arrayBuffer())) : `pdf ${pdf.status}`);
+      crawled.push(await (await fetch(`${consoleBase}/api/console/reports/${g.id}/csv`, { headers: { cookie: sA.cookie } })).text());
+    }
     // The action responses too (as support: a lookup by id, a refused partial lookup; as owner: an incident declared).
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", personId, reason: "Gate: canary lookup by id" }) })).text());
     crawled.push(await partial.clone().text().catch(() => ""));
@@ -290,7 +305,7 @@ async function main() {
     const leaks = needles.filter((x) => crawled.some((t) => t.includes(x)));
     const audited = await prisma.platformAuditLog.count({ where: { action: "patient.lookup", targetId: personId ?? undefined } });
     report("C8: no clinical canary, name, full phone or secret in any console page or API response; a lookup shows the masked phone, needs the exact number, and is audited",
-      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + 10,
+      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + EXPORTS.length + Object.keys(TEMPLATES).length * 3 + 5,
       leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
 
     // C9 lockout

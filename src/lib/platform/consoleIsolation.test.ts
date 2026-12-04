@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  */
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const DIRS = ["src/app/console", "src/app/api/console", "src/components/console", "src/lib/platform"];
-const ALLOWED = new Set(["src/lib/platform/metrics/definitions.ts", "src/lib/platform/operations.ts", "src/lib/platform/demoGuard.ts"]);
+const ALLOWED = new Set(["src/lib/platform/metrics/definitions.ts", "src/lib/platform/metrics/definitionsCc.ts", "src/lib/platform/operations.ts", "src/lib/platform/demoGuard.ts"]);
 const FORBIDDEN = ["person", "personAccount", "personContact", "personDocument", "personPatientLink", "patient", "encounter", "admission", "labOrder", "labResult", "medicationOrder", "clinicalDocument", "documentProcessing", "documentProcessingStep", "extractedFact", "extractedText", "aiInteraction", "recordShare", "household", "householdMember", "appointment", "invoice", "personConsent", "personAccessLogEntry"];
 function files(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(path.join(ROOT, dir))) {
@@ -29,8 +29,12 @@ describe("the console reads aggregates, not clinical or person tables", () => {
     const bad = all.filter((f) => !ALLOWED.has(f)).flatMap((f) => [...readFileSync(path.join(ROOT, f), "utf8").matchAll(re)].map((m) => `${f}: ${m[0]}`));
     expect(bad).toEqual([]);
   });
-  it("no console file runs raw SQL except the rollup job and the system-health size query", () => {
-    const bad = all.filter((f) => !ALLOWED.has(f) && f !== "src/lib/platform/views.ts" && /\$queryRaw/.test(readFileSync(path.join(ROOT, f), "utf8")));
+  it("no console file runs raw SQL except the rollup job, the system-health size query and the internals catalogue reads (internals.ts: pg_stat_* and _prisma_migrations only)", () => {
+    const bad = all.filter((f) => !ALLOWED.has(f) && f !== "src/lib/platform/views.ts" && f !== "src/lib/platform/internals.ts" && /\$queryRaw/.test(readFileSync(path.join(ROOT, f), "utf8")));
     expect(bad).toEqual([]);
+  });
+  it("internals.ts reads only Postgres catalogues and _prisma_migrations: it names no application table in SQL", () => {
+    const src = readFileSync(path.join(ROOT, "src/lib/platform/internals.ts"), "utf8");
+    expect(src.match(/(FROM|JOIN)\s+"[A-Z]\w*"/g) ?? []).toEqual([]);
   });
 });

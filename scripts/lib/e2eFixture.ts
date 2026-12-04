@@ -58,6 +58,8 @@ export interface E2eFixture {
   console2: { owner: ConsoleLogin; admin: ConsoleLogin; viewer: ConsoleLogin };
   /** Console 3's phone-width journey: an owner of its own (sign-in allows 5 authenticator codes per account in 15 minutes). */
   console3: { owner: ConsoleLogin };
+  /** Command centre's journeys: an owner and a viewer of their own. */
+  commandCentre: { owner: ConsoleLogin; viewer: ConsoleLogin };
   /** Week 5c: the facility admin (the desk), the visit to check in for, the gateway's secret reference. */
   desk: { email: string };
   /** Security wave 1: authenticator secrets (base32) of accounts that must enrol before their first session, by email. */
@@ -273,6 +275,8 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   const consoleLogins = { owner: await consoleLogin("owner", "PLATFORM_OWNER"), admin: await consoleLogin("admin", "PLATFORM_ADMIN"), support: await consoleLogin("support", "PLATFORM_SUPPORT"), viewer: await consoleLogin("viewer", "PLATFORM_VIEWER") };
   const console2Logins = { owner: await consoleLogin("c2-owner", "PLATFORM_OWNER"), admin: await consoleLogin("c2-admin", "PLATFORM_ADMIN"), viewer: await consoleLogin("c2-viewer", "PLATFORM_VIEWER") };
   const console3Logins = { owner: await consoleLogin("c3-owner", "PLATFORM_OWNER") };
+  // Command centre: an owner and a viewer of their own (each sign-in spends authenticator codes per account).
+  const commandCentreLogins = { owner: await consoleLogin("cc-owner", "PLATFORM_OWNER"), viewer: await consoleLogin("cc-viewer", "PLATFORM_VIEWER") };
   const pendName = `Dr. Pending ${tag}`;
   const pendUser = await prisma.user.create({ data: { email: `e2e-pending-doctor-${tag}@verify.aarogya`, passwordHash: hash, role: "DOCTOR", displayName: pendName } });
   await registerDoctor(pendUser.id, { registrationNumber: `PEND${tag}`.toUpperCase(), stateCouncil: "MMC", registrationYear: 2012, specialties: ["GENERAL_MEDICINE"], languages: ["en"] });
@@ -283,7 +287,7 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   writeFileSync(samplePdf, await fixturePdf(fixtureById("lab-en-cbc")!));
   const fixture: E2eFixture = {
     tag, password, patient: { email, patientId, name, verifiedPhone }, doctor: { email: doctorUser.email, name: doctorName }, networkDoctor: { email: netUser.email, name: netName },
-    console: { ...consoleLogins, pendingDoctor: pendName, hospitalAdminEmail: adminUser.email }, console2: console2Logins, console3: console3Logins,
+    console: { ...consoleLogins, pendingDoctor: pendName, hospitalAdminEmail: adminUser.email }, console2: console2Logins, console3: console3Logins, commandCentre: commandCentreLogins,
     desk: { email: adminUser.email }, mfa: { [adminUser.email]: adminTotp.secret }, appointmentId: appointment.id, gatewaySecretRef: E2E_GATEWAY_REF,
     labTech: { email: labUser.email }, nurse: { email: nurseUser.email, name: nurseUser.displayName }, pharmacist: { email: pharmacistUser.email }, frontDesk: { email: frontDeskUser.email }, superintendent: { email: superintendentUser.email },
     shareId: redeemed.id, samplePdf, sampleTitle: `Blood count ${tag}`,

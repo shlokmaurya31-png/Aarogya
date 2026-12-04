@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ConsoleError, requireConsole } from "@/lib/platform/access";
-import { approveDangerous, cancelDangerous, requestDangerous } from "@/lib/platform/actions";
+import { approveDangerous, cancelDangerous, dangerousMode, prepareDangerous, requestDangerous } from "@/lib/platform/actions";
+import * as keys from "@/lib/platform/passkeys";
+import * as prefs from "@/lib/platform/prefs";
+import { retryEvent } from "@/lib/platform/spine";
+import * as reports from "@/lib/platform/reports/service";
+import { parseRange } from "@/lib/platform/metrics/query";
+import { TILE_IDS } from "@/lib/platform/tiles";
 import * as ops from "@/lib/platform/operations";
 import * as c2 from "@/lib/platform/console2";
 import * as bg from "@/lib/platform/breakGlass";
@@ -23,7 +29,24 @@ export async function POST(req: NextRequest) {
     const b = ((await req.json().catch(() => null)) ?? {}) as Body;
     let result: unknown = { ok: true };
     switch (b.op) {
-      case "dangerous.request": result = await requestDangerous(actor, b.kind, b.params, b.reason, b.code); break;
+      case "dangerous.request": result = await requestDangerous(actor, b.kind, b.params, b.reason, b.code, b.passkey); break;
+      // Command centre §16: which path a request will take, and (single owner) the passkey challenge bound to it.
+      case "dangerous.mode": { const d = prepareDangerous(b.kind, b.params); result = { mode: await dangerousMode(actor, d.kind) }; break; }
+      case "dangerous.passkeyOptions": { const d = prepareDangerous(b.kind, b.params); result = await keys.stepUpOptions(actor, d.kind, d.params); break; }
+      // Command centre §17.4: a member's own preferences (layout and favourites audited; the rest bookkeeping).
+      case "prefs.bookkeeping": await prefs.savePrefBookkeeping(actor, b); break;
+      case "prefs.favourite": await prefs.toggleFavourite(actor, b.item); break;
+      case "prefs.layout": result = await prefs.saveLayout(actor, b.layout, TILE_IDS); break;
+      // Command centre §19: reports (generation and schedules audited, with their events).
+      case "report.generate": { const q = Object.fromEntries(new URLSearchParams(typeof b.query === "string" ? b.query.slice(0, 300) : "")); result = await reports.generateReport(actor, b.template, parseRange(q), reports.cleanFilters(b.filters)); break; }
+      case "report.monthPair": result = await reports.monthPair(actor, b.template, reports.cleanFilters(b.filters)); break;
+      case "report.schedule.create": result = await reports.createSchedule(actor, b); break;
+      case "report.schedule.delete": await reports.deleteSchedule(actor, s(b, "id")); break;
+      case "spine.retry": result = await retryEvent(actor, s(b, "eventId"), b.reason); break;
+      case "passkey.options": result = await keys.registrationOptions(actor, b.code); break;
+      case "passkey.add": result = await keys.finishRegistration(actor, b); break;
+      case "passkey.rename": await keys.renamePasskey(actor, s(b, "id"), b.name); break;
+      case "passkey.revoke": await keys.revokePasskey(actor, s(b, "id"), b.code); break;
       case "dangerous.approve": await approveDangerous(actor, s(b, "id"), b.code); break;
       case "dangerous.cancel": await cancelDangerous(actor, s(b, "id")); break;
       case "ai.pause": await ops.pauseAi(actor, b.reason); break;
@@ -54,6 +77,7 @@ export async function POST(req: NextRequest) {
       case "flag.set": await c2.setFlag(actor, s(b, "key"), s(b, "organizationId"), b.enabled === true); break;
       case "cost.enter": await c2.enterCost(actor, b); break;
       // Security wave 1: platform break-glass (one patient, a reason, time-boxed; a second person, or one owner's code and wait).
+      case "breakglass.passkeyOptions": { const su = bg.breakGlassStepUp(b); result = await keys.stepUpOptions(actor, su.kind, su.params); break; }
       case "breakglass.request": result = await bg.requestBreakGlass(actor, b); break;
       case "breakglass.approve": result = await bg.approveBreakGlass(actor, s(b, "id")); break;
       case "breakglass.refuse": result = await bg.endBreakGlass(actor, s(b, "id"), "refuse"); break;

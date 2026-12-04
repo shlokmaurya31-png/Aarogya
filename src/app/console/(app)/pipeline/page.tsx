@@ -27,12 +27,12 @@ export default async function Pipeline({ searchParams }: { searchParams: Promise
       {view === "board" ? (
         <div className="grid gap-3 overflow-x-auto md:grid-cols-4 xl:grid-cols-8" data-testid="pipeline-board">
           {LEAD_STAGES.map((s) => (
-            <section key={s} aria-label={s} className="min-w-44 rounded-lg border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900">
-              <h2 className="mb-2 text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">{s.toLowerCase().replace("_", " ")} ({leads.filter((l) => l.stage === s).length})</h2>
+            <section key={s} aria-label={s} className="min-w-44 rounded-lg border border-cc-line bg-cc-surface-2 p-2">
+              <h2 className="mb-2 text-xs font-semibold uppercase text-cc-ink-2">{s.toLowerCase().replace("_", " ")} ({leads.filter((l) => l.stage === s).length})</h2>
               {leads.filter((l) => l.stage === s).map((l) => (
-                <article key={l.id} id={l.id} data-testid={`lead-${l.name}`} className="mb-2 rounded border border-slate-200 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+                <article key={l.id} id={l.id} data-testid={`lead-${l.name}`} className="mb-2 rounded border border-cc-line bg-cc-surface p-2 text-sm">
                   <p className="font-medium">{l.organizationId ? <a href={`/console/hospitals/${l.organizationId}`} className="underline">{l.name}</a> : l.name}</p>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">{[l.city, l.stateName].filter(Boolean).join(", ")}{l.nextStep ? ` · next: ${l.nextStep}` : ""}{l.dueAt ? ` · due ${l.dueAt.toISOString().slice(0, 10)}` : ""}</p>
+                  <p className="text-xs text-cc-ink-2">{[l.city, l.stateName].filter(Boolean).join(", ")}{l.nextStep ? ` · next: ${l.nextStep}` : ""}{l.dueAt ? ` · due ${l.dueAt.toISOString().slice(0, 10)}` : ""}</p>
                   <p className="text-xs">checklist {done(l.checklist)}/{ONBOARDING_CHECKLIST.length}</p>
                   {edit(l)}
                 </article>

@@ -15,10 +15,10 @@ export default async function ConsoleEnrolPage() {
     throw err;
   }
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6">
-        <h1 className="text-xl font-semibold text-slate-900">Turn on your authenticator app</h1>
-        <p className="mt-1 text-sm text-slate-600">The console needs a second factor for every account. Add Aarogya to an authenticator app, then enter the code it shows.</p>
+    <main className="flex min-h-screen items-center justify-center bg-cc-surface-2 p-4">
+      <div className="w-full max-w-md rounded-lg border border-cc-line bg-cc-surface p-6">
+        <h1 className="text-xl font-semibold text-cc-ink">Turn on your authenticator app</h1>
+        <p className="mt-1 text-sm text-cc-ink-2">The console needs a second factor for every account. Add Aarogya to an authenticator app, then enter the code it shows.</p>
         <ConsoleEnrol />
       </div>
     </main>
