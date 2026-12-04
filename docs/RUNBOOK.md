@@ -60,6 +60,14 @@ Before the first rotation after Phase 8b is deployed, move any authenticator sti
 
 Losing a version's key while rows still use it loses those authenticators (the people re-enrol). A production deployment refuses to start without its current key.
 
+### Field encryption bound to its row (security wave 2)
+
+Encrypted fields (AI question and answer text, insurance card numbers, authenticator secrets) are sealed with their table, column and row id as associated data, so a value copied to another row won't open. Values written before this change are in the older, unbound format and still read. Once, after deploying:
+
+1. `npm run crypto:rebind -- --dry-run` against production's direct URL: how many values are still unbound, per field.
+2. `npm run crypto:rebind` (batches of 200, compare-and-set per row; run it again after any stop: it picks up the rest). It reports `failed` for any value whose key isn't configured: fix the key, then run again.
+3. `npm run crypto:rebind:check` exits 0 only when none remain. Then set `FIELD_AAD_REQUIRED=1` and deploy: an unbound value is refused from then on.
+
 ### Others
 
 - `CRON_SECRET`: update in Vercel and in pg_cron's `cron/tick` job in the same change.

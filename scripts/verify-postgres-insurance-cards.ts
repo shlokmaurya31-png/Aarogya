@@ -17,6 +17,7 @@
  * Usage: DATABASE_URL=postgresql://... npx tsx scripts/verify-postgres-insurance-cards.ts
  */
 import "./lib/gateBootstrap";
+import { fieldAad } from "../src/lib/crypto/field";
 import { randomBytes } from "node:crypto";
 process.env.SMS_PROVIDER = "outbox";
 import { prisma } from "../src/lib/db";
@@ -62,7 +63,7 @@ async function main() {
   const c = await addCard(owner, body);
   const row = await prisma.insuranceCard.findUniqueOrThrow({ where: { id: c.id } });
   report("Added: masked to the last 4 in the reply", c.memberIdMasked === `••••${MEMBER.slice(-4)}` && c.policyMasked === `••••${POLICY.slice(-4)}` && !JSON.stringify(c).includes(MEMBER) && !JSON.stringify(c).includes(POLICY));
-  report("…encrypted at rest (the stored value isn't the number, and decrypts to it)", !row.memberIdCipher.includes(MEMBER) && !(row.policyCipher ?? "").includes(POLICY) && decryptCardValue(row.memberIdCipher, row.keyVersion) === MEMBER && decryptCardValue(row.policyCipher!, row.keyVersion) === POLICY);
+  report("…encrypted at rest (the stored value isn't the number, and decrypts to it)", !row.memberIdCipher.includes(MEMBER) && !(row.policyCipher ?? "").includes(POLICY) && decryptCardValue(row.memberIdCipher, row.keyVersion, process.env, fieldAad("InsuranceCard", "memberIdCipher", row.id)) === MEMBER && decryptCardValue(row.policyCipher!, row.keyVersion, process.env, fieldAad("InsuranceCard", "policyCipher", row.id)) === POLICY);
   const ev = await eventsOf(c.id, "InsuranceCardChanged");
   report("…InsuranceCardChanged ADDED, with no number in the payload", ev.length === 1 && (ev[0].payload as { change?: string }).change === "ADDED" && !JSON.stringify(ev[0].payload).includes(MEMBER.slice(-4)) && !JSON.stringify(ev[0].payload).includes(POLICY));
   report("A list never shows the full numbers", !JSON.stringify(await listCards(owner)).includes(MEMBER));
