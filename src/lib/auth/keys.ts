@@ -8,7 +8,7 @@ import { hkdfSync } from "node:crypto";
  * The authenticator secrets' legacy key (version NULL, src/lib/auth/mfaKeys.ts) keeps its own derivation: changing it
  * would lock those authenticators out.
  */
-export type KeyPurpose = "session" | "mfa-challenge" | "password-reset" | "linking" | "merge" | "storage-download";
+export type KeyPurpose = "session" | "mfa-challenge" | "password-reset" | "linking" | "merge" | "storage-download" | "mfa-recovery" | "ward-device";
 
 export function purposeKey(purpose: KeyPurpose, env: Record<string, string | undefined> = process.env): Buffer {
   const root = purpose === "storage-download" && env.STORAGE_SIGNING_KEY ? env.STORAGE_SIGNING_KEY : env.AUTH_SECRET;

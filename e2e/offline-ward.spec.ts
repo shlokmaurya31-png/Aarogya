@@ -31,7 +31,7 @@ test("offline ward round: doses and vitals with the network cut, synced on recon
 
   // The network goes.
   await context.setOffline(true);
-  await expect(page.getByRole("status")).toContainText("Offline since");
+  await expect(page.getByRole("status").filter({ hasText: "Offline since" })).toContainText("Offline since"); // the second-factor banner is a status too (security wave 2)
   await expect(patient.getByRole("button", { name: "AI assistant (online)" })).toHaveCount(0);
   const givenAt = Date.now();
   await page.getByTestId(`dose-${w.d1}`).getByRole("button", { name: "Given" }).click();
@@ -126,7 +126,7 @@ test("offline ward: a locked tablet unlocks offline with the nurse's password; 5
 
   // The network goes; a dose recorded offline; then idle: locked.
   await context.setOffline(true);
-  await expect(page.getByRole("status")).toContainText("Offline since");
+  await expect(page.getByRole("status").filter({ hasText: "Offline since" })).toContainText("Offline since"); // the second-factor banner is a status too (security wave 2)
   await page.getByTestId(`dose-${w.d1}`).getByRole("button", { name: "Given" }).click();
   await expect(page.getByTestId(`dose-${w.d1}`)).toContainText("waiting to sync");
   await idle();

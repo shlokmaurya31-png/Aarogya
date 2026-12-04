@@ -165,6 +165,8 @@ model UserSession {
   /// Decision 2c: a session on a registered ward tablet: it locks after 5 minutes idle (unlock with the password or
   /// an authenticator code) instead of ending at 30; it still ends at 12 hours.
   wardDeviceId String?
+  /// Security wave 2: signed in with the ward tablet's credential as the second factor: valid only with that credential.
+  viaWardDevice Boolean  @default(false)
 
   @@index([userId, revokedAt])
 }
@@ -12709,6 +12711,10 @@ model WardDevice {
   registeredAt       DateTime         @default(now())
   revokedAt          DateTime?
   lastSeenAt         DateTime?
+  /// Security wave 2: the tablet's own credential (a hash; the tablet keeps the secret in an httpOnly cookie). With the
+  /// nurse's password it is the second factor, on this tablet only.
+  credentialHash     String?
+  credentialIssuedAt DateTime?
 
   packs            WardPack[]
   leases           DoseLease[]
@@ -13918,6 +13924,8 @@ model PlatformPasskey {
   /// The credential id, base64url.
   credentialId String    @unique
   publicKey    Bytes
+  /// Security wave 2: CONSOLE (the platform console's host) or APP (staff sign-in on the app's host).
+  scope        String    @default("CONSOLE")
   alg          Int
   signCount    BigInt    @default(0)
   transports   String[]  @default([])
@@ -14077,4 +14085,40 @@ enum EngineeringGateStatus {
   PASS
   FAIL
   SKIP
+}
+
+/// Security wave 2: one-use recovery codes for the second factor. Only an HMAC of each is kept; shown once at issue.
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String    @unique
+  createdAt DateTime  @default(now())
+  usedAt    DateTime?
+
+  @@index([userId, usedAt])
+}
+
+enum MfaResetStatus {
+  PENDING
+  EXECUTED
+  REFUSED
+  CANCELLED
+}
+
+/// Security wave 2: an admin-assisted reset of a staff member's second factor: requested by a hospital admin, carried
+/// out only when a second admin of the same facility approves (or by the platform's two-person / single-owner path).
+model MfaResetRequest {
+  id                String         @id @default(cuid())
+  targetUserId      String
+  facilityId        String?
+  requestedByUserId String
+  approvedByUserId  String?
+  via               String // HOSPITAL_TWO_ADMIN | PLATFORM
+  reason            String
+  status            MfaResetStatus @default(PENDING)
+  createdAt         DateTime       @default(now())
+  decidedAt         DateTime?
+
+  @@index([facilityId, status])
+  @@index([targetUserId])
 }

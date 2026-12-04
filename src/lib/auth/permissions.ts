@@ -181,6 +181,8 @@ export const PERMISSIONS = [
   "billing:adjustment:create",
   "billing:adjustment:approve",
   "billing:reconciliation:view",
+  // Security wave 2: request or approve an admin-assisted reset of a staff member's second factor (two admins).
+  "security:mfa:reset",
   "insurance:coverage:manage",
   "insurance:preauth:manage",
   "insurance:claim:create",
@@ -881,6 +883,8 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   ],
   HOSPITAL_ADMIN: [
     "ai:knowledge:ask",
+    // Security wave 2: a staff member's second-factor reset needs two hospital admins (src/lib/auth/mfaReset.ts).
+    "security:mfa:reset",
     // RAG Phase 8b, decision 2d — the facility's AI switch.
     "ai:facility:switch",
     // RAG Phase 2 — uploads, supersedes and withdraws knowledge documents; never approves them.
