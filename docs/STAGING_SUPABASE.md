@@ -42,6 +42,14 @@ never print a password or a full URL.
 4. **Don't enable any extensions.** The migrations do that (see the warning
    above).
 
+### Required: turn off the Data API (checked)
+
+Aarogya connects to Postgres directly (Prisma); it never uses Supabase's Data API (PostgREST, `https://<ref>.supabase.co/rest/v1/`). Leave it on and the public `anon` key, which is meant to be public, is a way into every table. So, before anything else:
+
+1. **Project Settings → Data API**: turn the Data API **off**. If your plan or setup needs it on, remove `public` from **Exposed schemas** instead.
+2. `npm run staging:migrate` applies `20261208160000_lock_public_api_roles_rls`: it revokes everything on `public` from `anon` and `authenticated` (and their default privileges), and turns row-level security on for every table with no policy, so any role other than the owner sees no rows.
+3. `npm run staging:check` **fails** if `anon` or `authenticated` can read any table, or any table lacks row-level security. Don't put data in a project that fails it.
+
 ## 2. Find the two connection strings
 
 Open the project and click **Connect** in the top bar. The **Connection
