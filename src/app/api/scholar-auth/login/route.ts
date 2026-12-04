@@ -54,14 +54,15 @@ export async function POST(req: NextRequest) {
     recordFailedSignIn(req.headers, { surface: onConsoleHost || u?.platformMember ? "CONSOLE" : "APP", reason, userId: u?.id ?? null });
   const ipLimit = await rateLimit(`login:ip:${clientIp(req.headers)}`, PER_IP, WINDOW_MS);
   if (!ipLimit.allowed) { await failed("RATE_LIMITED"); return tooMany(ipLimit.retryAfterMs); }
+  // Security wave 1: a growing lock after repeated wrong passwords, for every account type (keyed by email: an unknown
+  // email answers the same). Checked before the per-email limit, so Retry-After is the lock's real remaining time, not
+  // what is left of that limit's fixed window.
+  const lockedFor = await signInLockedFor(email);
+  if (lockedFor > 0) { await failed("RATE_LIMITED", await prisma.user.findUnique({ where: { email }, select: { id: true, platformMember: { select: { id: true } } } })); return tooMany(lockedFor); }
   const emailKey = `login:email:${email}`;
   const emailLimit = await rateLimit(emailKey, PER_EMAIL, WINDOW_MS);
   if (!emailLimit.allowed) { await failed("RATE_LIMITED", await prisma.user.findUnique({ where: { email }, select: { id: true, platformMember: { select: { id: true } } } })); return tooMany(emailLimit.retryAfterMs); }
 
-  // Security wave 1: a growing lock after repeated wrong passwords, for every account type (keyed by email: an unknown
-  // email answers the same).
-  const lockedFor = await signInLockedFor(email);
-  if (lockedFor > 0) { await failed("RATE_LIMITED"); return tooMany(lockedFor); }
   const user = await prisma.user.findUnique({ where: { email }, omit: { passwordHash: false }, include: { platformMember: { select: { id: true, lockedUntil: true, failedSignIns: true, failedWindowAt: true } } } });
   // Platform console: a console account locks for 30 minutes after 10 failed sign-ins in 30 minutes.
   const member = user?.platformMember;
