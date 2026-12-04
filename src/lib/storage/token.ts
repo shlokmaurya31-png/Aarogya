@@ -8,18 +8,16 @@
  * capability; it is issued only from an authenticated, authorised, audited code
  * path, and it expires quickly.
  */
+import { purposeKey } from "@/lib/auth/keys";
 import { createHmac, timingSafeEqual } from "crypto";
 
 const MIN_TTL_SECONDS = 30;
 const MAX_TTL_SECONDS = 60 * 15; // 15 minutes — short-lived by policy.
 export const DEFAULT_TTL_SECONDS = 60 * 5;
 
-function getSecret(): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) {
-    throw new Error("AUTH_SECRET is not configured; storage download tokens cannot be signed.");
-  }
-  return secret;
+function getSecret(): Buffer {
+  // Security wave 1: its own key: STORAGE_SIGNING_KEY when set, else derived for this purpose from AUTH_SECRET.
+  return purposeKey("storage-download");
 }
 
 export function clampTtl(seconds: number | undefined): number {

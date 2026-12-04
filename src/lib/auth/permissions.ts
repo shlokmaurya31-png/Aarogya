@@ -1211,7 +1211,8 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
     // plane: create organizations, provision tenants, and administer any
     // organization/facility for support and recovery. This is platform
     // operation, NOT a clinical superuser grant — every C4 clinical check still
-    // applies on top (AAROGYA_ADMIN holds no broad clinical write permission).
+    // applies on top (AAROGYA_ADMIN holds no clinical write permission and, since security wave 1, no clinical or
+    // patient-level read either: see CLINICAL_READ_PERMISSIONS; one record only through audited break-glass).
     "enterprise:platform:manage",
     "enterprise:organization:read",
     "enterprise:organization:manage",

@@ -1,3 +1,4 @@
+import { purposeKey } from "./keys";
 import { createHmac, timingSafeEqual } from "crypto";
 
 /**
@@ -17,9 +18,7 @@ export const MFA_ENROL_TTL_MS = 15 * 60_000;
 type Purpose = "mfa-challenge" | "mfa-enrol";
 
 const sign = (payload: string, purpose: Purpose = "mfa-challenge") => {
-  const s = process.env.AUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET is not configured.");
-  return createHmac("sha256", s).update(`${purpose}:${payload}`).digest("base64url");
+  return createHmac("sha256", purposeKey("mfa-challenge")).update(`${purpose}:${payload}`).digest("base64url");
 };
 
 export function mintMfaChallenge(userId: string, now = Date.now(), purpose: Purpose = "mfa-challenge"): string {

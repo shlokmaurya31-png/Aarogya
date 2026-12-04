@@ -1,3 +1,4 @@
+import { purposeKey } from "./keys";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies, headers } from "next/headers";
 import type { Role } from "@prisma/client";
@@ -46,14 +47,9 @@ export interface SessionPayload {
   sid?: string;
 }
 
-function getSecret(): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) {
-    throw new Error(
-      "AUTH_SECRET is not configured. Set it in .env (see .env.example) before using Aarogya Scholar auth."
-    );
-  }
-  return secret;
+function getSecret(): Buffer {
+  // Security wave 1: the session-signing key, derived for this purpose from AUTH_SECRET (src/lib/auth/keys.ts).
+  return purposeKey("session");
 }
 
 function sign(payload: string): string {

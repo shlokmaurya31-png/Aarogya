@@ -16,6 +16,7 @@
  * Usage: through `npm run verify:all`.
  */
 import "./lib/gateBootstrap";
+import { purposeKey } from "../src/lib/auth/keys";
 import { createHash, randomBytes, scrypt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { prisma } from "../src/lib/db";
@@ -91,7 +92,7 @@ async function main() {
     // A cookie from before: the same signed shape with no session id.
     const legacyPayload = Buffer.from(JSON.stringify({ userId: idleUser.id, role: "PATIENT", exp: Date.now() + 3600_000, ver: 0, iat: Date.now() })).toString("base64url");
     const { createHmac } = await import("node:crypto");
-    const legacyCookie = `aarogya_scholar_session=${legacyPayload}.${createHmac("sha256", process.env.AUTH_SECRET!).update(legacyPayload).digest("base64url")}`;
+    const legacyCookie = `aarogya_scholar_session=${legacyPayload}.${createHmac("sha256", purposeKey("session")).update(legacyPayload).digest("base64url")}`;
     report("A4: V3.3.2 idle 30 minutes, or past 12 hours, the session no longer works; a cookie with no session id doesn't either",
       freshOk && !idleOk && !oldOk && !(await alive(legacyCookie)), `fresh ${freshOk}, idle ${idleOk}, past 12 h ${oldOk}`);
 
