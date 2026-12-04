@@ -78,7 +78,8 @@ async function cleanup() {
   const gateUsers = [ID.uA, ID.uB, ID.uDel, ID.uStaff];
   const persons = (await prisma.personAccount.findMany({ where: { userId: { in: gateUsers } }, select: { personId: true } })).map((p) => p.personId);
   await prisma.personPatientLink.deleteMany({ where: { OR: [{ facilityId: { in: [ID.fac, ID.facOther] } }, { personId: { in: persons } }] } });
-  await prisma.personAccessLogEntry.deleteMany({ where: { personId: { in: persons } } });
+  // The person access log is append-only (security wave 1): the gate's own entries go only through the erasure path.
+  await prisma.$transaction(async (tx) => { await tx.$executeRaw`SELECT set_config('aarogya.erasure', 'on', true)`; await tx.personAccessLogEntry.deleteMany({ where: { personId: { in: persons } } }); });
   await prisma.personConsent.deleteMany({ where: { personId: { in: persons } } });
   await prisma.personContact.deleteMany({ where: { personId: { in: persons } } });
   await prisma.personAccount.deleteMany({ where: { personId: { in: persons } } });

@@ -154,7 +154,20 @@ export async function purgeClosedPersons(opts: { now?: Date; batchSize?: number 
       await tx.proxyGrant.updateMany({ where: { OR: [{ memberPersonId: personId }, { proxyPersonId: personId }], status: { in: ["ACTIVE", "PENDING_CONFIRMATION"] } }, data: { status: "REVOKED", revokedAt: now } });
       await tx.householdMember.updateMany({ where: { personId, status: { in: ["ACTIVE", "INVITED", "PENDING_CONSENT", "AWAITING_CLAIM"] } }, data: { status: "LEFT", leftAt: now } });
       await tx.memberClaim.deleteMany({ where: { personId } });
+      // Security wave 1: the access history is append-only; erasure is the one way it goes, and a tombstone stays
+      // (how many entries of each kind, first and last dates; nothing that identifies anyone).
+      const history = await tx.personAccessLogEntry.groupBy({ by: ["kind"], where: { personId }, _count: { _all: true }, _min: { createdAt: true }, _max: { createdAt: true } });
+      if (history.length) {
+        await tx.accessHistoryTombstone.create({ data: {
+          entries: history.reduce((n, h) => n + h._count._all, 0),
+          firstAt: history.reduce<Date | null>((d, h) => (h._min.createdAt && (!d || h._min.createdAt < d) ? h._min.createdAt : d), null),
+          lastAt: history.reduce<Date | null>((d, h) => (h._max.createdAt && (!d || h._max.createdAt > d) ? h._max.createdAt : d), null),
+          kinds: Object.fromEntries(history.map((h) => [h.kind, h._count._all])),
+        } });
+      }
+      await tx.$executeRaw`SELECT set_config('aarogya.erasure', 'on', true)`;
       await tx.personAccessLogEntry.deleteMany({ where: { personId } });
+      await tx.$executeRaw`SELECT set_config('aarogya.erasure', 'off', true)`;
       // RAG Phase 7, step 7.5: the AI follows the closure. The person's own AI index (their uploads, PERSON-owned) and
       // their own AI interactions go (sources cascade; read logs explicitly); others' interactions about them keep only
       // metadata, with no text and no link to the person; facility records' index rows stay (records retention) without

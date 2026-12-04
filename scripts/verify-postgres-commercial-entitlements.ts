@@ -58,7 +58,7 @@ async function cleanup() {
   await prisma.organizationEntitlementOverride.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.facilityMembership.deleteMany({ where: { OR: [{ facility: { organizationId: { in: orgIds } } }, { userId: { in: userIds } }] } });
   await prisma.organizationMembership.deleteMany({ where: { OR: [{ organizationId: { in: orgIds } }, { userId: { in: userIds } }] } });
-  await prisma.auditEvent.deleteMany({ where: { organizationId: { in: orgIds } } });
+  // The audit trail is append-only (security wave 1): its rows stay; deleting the organisation clears their link.
   await prisma.facility.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.organization.deleteMany({ where: { id: { in: orgIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });

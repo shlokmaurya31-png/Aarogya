@@ -13862,3 +13862,14 @@ enum PlatformBreakGlassStatus {
   REFUSED
   CANCELLED
 }
+
+/// Security wave 1: what remains of a closed account's access history once it is erased: how many entries of each kind
+/// and the first and last dates. No person, account, facility or actor: nothing that identifies anyone.
+model AccessHistoryTombstone {
+  id       String    @id @default(cuid())
+  closedAt DateTime  @default(now())
+  entries  Int
+  firstAt  DateTime?
+  lastAt   DateTime?
+  kinds    Json
+}

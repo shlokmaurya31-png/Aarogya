@@ -128,3 +128,15 @@ Rate limits and audit rows use the client's address, which the app trusts only f
 - **Neither**: every request counts as `unknown`, one shared bucket. Limits stay strict (they can't be dodged by typing an address), but everyone shares them, so set one of the two above before real traffic.
 
 Local production-mode servers (gates, e2e, ZAP) run with `TRUSTED_PROXY_HOPS=1`, so tests can give each simulated client its own address.
+
+## 11. The app's database role (no DDL rights)
+
+The running app should connect as a role that can read and write rows but can't change the schema, so a compromised app, or an injected query, can't drop the audit trail's append-only triggers or alter tables. The migration `20261208150000_app_role_without_ddl` creates `aarogya_app` (no login yet): data access to every table, sequence and function in `public`, and default privileges for future tables, but no `CREATE` on the schema and no ownership.
+
+When staging exists:
+
+1. Give the role a login and a strong password (from the secret store, never in the repository): `ALTER ROLE aarogya_app LOGIN PASSWORD '…';`
+2. Point `DATABASE_URL` (the app's runtime connection) at `aarogya_app`. Keep `DIRECT_URL` (migrations) on the owner role: only migrations change the schema.
+3. Check: as `aarogya_app`, `CREATE TABLE x (id int)` is refused, and `UPDATE "AuditEvent" …` is refused by its trigger.
+
+The append-only tables (`AuditEvent`, `PersonAccessLogEntry`, `RecordAccessLog`, `PlatformAuditLog`) refuse updates, deletes and truncation for every role, the owner included, with two narrow exceptions written into their triggers: a deleted user, facility, patient or organisation clears its link (`ON DELETE SET NULL`), and an account closure's erasure (which keeps an `AccessHistoryTombstone`) removes that person's access history. A store outside the database (write-once, hash-chained) is the remaining step, tracked in the pre-launch checklist.
