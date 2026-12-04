@@ -20,6 +20,8 @@
 | 40 | **MFA for every role that reads records (security wave 1)** | Today administrators (platform and hospital) must enrol an authenticator before their first session. Extend it, with no grace period, to every role that can read patient records (doctors, nurses, lab, pharmacy, front desk), after the command-centre work (PR #36) lands; a gate proves each such role gets no session without a second factor. | Platform team | Open |
 | 41 | **Supabase dashboard check (security wave 1)** | In each Supabase project: Data API off (or `public` not exposed), checked by `npm run staging:check` (fails if `anon` or `authenticated` can read any table or a table lacks row-level security; `docs/STAGING_SUPABASE.md`). Also confirmed by hand in the dashboard and recorded here with the date: Data API setting, no extra exposed schemas, no unused auth providers enabled, network restrictions on the database, point-in-time recovery on. | Platform team | Open |
 | 42 | **Erasure ledger export (security wave 1)** | A scheduled `npm run erasure:export` after each erasure batch, kept outside the database (so a restore after losing the live database can still replay erasures: `docs/BACKUP_AND_RECOVERY.md` §5a); breach-response deadlines and templates confirmed by counsel (`docs/BREACH_RESPONSE.md`). | Platform team | Open |
+| 46 | **Backup bucket expiry (security wave 1)** | The nightly Storage copy (BACKUP_AND_RECOVERY §3) gets a lifecycle rule expiring objects within the retention policy, so an erased person's files don't outlive the erasure in the backup account. | Platform team | Open |
+| 47 | **Outbound interop addresses (security wave 1)** | Before any outbound call uses a facility's configured interoperability `baseUrl`: allow-list hosts, resolve and refuse private and link-local ranges, no redirects to them; a gate proves an internal address is refused. | Platform team | Open |
 
 ## Also before launch (not blocking synthetic pilots)
 
@@ -65,6 +67,8 @@
 | 43 | **Single sign-on for hospital staff (security wave 1, non-blocking)** | SAML/OIDC sign-in with each hospital's identity provider, with joiner/leaver sync, so staff accounts close when they leave. | Platform team | Open |
 | 44 | **Per-tenant row-level security (security wave 1, non-blocking)** | Today row-level security denies every role except the app's (which bypasses it); tenancy is enforced in code and gates. Next: policies keyed on the facility in a session setting, so a query bug can't cross tenants. | Platform team | Open |
 | 45 | **SOC 2 evidence (security wave 1, non-blocking)** | Control owners, policies and an evidence log (access reviews, change management, incident drills, backups) collected continuously ahead of a SOC 2 Type I. | Platform team | Open |
+| 48 | **Encrypted fields bound to their row (security wave 1, non-blocking)** | AES-GCM associated data (table, column, row id) on the encrypted text and card fields, so a ciphertext can't be moved to another row; with a re-encryption job. | Platform team | Open |
+| 49 | **Signing-key rotation by version (security wave 1, non-blocking)** | Versioned `STORAGE_SIGNING_KEY` and session keys, verifying the previous version during a rotation window, so a rotation doesn't sign everyone out at once. | Platform team | Open |
 
 ## How to update this file
 
