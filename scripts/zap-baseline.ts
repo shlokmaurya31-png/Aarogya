@@ -40,7 +40,7 @@ async function main() {
     if (b.status !== 0) throw new Error("next build failed");
   }
   const port = await freePort();
-  const app = spawn(NEXT, ["start", "-p", String(port), "-H", "0.0.0.0"], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), NODE_ENV: "production", EMAIL_PROVIDER: "" }, stdio: ["ignore", "pipe", "pipe"] });
+  const app = spawn(NEXT, ["start", "-p", String(port), "-H", "0.0.0.0"], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), TRUSTED_PROXY_HOPS: "1", NODE_ENV: "production", EMAIL_PROVIDER: "" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   app.stdout!.on("data", (d) => (log += d)); app.stderr!.on("data", (d) => (log += d));
   try {

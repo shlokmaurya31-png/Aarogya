@@ -44,7 +44,7 @@ export async function startServer(env: Record<string, string> = {}, opts: { buil
   }
   const port = await freePort();
   // RAG Phase 8b: a local production-mode server opens authenticator secrets sealed by local processes (mfaKeys.ts).
-  const child = spawn(NEXT, ["start", "-p", String(port)], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), ...env, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(NEXT, ["start", "-p", String(port)], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), TRUSTED_PROXY_HOPS: "1", ...env, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   child.stdout!.on("data", (d) => (log += d));
   child.stderr!.on("data", (d) => (log += d));

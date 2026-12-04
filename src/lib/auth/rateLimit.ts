@@ -136,10 +136,22 @@ export async function resetRateLimit(key: string): Promise<void> {
 }
 
 /** Best-effort client IP. Behind Vercel/most proxies the first X-Forwarded-For hop is the client. */
-export function clientIp(headers: Headers): string {
-  return (
-    headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    headers.get("x-real-ip")?.trim() ||
-    "unknown"
-  );
+/**
+ * Security wave 1: the client's address, trusted only from where the platform says it comes from (docs/RUNBOOK.md §10):
+ *   - on Vercel (VERCEL=1): Vercel's own x-vercel-forwarded-for (set by its edge, never by the client);
+ *   - behind proxies we run (TRUSTED_PROXY_HOPS=n): the X-Forwarded-For entry n hops from the right, so anything a
+ *     client prepends is ignored;
+ *   - otherwise: "unknown" (one shared bucket), never a value the client typed.
+ */
+export function clientIp(headers: Headers, env: Record<string, string | undefined> = process.env): string {
+  if (env.VERCEL === "1") {
+    const v = headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+    return v || "unknown";
+  }
+  const hops = Number(env.TRUSTED_PROXY_HOPS ?? "0");
+  if (Number.isInteger(hops) && hops > 0) {
+    const chain = (headers.get("x-forwarded-for") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    return chain.length >= hops ? chain[chain.length - hops] : "unknown";
+  }
+  return "unknown";
 }

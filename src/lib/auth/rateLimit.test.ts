@@ -27,10 +27,12 @@ describe("checkRateLimit", () => {
 });
 
 describe("clientIp", () => {
-  it("takes the first forwarded hop, then x-real-ip, then unknown", () => {
-    expect(clientIp(new Headers({ "x-forwarded-for": "1.1.1.1, 10.0.0.1" }))).toBe("1.1.1.1");
-    expect(clientIp(new Headers({ "x-real-ip": "2.2.2.2" }))).toBe("2.2.2.2");
-    expect(clientIp(new Headers())).toBe("unknown");
+  // Security wave 1: the address is no longer the first X-Forwarded-For entry (a client can type it); the trust model
+  // is tested in clientIp.test.ts.
+  it("never takes a client-typed address without a declared platform or proxy", () => {
+    expect(clientIp(new Headers({ "x-forwarded-for": "1.1.1.1, 10.0.0.1" }), {})).toBe("unknown");
+    expect(clientIp(new Headers({ "x-real-ip": "2.2.2.2" }), {})).toBe("unknown");
+    expect(clientIp(new Headers(), {})).toBe("unknown");
   });
 });
 

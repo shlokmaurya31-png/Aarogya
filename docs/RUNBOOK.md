@@ -118,3 +118,13 @@ The console's Infrastructure screen imports Vercel's deploy history and hourly e
 3. Deploy. The next hourly rollup imports the last 50 deploys and the last hour's errors and p95. The token is never stored, logged or shown; a failed import is logged by kind only.
 4. The errors/latency endpoint (`VERCEL_OBSERVABILITY_PATH`, default `/v1/observability/summary`) was built against a mock; confirm it on the first real run, and set the variable if Vercel's path differs.
 5. Rotate the token like any other key (§5): create the new one, deploy, revoke the old.
+
+## 10. The client address (rate limits, audit)
+
+Rate limits and audit rows use the client's address, which the app trusts only from where the platform says it comes from (`src/lib/auth/rateLimit.ts` `clientIp`):
+
+- **On Vercel** (`VERCEL=1`, set by Vercel): Vercel's own `x-vercel-forwarded-for` header, which its edge sets and a client can't. Nothing to configure.
+- **Behind proxies we run** (a load balancer, a tunnel): set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app. The address is the `X-Forwarded-For` entry that many hops from the right, so anything a client puts in the header itself is ignored. Set it exactly: too high trusts a client-typed value, too low shares one proxy's address across everyone.
+- **Neither**: every request counts as `unknown`, one shared bucket. Limits stay strict (they can't be dodged by typing an address), but everyone shares them, so set one of the two above before real traffic.
+
+Local production-mode servers (gates, e2e, ZAP) run with `TRUSTED_PROXY_HOPS=1`, so tests can give each simulated client its own address.

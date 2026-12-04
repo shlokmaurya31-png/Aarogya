@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/auth/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import {
   receiveCallback, getCallbackConfig,
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
         rawBody,
         // Best-effort only, and used for investigation rather than for any
         // access decision — a proxy header is not an identity.
-        sourceAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+        sourceAddress: clientIp(req.headers),
       },
     });
 
