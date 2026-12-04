@@ -152,7 +152,11 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!token) return null;
   const session = decode(token);
   if (!session?.sid || (await sessionState(session.sid)) !== "LIVE") return null;
-  return session;
+  // Security wave 1: also the account's revocation counter (every caller, not only requireSession), and the role as it
+  // is now, not as the cookie remembers it.
+  const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { tokenVersion: true, role: true } });
+  if (!user || (session.ver ?? 0) !== user.tokenVersion) return null;
+  return { ...session, role: user.role };
 }
 
 /** Decision 2c: the session behind the cookie, live or locked (for unlocking a ward tablet), with its state. */
