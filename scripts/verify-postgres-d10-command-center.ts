@@ -165,6 +165,69 @@ async function run() {
     if (typeof ov.asOf === "string" && ov.sections.every((s) => s.asOf)) ok("freshness (asOf) present on overview and every section"); else bad("asOf", "missing");
   }
 
+  // ── Security wave 2: revenue in the console (OWNER/ADMIN only; aggregates; no per-patient billing anywhere) ──
+  console.log("[console revenue]");
+  {
+    const { may } = await import("../src/lib/platform/capabilities");
+    const { navFor } = await import("../src/lib/platform/nav");
+    const { ROLE_PERMISSIONS, CLINICAL_READ_PERMISSIONS } = await import("../src/lib/auth/permissions");
+    const { rollupDay } = await import("../src/lib/platform/metrics/rollup");
+    const { opsData } = await import("../src/lib/platform/metrics/screensCc");
+    const { revenueData, subscriptionRevenue } = await import("../src/lib/platform/revenue");
+    const { parseRange } = await import("../src/lib/platform/metrics/query");
+    const { hashPassword } = await import("../src/lib/auth/password");
+    const { loginAs, startServer } = await import("./lib/appServer");
+    // R1: the capability and the navigation
+    const roles = ["PLATFORM_OWNER", "PLATFORM_ADMIN", "PLATFORM_SUPPORT", "PLATFORM_VIEWER"] as const;
+    const capOk = may("PLATFORM_OWNER", "REVENUE") && may("PLATFORM_ADMIN", "REVENUE") && !may("PLATFORM_SUPPORT", "REVENUE") && !may("PLATFORM_VIEWER", "REVENUE");
+    const navHas = (r: (typeof roles)[number]) => navFor(r).some((a) => a.screens.some((x) => x.href === "/console/revenue"));
+    if (capOk && navHas("PLATFORM_OWNER") && navHas("PLATFORM_ADMIN") && !navHas("PLATFORM_SUPPORT") && !navHas("PLATFORM_VIEWER")) ok("R1: revenue is an OWNER/ADMIN console capability; SUPPORT/VIEWER neither hold it nor see it in the navigation");
+    else bad("R1: revenue capability", `cap ${capOk}`);
+    // R2: no hospital billing or clinical permission restored to platform staff
+    const platPerms = (ROLE_PERMISSIONS.AAROGYA_ADMIN ?? []) as readonly string[];
+    const restored = platPerms.filter((x) => x.startsWith("billing:") || (CLINICAL_READ_PERMISSIONS as readonly string[]).includes(x));
+    if (!restored.length) ok("R2: AAROGYA_ADMIN holds no hospital billing or clinical read permission"); else bad("R2: platform permissions", restored.join(","));
+    // R3: aggregates only, over HTTP, by role; no invoice, line item or patient anywhere
+    await rollupDay(new Date());
+    const inv = await prisma.invoice.findFirst({ where: { status: { not: "DRAFT" } }, select: { id: true, invoiceNumber: true, patientId: true, patient: { select: { fullName: true } } } });
+    const line = inv ? await prisma.invoiceLine.findFirst({ where: { invoiceId: inv.id }, select: { id: true, description: true } }) : null;
+    const opsKeys = Object.keys((await opsData(parseRange({ range: "30d" }), {})).all);
+    const r30 = parseRange({ range: "30d" });
+    const d = await revenueData(r30, {});
+    const sub = await subscriptionRevenue(r30);
+    const indep = await prisma.billingInvoice.aggregate({ _sum: { totalMinor: true }, where: { issuedAt: { gte: r30.from, lte: r30.to }, status: { notIn: ["DRAFT", "VOID"] } } });
+    const members: Record<string, { email: string }> = {};
+    const PWD = "garnet ledger orchard pylon";
+    for (const r of roles) {
+      const u = await prisma.user.create({ data: { email: `d10-rev-${r.toLowerCase()}-${Date.now().toString(36)}@verify.aarogya`, passwordHash: await hashPassword(PWD), role: "AAROGYA_ADMIN", displayName: `Revenue ${r}` } });
+      await prisma.platformMember.create({ data: { userId: u.id, role: r } });
+      members[r] = { email: u.email };
+    }
+    const { base, child } = await startServer({ ADMIN_HOST: "127.0.0.1", EMAIL_PROVIDER: "" });
+    try {
+      const seen: Record<string, { page: number; csv: number; body: string }> = {};
+      for (const r of roles) {
+        const cookie = await loginAs(base, members[r].email, PWD);
+        const page = await fetch(`${base}/console/revenue?range=30d`, { headers: { cookie } });
+        const csv = await fetch(`${base}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ view: "revenue", query: "range=30d", reason: "Gate d10: revenue export by role" }) });
+        seen[r] = { page: page.status, csv: csv.status, body: (await page.text()) + (await csv.text()) };
+      }
+      const visible = seen.PLATFORM_OWNER.page === 200 && seen.PLATFORM_ADMIN.page === 200 && seen.PLATFORM_OWNER.csv === 200 && seen.PLATFORM_ADMIN.csv === 200;
+      const hidden = seen.PLATFORM_SUPPORT.page === 404 && seen.PLATFORM_VIEWER.page === 404 && seen.PLATFORM_SUPPORT.csv === 403 && seen.PLATFORM_VIEWER.csv === 403;
+      if (visible && hidden) ok("R3: revenue page and export: 200 for OWNER/ADMIN; 404 and 403 for SUPPORT/VIEWER");
+      else bad("R3: revenue by role", Object.entries(seen).map(([k, v]) => `${k} ${v.page}/${v.csv}`).join(", "));
+      // R4: no per-patient billing anywhere (operations summary, revenue data, page and export)
+      const all = JSON.stringify(d) + seen.PLATFORM_OWNER.body + seen.PLATFORM_ADMIN.body;
+      const needles = inv ? [inv.id, inv.patientId, ...(inv.invoiceNumber ? [inv.invoiceNumber] : []), inv.patient.fullName, ...(line ? [line.id] : [])] : [];
+      const leaked = needles.filter((x) => x && all.includes(x));
+      const noBillingInOps = !opsKeys.some((k) => /bill|collected|paid|invoice/i.test(k));
+      const totalsMatch = sub.totals.invoicedMinor === Number(indep._sum.totalMinor ?? 0);
+      if (inv && !leaked.length && noBillingInOps && totalsMatch) ok("R4: no invoice, line, patient id or name in revenue data, page or export; operations carries no billing; subscription total matches an independent sum");
+      else bad("R4: per-patient billing", `fixture invoice ${!!inv}, leaked ${leaked.length}, ops billing-free ${noBillingInOps}, totals ${sub.totals.invoicedMinor}/${indep._sum.totalMinor ?? 0}`);
+    } finally { child.kill(); }
+    await prisma.platformMember.updateMany({ where: { user: { email: { in: Object.values(members).map((m) => m.email) } } }, data: { removedAt: new Date() } });
+  }
+
   await cleanup();
   console.log(`\n────────────────────`);
   console.log(`RESULT: ${pass} passed, ${fail} failed  (PostgreSQL)`);

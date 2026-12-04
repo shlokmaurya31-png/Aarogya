@@ -1187,9 +1187,8 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
     "admin:student:review",
     "admin:verification:manage",
     "hospital:admin:manage",
-    // Phase 5 — cross-facility oversight only, no day-to-day billing operations.
-    "billing:tariff:manage",
-    "billing:reconciliation:view",
+    // Security wave 2: no hospital billing permission (tariffs, reconciliation). Platform revenue is the console's REVENUE
+    // capability: aggregates only (src/lib/platform/revenue.ts).
     // Phase 6A — view-only oversight, matching its existing narrow billing footprint.
     "inventory:item:view",
     "inventory:report:view",

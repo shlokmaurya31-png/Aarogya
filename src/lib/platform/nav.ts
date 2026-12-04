@@ -1,9 +1,11 @@
+import type { PlatformRole } from "@prisma/client";
+import { may, type ConsoleCapability } from "./capabilities";
 /**
  * Command centre §17.4: every console screen, grouped by area. The sidebar, the breadcrumbs, the command palette and
  * global search all read this one list, so a screen added here is reachable everywhere (and the canary crawl and the
  * phone-width journey iterate it).
  */
-export interface NavScreen { href: string; label: string; keywords?: string; key?: string }
+export interface NavScreen { href: string; label: string; keywords?: string; key?: string; /** a capability beyond VIEW (security wave 2) */ cap?: ConsoleCapability }
 export interface NavArea { area: string; screens: NavScreen[] }
 
 export const NAV: NavArea[] = [
@@ -55,6 +57,7 @@ export const NAV: NavArea[] = [
   ] },
   { area: "Business", screens: [
     { href: "/console/business", label: "Business and finance", keywords: "unit economics cost budget forecast pipeline value conversion" },
+    { href: "/console/revenue", label: "Revenue", keywords: "subscriptions invoices payments billing totals", cap: "REVENUE" },
   ] },
   { area: "Reports", screens: [
     { href: "/console/reports", label: "Reports", keywords: "weekly monthly board archive schedule compare" },
@@ -64,6 +67,11 @@ export const NAV: NavArea[] = [
     { href: "/console/settings/keys", label: "Security keys", keywords: "passkey webauthn" },
   ] },
 ];
+
+/** The navigation a role sees: screens needing a capability it lacks are left out (the server refuses them too). */
+export function navFor(role: PlatformRole): NavArea[] {
+  return NAV.map((a) => ({ ...a, screens: a.screens.filter((s) => !s.cap || may(role, s.cap)) })).filter((a) => a.screens.length);
+}
 
 export const ALL_SCREENS: (NavScreen & { area: string })[] = NAV.flatMap((a) => a.screens.map((s) => ({ ...s, area: a.area })));
 
