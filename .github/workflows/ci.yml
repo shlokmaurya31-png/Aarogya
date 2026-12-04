@@ -233,6 +233,29 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
+  static-analysis:
+    permissions:
+      contents: read
+    name: Static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Security wave 2: semgrep (TypeScript and Next.js security rules), gitleaks over the whole history, osv-scanner on
+    # the lockfile. The tools run from images pinned by digest, in CI only (nothing installed in the repository). Every
+    # finding is fixed or waived in security/static-waivers.json; the last step fails on any unwaived high finding and on
+    # any waiver past its review date.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        run: docker run --rm -v "$PWD:/repo" -v "$RUNNER_TEMP:/out" zricethezav/gitleaks@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854 git /repo --log-opts="--all" --report-format json --report-path /out/gitleaks.json --redact --no-banner --exit-code 0
+      - name: semgrep
+        run: docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP:/out" -w /src semgrep/semgrep@sha256:4372a1de903521f9f10f877b6caf15d150d17e1ca592582682c8d02b77cbd4f6 semgrep scan --config p/typescript --config p/nextjs --config p/secrets --config p/javascript --metrics=off --json --output /out/semgrep.json --exclude "*.test.ts"
+      - name: osv-scanner (lockfile)
+        run: docker run --rm -v "$PWD:/src" -v "$RUNNER_TEMP:/out" ghcr.io/google/osv-scanner@sha256:fca9be4446310094be881b63f6862879282647f121ad3326e91dd90afbf8ef50 scan source --lockfile /src/package-lock.json --format json --output /out/osv.json || true
+      - name: Triage gate (unwaived high findings fail)
+        run: node scripts/check-static-findings.mjs "$RUNNER_TEMP/gitleaks.json" "$RUNNER_TEMP/semgrep.json" "$RUNNER_TEMP/osv.json"
+
   browser-smoke:
     permissions:
       contents: read

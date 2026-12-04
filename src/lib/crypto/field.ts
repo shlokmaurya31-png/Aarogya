@@ -16,7 +16,7 @@ export class FieldCryptoError extends Error { constructor(readonly code: "UNBOUN
 
 export function sealField(plain: Buffer, key: Buffer, aad?: Buffer): string {
   const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", key, iv);
+  const c = createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
   if (aad) c.setAAD(aad);
   const body = Buffer.concat([c.update(plain), c.final()]);
   const out = Buffer.concat([iv, c.getAuthTag(), body]).toString("base64");
@@ -29,7 +29,7 @@ export function openField(cipher: string, key: Buffer, aad?: Buffer, env: Env = 
   if (!bound && env.FIELD_AAD_REQUIRED === "1") throw new FieldCryptoError("UNBOUND_REFUSED");
   const buf = Buffer.from(bound ? cipher.slice(BOUND_PREFIX.length) : cipher, "base64");
   try {
-    const d = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12));
+    const d = createDecipheriv("aes-256-gcm", key, buf.subarray(0, 12), { authTagLength: 16 }); // a shorter tag is refused
     if (bound) d.setAAD(aad!);
     d.setAuthTag(buf.subarray(12, 28));
     return Buffer.concat([d.update(buf.subarray(28)), d.final()]);
