@@ -5,6 +5,7 @@ import { withApiErrors, NotFoundError, BadRequestError } from "@/lib/auth/rbac";
 import { decodeTimelineCursor, timelinePage, timelineSummary } from "@/lib/patient/timeline";
 import { recordAuditEvent } from "@/lib/auth/audit";
 import { noteStaffChartRead } from "@/lib/doctors/self";
+import { recordStaffAccess } from "@/lib/audit/recordAccess";
 import { chartPreferences } from "@/lib/hospital/chartPreferences";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,7 +17,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const patient = await prisma.patient.findUnique({ where: { id } });
     if (!patient || patient.facilityId !== facilityId) throw new NotFoundError("Patient not found.");
     // 5b follow-up: reading one's own chart as staff is allowed, recorded as SELF_ACCESS (src/lib/doctors/self.ts).
-    await noteStaffChartRead({ userId: session.userId, facilityId }, patient.id, "TIMELINE");
+    // Security wave 1: every staff read is in the record-access log (and the person's own access log), in this request.
+    const selfRead = await noteStaffChartRead({ userId: session.userId, facilityId }, patient.id, "TIMELINE");
+    await recordStaffAccess({ actorUserId: session.userId, actorRole: session.role, facilityId, patientId: patient.id, surface: "TIMELINE", purpose: selfRead ? "SELF_ACCESS" : "CARE" });
 
     // Flagship 2d: a page at a time, newest first; the summary header with the first page only.
     const viewer = { kind: "STAFF" as const, facilityId };

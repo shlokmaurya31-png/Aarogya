@@ -55,7 +55,7 @@ async function cleanup() {
   const subs = await prisma.organizationSubscription.findMany({ where: { organizationId: { in: orgIds } }, select: { id: true } });
   await prisma.subscriptionEntitlement.deleteMany({ where: { subscriptionId: { in: subs.map((s) => s.id) } } });
   await prisma.organizationSubscription.deleteMany({ where: { organizationId: { in: orgIds } } });
-  await prisma.auditEvent.deleteMany({ where: { organizationId: { in: orgIds } } });
+  // The audit trail is append-only (security wave 1): its rows stay; deleting the organisation clears their link.
   await prisma.organizationMembership.deleteMany({ where: { OR: [{ organizationId: { in: orgIds } }, { userId: { in: userIds } }] } });
   await prisma.facility.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.organization.deleteMany({ where: { id: { in: orgIds } } });

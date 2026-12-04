@@ -78,12 +78,20 @@ async function main() {
     // 2. The same person self-registers and verifies with the code sent to the record's phone.
     const self = await call("", "POST", "/api/patient/register",
       { fullName: person.fullName, email: `one-patient-${run}@verify.aarogya`, password: "OnePatient@123", sex: "F", phone: `+91 ${phone}` }, "10.88.0.1");
-    report("Self-registration finds the record without revealing it", self.status === 200 && !JSON.stringify(self.json).includes(P));
+    report("Self-registration finds the record without revealing it", self.status === 202 && !JSON.stringify(self.json).includes(P) && self.json.status === "CHECK_EMAIL");
+    // Security wave 1: the account is usable once its email is confirmed; the link signs the person in, and only then
+    // does the app show what was found.
+    // (A production server sends real email; here the link is minted as the emailed one would be.)
+    const selfUser = await prisma.user.findUniqueOrThrow({ where: { email: `one-patient-${run}@verify.aarogya` }, select: { id: true, emailVerificationPending: true } });
+    const { createEmailVerificationToken } = await import("../src/lib/auth/emailVerification");
+    const verifyLink = `${base}/api/auth/verify-email?token=${encodeURIComponent(createEmailVerificationToken(selfUser.id))}`;
+    const opened = await fetch(verifyLink, { redirect: "manual" });
+    const patientCookie = opened.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const linkState = await call(patientCookie, "GET", "/api/patient/link");
     // Insider-takeover fix: the front desk set this record's phone minutes ago,
     // so no code may go to it for 7 days; the person verifies in person with
     // two staff members instead.
-    report("…the phone was just set by staff, so it routes to in-person verification (no code)", self.json.status === "IN_PERSON_REQUIRED", String(self.json.status));
-    const patientCookie = self.setCookie;
+    report("…the phone was just set by staff, so it routes to in-person verification (no code)", linkState.json.status === "IN_PERSON_REQUIRED", String(linkState.json.status));
     const sent = (await readFile(OUTBOX, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as { to: string; text: string });
     report("No code went to the record's phone during the hold", !sent.some((m) => m.to.replace(/\D/g, "").endsWith(phone) && /verification code/.test(m.text)));
     const admin = await loginAs(base, "admin@amc-demo.aarogya", STAFF_PASSWORD);

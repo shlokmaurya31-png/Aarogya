@@ -3,10 +3,12 @@
  * DOCTOR and PHARMACIST, with 14 days to enrol from the first sign-in under the rule; offered, never required, to
  * everyone else. Over HTTP on the production build.
  *
- *   M1  each required role, not enrolled, first sign-in: a session, and the date the authenticator is due (14 days)
+ *   M1  each required role with a window, not enrolled, first sign-in: a session, and the date the authenticator is due
+ *       (14 days); AAROGYA_ADMIN and HOSPITAL_ADMIN (no window): no session, only the enrolment step (security wave 1)
  *   M2  on day 13 still a session; on day 15: no session, a clear message, only the enrolment step
  *   M3  the enrolment step: the setup key once, the first code turns the app on and signs in; next time the code is asked
  *   M4  the enrolment note opens nothing else (not a session, not the code step)
+ *   M6  a right code clears the account's code-attempt count; wrong codes are still limited (5 in 15 minutes)
  *   M5  the offered roles (nurse, front desk, lab, patient), whatever their dates: sign in without one
  *
  * Usage: through `npm run verify:all`.
@@ -16,7 +18,7 @@ import type { Role } from "@prisma/client";
 import { prisma } from "../src/lib/db";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, hotp, stepAt } from "../src/lib/auth/totp";
-import { MFA_REQUIRED_ROLES } from "../src/lib/auth/mfaPolicy";
+import { MFA_NO_GRACE_ROLES, MFA_REQUIRED_ROLES } from "../src/lib/auth/mfaPolicy";
 import { startServer } from "./lib/appServer";
 
 let pass = 0, fail = 0;
@@ -49,9 +51,11 @@ async function main() {
       const s = await signIn(u.email);
       const since = (await prisma.user.findUniqueOrThrow({ where: { id: u.id }, select: { mfaRequiredSince: true } })).mfaRequiredSince;
       const due = s.body.mfaEnrolmentDueBy ? new Date(s.body.mfaEnrolmentDueBy).getTime() : 0;
-      if (!(s.status === 200 && (await signedIn(s.cookie)) && since && Math.abs(due - since.getTime() - 14 * day) < 1000)) m1.push(`${role}: ${s.status}, due ${s.body.mfaEnrolmentDueBy ?? "—"}`);
+      if (MFA_NO_GRACE_ROLES.has(role)) {
+        if (!(s.status === 403 && s.body.code === "MFA_ENROLMENT_REQUIRED" && !(await signedIn(s.cookie)))) m1.push(`${role} (no window): ${s.status} ${s.body.code ?? ""}`);
+      } else if (!(s.status === 200 && (await signedIn(s.cookie)) && since && Math.abs(due - since.getTime() - 14 * day) < 1000)) m1.push(`${role}: ${s.status}, due ${s.body.mfaEnrolmentDueBy ?? "—"}`);
     }
-    report(`M1: each required role (${required.join(", ")}), not enrolled: a session at first sign-in, and the date it's due (14 days)`, m1.length === 0 && required.length === 6, m1.join("; ") || `${required.length} roles`);
+    report(`M1: each required role (${required.join(", ")}), not enrolled: a session and 14 days to enrol, except AAROGYA_ADMIN and HOSPITAL_ADMIN, which get only the enrolment step`, m1.length === 0 && required.length === 6 && MFA_NO_GRACE_ROLES.size === 2, m1.join("; ") || `${required.length} roles`);
 
     // ── M2 ──
     const doc = users.DOCTOR;
@@ -86,6 +90,20 @@ async function main() {
     report("M3: the setup key once; a wrong code refused; the first right code turns the app on and signs in; next sign-in asks for the code",
       begin.status === 200 && !!key.secret && wrong.status === 400 && ok.status === 200 && (await signedIn(session)) && next.status === 200 && next.body.mfaRequired === true && !/aarogya_scholar_session=/.test(next.cookie),
       `begin ${begin.status}, wrong ${wrong.status}, right ${ok.status}, next ${next.status} ${next.body.mfaRequired ? "asks for the code" : ""}`);
+
+    // ── M6 ── a right code clears the account's code-attempt count (wrong codes still count: 5 in 15 minutes)
+    const codeStep = async (cookie: string, code: string) => (await fetch(`${base}/api/scholar-auth/mfa`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-forwarded-for": xff() }, body: JSON.stringify({ code }) })).status;
+    const first = await signIn(users.PHARMACIST.email);
+    const wrongs: number[] = [];
+    for (let i = 0; i < 4; i++) wrongs.push(await codeStep(first.cookie, "000000"));
+    await new Promise((r) => setTimeout(r, 30_000 - (Date.now() % 30_000) + 300)); // a step M3 didn't use (replay protection)
+    const right = await codeStep(first.cookie, hotp(base32Decode(key.secret), stepAt(Date.now())));
+    const again = await signIn(users.PHARMACIST.email);
+    const after: number[] = [];
+    for (let i = 0; i < 6; i++) after.push(await codeStep(again.cookie, "000000"));
+    report("M6: 4 wrong codes then the right one signs in and clears the count; afterwards 5 wrong codes are refused and the 6th is limited",
+      wrongs.every((x) => x === 401) && right === 200 && after.slice(0, 5).every((x) => x === 401) && after[5] === 429,
+      `wrong ${wrongs.join(",")}, right ${right}, then ${after.join(",")}`);
 
     // ── M5 ──
     const offered: Role[] = ["NURSE", "FRONT_DESK", "LAB_TECHNICIAN", "PATIENT"];

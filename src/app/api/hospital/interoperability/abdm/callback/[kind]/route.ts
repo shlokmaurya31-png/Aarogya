@@ -1,4 +1,5 @@
 import { logError } from "@/lib/safeLog";
+import { clientIp } from "@/lib/auth/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAbdmConfig } from "@/lib/hospital/interoperability/abdm/config";
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ kin
           timestamp: req.headers.get(ABDM_HEADERS.timestamp),
           hiuId: req.headers.get(ABDM_HEADERS.hiuId),
         },
-        sourceAddress: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+        sourceAddress: clientIp(req.headers),
       },
     });
 

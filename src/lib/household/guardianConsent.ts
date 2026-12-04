@@ -8,7 +8,7 @@ import { messageText } from "@/lib/notifications/texts";
 import { personLanguage } from "@/lib/person/notifications";
 import { CONSENT_SCOPES, recordPersonConsentTx } from "@/lib/person/consent";
 import { requireProxy } from "./grants";
-import { hashCode } from "./households";
+import { codeMatches, hashCode } from "./households";
 import { ADULT_AT, CODE_TTL_MINUTES, GUARDIAN_CONSENT_DECLARATION, GUARDIAN_RELATIONSHIPS, ageOn } from "./vocab";
 
 /**
@@ -88,7 +88,7 @@ export async function confirmGuardianConsent(userId: string, checkId: string, co
   const c = await prisma.guardianConsentCheck.findUnique({ where: { id: checkId } });
   if (!c || c.guardianUserId !== userId || c.confirmedAt) throw new NotFoundError();
   if (c.attempts >= MAX_ATTEMPTS) throw new ConflictError("Too many wrong codes. Start again.");
-  if (c.codeExpiresAt < new Date() || typeof code !== "string" || hashCode(code.trim()) !== c.codeHash) {
+  if (c.codeExpiresAt < new Date() || !codeMatches(code, c.codeHash)) {
     await prisma.guardianConsentCheck.update({ where: { id: c.id }, data: { attempts: { increment: 1 } } });
     throw new BadRequestError("That code isn't right or has expired.");
   }

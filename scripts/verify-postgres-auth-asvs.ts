@@ -16,6 +16,7 @@
  * Usage: through `npm run verify:all`.
  */
 import "./lib/gateBootstrap";
+import { purposeKey } from "../src/lib/auth/keys";
 import { createHash, randomBytes, scrypt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { prisma } from "../src/lib/db";
@@ -50,7 +51,7 @@ async function main() {
     const short = await reg("short-pw-1", 1), common = await reg("Password@1234!", 2), mail = await reg(`asvs-reg3-${tag}`, 3), good = await reg("tamarind monsoon ladder", 4);
     const bodies = await Promise.all([short, common, mail].map((r) => r.text()));
     report("A1: V2.1 a short, a breached, or an email-as-password new password is refused; a passphrase is accepted",
-      short.status === 400 && common.status === 400 && mail.status === 400 && [200, 201].includes(good.status) && !bodies.some((b) => /short-pw-1|Password@1234!/.test(b)),
+      short.status === 400 && common.status === 400 && mail.status === 400 && [200, 201, 202].includes(good.status) && !bodies.some((b) => /short-pw-1|Password@1234!/.test(b)),
       `${short.status}/${common.status}/${mail.status}/${good.status}`);
 
     // ── A2 ──
@@ -91,7 +92,7 @@ async function main() {
     // A cookie from before: the same signed shape with no session id.
     const legacyPayload = Buffer.from(JSON.stringify({ userId: idleUser.id, role: "PATIENT", exp: Date.now() + 3600_000, ver: 0, iat: Date.now() })).toString("base64url");
     const { createHmac } = await import("node:crypto");
-    const legacyCookie = `aarogya_scholar_session=${legacyPayload}.${createHmac("sha256", process.env.AUTH_SECRET!).update(legacyPayload).digest("base64url")}`;
+    const legacyCookie = `aarogya_scholar_session=${legacyPayload}.${createHmac("sha256", purposeKey("session")).update(legacyPayload).digest("base64url")}`;
     report("A4: V3.3.2 idle 30 minutes, or past 12 hours, the session no longer works; a cookie with no session id doesn't either",
       freshOk && !idleOk && !oldOk && !(await alive(legacyCookie)), `fresh ${freshOk}, idle ${idleOk}, past 12 h ${oldOk}`);
 

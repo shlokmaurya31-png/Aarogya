@@ -1,4 +1,5 @@
-import { createHash, randomInt } from "node:crypto";
+import { checkHouseholdCode } from "./codeAttempts";
+import { createHmac, hkdfSync, randomInt, timingSafeEqual } from "node:crypto";
 import type { HouseholdMember, Prisma, ProxyPermission } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/auth/rbac";
@@ -33,7 +34,23 @@ import { ADULT_RELATIONSHIPS, CODE_TTL_MINUTES, GUARDIAN_RELATIONSHIPS, LEGAL_DO
  *                    choose what each proxy may do (MEMBER_CHOICE).
  * At most 8 members per household. Every change emits its event.
  */
-export const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
+/**
+ * Household codes (claim, consent, adding a child, guardian checks) are stored as an HMAC under a key derived for this
+ * purpose alone, never as a bare hash (a 6-digit code's bare hash is reversed instantly), and compared in constant time.
+ */
+function householdCodeKey(): Buffer {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is not configured.");
+  return Buffer.from(hkdfSync("sha256", secret, "aarogya", "household-code-v1", 32));
+}
+export const hashCode = (code: string) => createHmac("sha256", householdCodeKey()).update(code).digest("hex");
+/** Does `code` match the stored hash? Constant-time; false for anything that isn't a string. */
+export function codeMatches(code: unknown, stored: string | null | undefined): boolean {
+  if (typeof code !== "string" || !stored) return false;
+  const a = Buffer.from(hashCode(code.trim()), "hex");
+  const b = Buffer.from(stored, "hex");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, "0");
 
 async function memberEventTx(tx: Prisma.TransactionClient, m: HouseholdMember, from: string | null, actorUserId: string | null) {
@@ -109,7 +126,7 @@ export async function confirmAddMinor(userId: string, consentId: string, code: u
   const personId = await requireOwnedPerson(userId);
   const c = await prisma.parentalConsent.findUnique({ where: { id: consentId } });
   if (!c || c.parentPersonId !== personId || c.confirmedAt) throw new NotFoundError();
-  if (c.codeExpiresAt < new Date() || typeof code !== "string" || hashCode(code.trim()) !== c.codeHash) throw new BadRequestError("That code isn't right or has expired.");
+  await checkHouseholdCode("parentalConsent", c, code, c.parentPersonId);
   await requireManaged(userId, c.householdId);
   const out = await prisma.$transaction(async (tx) => {
     await assertRoom(tx, c.householdId);

@@ -321,6 +321,11 @@ async function run(actor: AiActor, req: AskRequest, hooks: AskHooks, started: nu
       sources: sources.map((s) => ({ rank: s.n, cited: citedNs.has(s.n), chunkId: s.chunkId, ragDocumentId: s.documentId ?? null, sourceType: s.sourceType, sourceId: s.sourceId, origin: s.origin, recordedAt: s.recordedAt })),
       accounting: { module: hooks.module ?? "ASK", intent: retrieval?.plan ? `${req.mode}:${retrieval.plan.intent}` : req.mode, tier, provider: timing.provider, retrievalMs: timing.retrievalMs, generationMs: timing.generationMs, embeddingTokens: usage.embeddingTokens, rerankUnits: usage.rerankUnits, cacheHits: 0, estimatedCostMicroUsd: cost },
     });
+    // Security wave 1: a staff answer about a patient read their record: in the record-access log (and the person's own).
+    if (actor.kind === "STAFF" && req.patientId && sources.length > 0) {
+      const { recordStaffAccess } = await import("@/lib/audit/recordAccess");
+      await recordStaffAccess({ actorUserId: actor.userId, actorRole: actor.role, facilityId: actor.facilityId, patientId: req.patientId, surface: "AI_ANSWER" });
+    }
     // RAG Phase 5, step 3f: the 80% and 100% alerts, once per facility per 24 hours (after the tokens are logged).
     if (extra.inputTokens || extra.outputTokens) await checkTokenBudgetAlerts(access.callerFacilityId);
     const refs = await sourceRefsFor(interactionId);

@@ -1,3 +1,4 @@
+import { purposeKey } from "./keys";
 import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 /**
@@ -20,10 +21,8 @@ interface ResetPayload {
   f: string; // password-hash fingerprint
 }
 
-function secret(): string {
-  const s = process.env.AUTH_SECRET;
-  if (!s) throw new Error("AUTH_SECRET is not configured.");
-  return s;
+function secret(): Buffer {
+  return purposeKey("password-reset");
 }
 
 function sign(payload: string) {

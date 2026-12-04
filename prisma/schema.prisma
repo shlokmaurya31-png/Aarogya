@@ -76,6 +76,8 @@ enum Role {
 model User {
   id                  String   @id @default(cuid())
   email               String   @unique
+  /// Security wave 1: a self-registered account waits for its owner to open the emailed link (existing accounts: false).
+  emailVerificationPending Boolean @default(false)
   passwordHash        String
   /// Bumped to invalidate every existing session for this user (logout-all,
   /// password change, role change, admin revoke). Sessions are stateless HMAC
@@ -12258,9 +12260,11 @@ model DependentConsent {
   householdId       String
   method            DependentConsentMethod
   status            DependentConsentStatus @default(PENDING)
-  /// OWN_CODE: the code's hash and expiry (sent to the adult's own verified contact).
+  /// OWN_CODE: the code's hash and expiry (sent only to a contact the adult verified themselves).
   codeHash          String?
   codeExpiresAt     DateTime?
+  /// Security wave 1: wrong tries at this code; the fifth voids it.
+  failedAttempts    Int @default(0)
   /// TWO_STAFF: the two staff who checked in person (different people, the same facility).
   firstStaffUserId  String?
   secondStaffUserId String?
@@ -12303,6 +12307,8 @@ model ParentalConsent {
   phoneLast4       String
   codeHash         String
   codeExpiresAt    DateTime
+  /// Security wave 1: wrong tries at this code; the fifth voids it.
+  failedAttempts   Int @default(0)
   confirmedAt      DateTime?
   declarationText  String
   createdAt        DateTime  @default(now())
@@ -12347,6 +12353,8 @@ model MemberClaim {
   contactValue          String?
   codeHash              String?
   codeExpiresAt         DateTime?
+  /// Security wave 1: wrong tries at this code; the fifth voids it.
+  failedAttempts        Int @default(0)
   verifiedByStaffUserId String?
   claimedUserId         String?
   createdAt             DateTime          @default(now())
@@ -13775,4 +13783,120 @@ enum VercelDeployState {
   ERROR
   CANCELED
   UNKNOWN
+}
+
+/// Security wave 1: shared rate-limit and sign-in lockout counters (every server instance counts here; no Redis).
+/// `key` is the sha-256 of the limiter's key, so no email or address is stored. Expired rows are purged by the tick.
+model RateLimitBucket {
+  key          String    @id
+  windowStart  DateTime
+  count        Int
+  blockedUntil DateTime?
+  expiresAt    DateTime
+
+  @@index([expiresAt])
+}
+
+/// Security wave 1: every staff read of a patient's record (chart, timeline, summary, documents, an AI answer), written
+/// in the same request. Who, as what role, at which facility, which patient, which surface, why; never clinical content.
+/// Append-only (a database trigger refuses updates, deletes and truncation).
+model RecordAccessLog {
+  id           String              @id @default(cuid())
+  at           DateTime            @default(now())
+  actorUserId  String
+  actorRole    String
+  facilityId   String
+  patientId    String
+  surface      RecordAccessSurface
+  purpose      RecordAccessPurpose
+  breakGlassId String?
+
+  @@index([facilityId, at])
+  @@index([patientId, at])
+  @@index([actorUserId, at])
+}
+
+enum RecordAccessSurface {
+  CHART
+  TIMELINE
+  SUMMARY
+  DOCUMENT
+  AI_ANSWER
+}
+
+enum RecordAccessPurpose {
+  CARE
+  SELF_ACCESS
+  PLATFORM_BREAK_GLASS
+}
+
+/// Security wave 1: a platform team member's time-boxed access to one patient's record, with a stated reason,
+/// approved by a second owner or admin (or, with a single owner, a fresh authenticator code and a 1-hour wait).
+model PlatformBreakGlass {
+  id               String                   @id @default(cuid())
+  requesterUserId  String
+  approverUserId   String?
+  facilityId       String
+  patientId        String
+  reason           String
+  mode             PlatformBreakGlassMode
+  status           PlatformBreakGlassStatus
+  durationMinutes  Int                      @default(60)
+  createdAt        DateTime                 @default(now())
+  decidedAt        DateTime?
+  activatesAt      DateTime?
+  expiresAt        DateTime?
+
+  @@index([requesterUserId, status])
+  @@index([patientId])
+}
+
+enum PlatformBreakGlassMode {
+  TWO_PERSON
+  SINGLE_OWNER
+}
+
+enum PlatformBreakGlassStatus {
+  AWAITING_APPROVAL
+  APPROVED
+  REFUSED
+  CANCELLED
+}
+
+/// Security wave 1: what remains of a closed account's access history once it is erased: how many entries of each kind
+/// and the first and last dates. No person, account, facility or actor: nothing that identifies anyone.
+model AccessHistoryTombstone {
+  id       String    @id @default(cuid())
+  closedAt DateTime  @default(now())
+  entries  Int
+  firstAt  DateTime?
+  lastAt   DateTime?
+  kinds    Json
+}
+
+/// Security wave 1: a stored object waiting to be deleted (an account's erasure); retried by the tick with backoff, and
+/// alerted after 5 failed tries. Never silently dropped.
+model PendingObjectDeletion {
+  id            String    @id @default(cuid())
+  storageRef    String    @unique
+  reason        String
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastErrorKind String?
+  alertedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([nextAttemptAt])
+}
+
+/// Security wave 1: each erasure (a closed account's purge), so it can be re-applied after a backup is restored
+/// (npm run erasure:export before a restore, npm run erasure:replay after; docs/BACKUP_AND_RECOVERY.md).
+model DeletionLedgerEntry {
+  id          String   @id @default(cuid())
+  at          DateTime @default(now())
+  kind        String
+  personId    String
+  objectCount Int
+
+  @@index([personId])
 }

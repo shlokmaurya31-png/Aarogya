@@ -5,13 +5,14 @@
  *   V2.1.1  at least 12 characters (after collapsing runs of spaces, V2.1.3)
  *   V2.1.2  up to 128 characters
  *   V2.1.4  any printable character, Unicode and emoji included
- *   V2.1.7  not a commonly breached password, nor one with only digits or symbols added to one ("Password@123"), nor
+ *   V2.1.7  not a breached password (the bundled list of the 100,000 most used, src/lib/auth/breachedPasswords.ts), nor one with only digits or symbols added to one ("Password@123"), nor
  *           the account's own email or name: a local list (no new service, no password leaves the server)
  *   V2.1.9  no composition rules (no "one upper case, one digit")
  *
  * The messages say what to change and never echo the password.
  */
 import { COMMON_PASSWORDS } from "./commonPasswords";
+import { isBreachedPassword } from "./breachedPasswords";
 
 export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 128;
@@ -38,7 +39,8 @@ export function checkNewPassword(password: unknown, ctx: PasswordContext = {}): 
   const lower = pw.toLowerCase();
   const c = core(pw);
   const deLeet = c.replace(/@/g, "a").replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/\$/g, "s");
-  if (COMMON.has(lower) || COMMON.has(c) || COMMON.has(deLeet)) return "This password is too common: it appears in lists of breached passwords. Choose another.";
+  const listed = (x: string) => COMMON.has(x) || isBreachedPassword(x);
+  if (listed(lower) || listed(c) || listed(deLeet)) return "This password is too common: it appears in lists of breached passwords. Choose another.";
   if (/^(.)\1+$/u.test(pw) || SEQUENCES.some((q) => q.includes(lower))) return "Avoid repeated or sequential characters.";
   const local = (ctx.email ?? "").toLowerCase().split("@")[0] ?? "";
   if (local.length >= 4 && (c === local || lower === (ctx.email ?? "").toLowerCase() || lower.replace(/[^\p{L}\p{N}]/gu, "") === local.replace(/[^\p{L}\p{N}]/gu, ""))) return "Don't use your email address as your password.";

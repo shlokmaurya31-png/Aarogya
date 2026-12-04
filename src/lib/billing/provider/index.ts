@@ -2,7 +2,7 @@ import type { BillingProviderKind } from "@prisma/client";
 import type { BillingProvider } from "./types";
 import { FakeBillingProvider } from "./fake";
 import { RazorpayBillingProvider } from "./razorpay";
-import { isProviderConfigured } from "./config";
+import { isProviderConfigured, ProviderConfigError } from "./config";
 
 export type { BillingProvider, NormalizedWebhookEvent, ProviderPaymentResult, ProviderRefundResult } from "./types";
 export { FakeBillingProvider, fakeSign } from "./fake";
@@ -27,9 +27,18 @@ export function configuredProviderKind(): BillingProviderKind {
   return "NONE";
 }
 
+/**
+ * The FAKE provider (and the NONE placeholder's webhooks) are for tests only: allowed only outside production and
+ * only with BILLING_TEST_PROVIDERS=1 set explicitly (the billing gates set it). A production server refuses them.
+ */
+export function testProvidersAllowed(env: Record<string, string | undefined> = process.env): boolean {
+  return env.NODE_ENV !== "production" && env.VERCEL_ENV !== "production" && env.BILLING_TEST_PROVIDERS === "1";
+}
+
 export function getProvider(kind: BillingProviderKind): BillingProvider {
   switch (kind) {
     case "FAKE":
+      if (!testProvidersAllowed()) throw new ProviderConfigError("The test billing provider is not available here.");
       return new FakeBillingProvider();
     case "RAZORPAY":
       return new RazorpayBillingProvider(); // throws ProviderConfigError if unconfigured

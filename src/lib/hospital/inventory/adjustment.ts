@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type AdjustmentReason } from "@prisma/client";
+import { AdjustmentReason, StockAdjustmentStatus, type Prisma } from "@prisma/client";
+import { isEnumMember, sqlEnum } from "@/lib/sqlSafe";
 import { BadRequestError } from "@/lib/auth/rbac";
 import { getOrCreateStockBalance, atomicIncrementOnHand, atomicDecrementOnHand } from "./stockBalance";
 import { postLedgerEntry } from "./ledger";
@@ -52,6 +53,7 @@ export interface CreateAdjustmentInput {
  * Insert-first idempotency, same reasoning as reservation.ts/transfer.ts.
  */
 export async function createAdjustment(tx: Tx, input: CreateAdjustmentInput) {
+  if (!isEnumMember(input.reason, AdjustmentReason)) throw new BadRequestError("Unknown adjustment reason.");
   await assertItemInFacility(tx, input.itemId, input.facilityId);
   await assertLocationInFacility(tx, input.locationId, input.facilityId);
   await assertLotInFacility(tx, input.lotId, input.facilityId);
@@ -64,7 +66,7 @@ export async function createAdjustment(tx: Tx, input: CreateAdjustmentInput) {
     INSERT INTO "StockAdjustment"
       (id, "facilityId", "itemId", "lotId", "locationId", "quantityDelta", reason, notes, status, "requestedByStaffId", "sourceType", "sourceId", "idempotencyKey", "createdAt")
     VALUES
-      (${id}, ${input.facilityId}, ${input.itemId}, ${input.lotId}, ${input.locationId}, ${input.quantityDelta}, ${Prisma.raw(`'${input.reason}'`)}, ${input.notes ?? null}, ${Prisma.raw(`'${initialStatus}'`)}, ${input.requestedByStaffId}, ${input.sourceType ?? null}, ${input.sourceId ?? null}, ${input.idempotencyKey}, CURRENT_TIMESTAMP)
+      (${id}, ${input.facilityId}, ${input.itemId}, ${input.lotId}, ${input.locationId}, ${input.quantityDelta}, ${sqlEnum(input.reason, AdjustmentReason, "AdjustmentReason")}, ${input.notes ?? null}, ${sqlEnum(initialStatus, StockAdjustmentStatus, "StockAdjustmentStatus")}, ${input.requestedByStaffId}, ${input.sourceType ?? null}, ${input.sourceId ?? null}, ${input.idempotencyKey}, CURRENT_TIMESTAMP)
     ON CONFLICT ("facilityId", "idempotencyKey") DO NOTHING
   `;
   const adjustment = assertReplayInFacility(await tx.stockAdjustment.findUniqueOrThrow({ where: { facilityId_idempotencyKey: { facilityId: input.facilityId, idempotencyKey: input.idempotencyKey } } }), input.facilityId);

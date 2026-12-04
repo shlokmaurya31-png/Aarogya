@@ -20,7 +20,8 @@ import { localTestKeys } from "../src/lib/auth/mfaKeys";
 
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, ".zap-report");
-const IMAGE = "ghcr.io/zaproxy/zaproxy:stable";
+// Pinned to a digest (security wave 1); Dependabot does not watch this one: refresh it deliberately.
+const IMAGE = "ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c";
 const NEXT = path.join(ROOT, "node_modules", ".bin", "next");
 const RISK = ["Informational", "Low", "Medium", "High"];
 type Triage = Record<string, { name: string; decision: "FIXED" | "ACCEPTED" | "FALSE_POSITIVE"; reason: string }>;
@@ -40,7 +41,7 @@ async function main() {
     if (b.status !== 0) throw new Error("next build failed");
   }
   const port = await freePort();
-  const app = spawn(NEXT, ["start", "-p", String(port), "-H", "0.0.0.0"], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), NODE_ENV: "production", EMAIL_PROVIDER: "" }, stdio: ["ignore", "pipe", "pipe"] });
+  const app = spawn(NEXT, ["start", "-p", String(port), "-H", "0.0.0.0"], { cwd: ROOT, env: { ...process.env, ...localTestKeys(), TRUSTED_PROXY_HOPS: "1", NODE_ENV: "production", EMAIL_PROVIDER: "" }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   app.stdout!.on("data", (d) => (log += d)); app.stderr!.on("data", (d) => (log += d));
   try {

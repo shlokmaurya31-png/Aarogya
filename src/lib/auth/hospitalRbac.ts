@@ -68,6 +68,7 @@ export async function requireFacilityStaff(
     userId: session.userId,
     role: session.role,
     requestedFacilityId,
+    permission,
   });
 
   return {

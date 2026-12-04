@@ -1,3 +1,4 @@
+import { sqlEnum } from "@/lib/sqlSafe";
 import { Prisma, type BillingInterval, type BillingProviderKind } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
@@ -34,8 +35,7 @@ function addInterval(from: Date, interval: BillingInterval): Date {
 }
 
 function rawInterval(v: BillingInterval): Prisma.Sql {
-  if (!["MONTHLY", "QUARTERLY", "YEARLY", "NONE"].includes(v)) throw new BadRequestError("Invalid billing interval.");
-  return Prisma.raw(`'${v}'`);
+  return sqlEnum(v, ["MONTHLY", "QUARTERLY", "YEARLY", "NONE"], "BillingInterval");
 }
 
 export interface RenewResult {

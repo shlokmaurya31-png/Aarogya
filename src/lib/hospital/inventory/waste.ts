@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type WasteReason } from "@prisma/client";
+import { WasteReason, WasteRecordStatus, type Prisma } from "@prisma/client";
+import { isEnumMember, sqlEnum } from "@/lib/sqlSafe";
 import { BadRequestError } from "@/lib/auth/rbac";
 import { getOrCreateStockBalance, atomicDecrementOnHand, atomicIncrementReserved, atomicDecrementReserved, atomicConvertReservedToIssued } from "./stockBalance";
 import { postLedgerEntry } from "./ledger";
@@ -41,6 +42,7 @@ export interface RecordWasteInput {
 /** Its own ledger movement type — never an invisible decrement. Normal-value waste posts immediately (guarded floor decrement); high-value waste is PENDING_APPROVAL with no stock effect until approveWaste. Insert-first idempotency, same reasoning as reservation.ts. */
 export async function recordWaste(tx: Tx, input: RecordWasteInput) {
   if (input.quantity <= 0) throw new BadRequestError("Waste quantity must be positive.");
+  if (!isEnumMember(input.reason, WasteReason)) throw new BadRequestError("Unknown waste reason.");
   await assertItemInFacility(tx, input.itemId, input.facilityId);
   await assertLocationInFacility(tx, input.locationId, input.facilityId);
   await assertLotInFacility(tx, input.lotId, input.facilityId);
@@ -53,7 +55,7 @@ export async function recordWaste(tx: Tx, input: RecordWasteInput) {
     INSERT INTO "WasteRecord"
       (id, "facilityId", "itemId", "lotId", "locationId", quantity, reason, status, "patientId", "encounterId", "requestedByStaffId", notes, "idempotencyKey", "createdAt")
     VALUES
-      (${id}, ${input.facilityId}, ${input.itemId}, ${input.lotId}, ${input.locationId}, ${input.quantity}, ${Prisma.raw(`'${input.reason}'`)}, ${Prisma.raw(`'${initialStatus}'`)}, ${input.patientId ?? null}, ${input.encounterId ?? null}, ${input.requestedByStaffId}, ${input.notes ?? null}, ${input.idempotencyKey}, CURRENT_TIMESTAMP)
+      (${id}, ${input.facilityId}, ${input.itemId}, ${input.lotId}, ${input.locationId}, ${input.quantity}, ${sqlEnum(input.reason, WasteReason, "WasteReason")}, ${sqlEnum(initialStatus, WasteRecordStatus, "WasteRecordStatus")}, ${input.patientId ?? null}, ${input.encounterId ?? null}, ${input.requestedByStaffId}, ${input.notes ?? null}, ${input.idempotencyKey}, CURRENT_TIMESTAMP)
     ON CONFLICT ("facilityId", "idempotencyKey") DO NOTHING
   `;
   const waste = assertReplayInFacility(await tx.wasteRecord.findUniqueOrThrow({ where: { facilityId_idempotencyKey: { facilityId: input.facilityId, idempotencyKey: input.idempotencyKey } } }), input.facilityId);

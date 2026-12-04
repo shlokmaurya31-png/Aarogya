@@ -64,11 +64,23 @@ No backup contains these. Each lives in the deployment's environment (Vercel pro
 1. **Keys first**: from the password manager into a new Vercel environment. Without the `MFA_ENCRYPTION_KEY` versions in use, the authenticator apps are gone (§4).
 2. **Database**: §2, to the chosen point.
 3. **Migrations**: the live release's `prisma migrate deploy`.
+   - **Erasures**: replay the deletion ledger before any traffic (§5a).
 4. **Storage objects**: §3.
 5. **App**: redeploy the live release on Vercel; maintenance mode still on.
 6. **Checks**: `staging:check`; the console's System health; one synthetic sign-in per portal.
 7. **Background work**: the cron caller on; the outbox drains (MONITORING.md: backlog).
 8. **Reopen**: maintenance off; ward tablets sync.
+
+## 5a. Erasures and restores (the deletion ledger)
+
+Restoring a backup brings back the rows of accounts that were closed and erased after it was taken; the nightly storage copy (§3) can bring back their files too. Erasure must win over the restore:
+
+1. **Before restoring**, from the live database (it still knows every erasure): `npm run erasure:export > erasure-ledger.json`. The file holds internal person ids, times and object counts only. If the live database is gone, use the most recent export (export it after every erasure batch; see the pre-launch checklist).
+2. Restore the database (and storage, if needed).
+3. **Before the restored database serves traffic**: `npm run erasure:replay erasure-ledger.json`. Every person in the ledger who is back un-erased is closed and purged again now (their stored objects are queued for deletion and deleted, with retries and an alert if the store refuses them); the run is audited (`person.erasure.replayed`).
+4. Check: `SELECT count(*) FROM "Person" WHERE id IN (…ledger ids…) AND "purgedAt" IS NULL` returns 0. Delete the export file.
+
+Stored objects an erasure removes are never dropped silently: they wait in `PendingObjectDeletion` until the store confirms, retried by the tick (1, 2, 4 … minutes, at most a day), and the fifth failure raises an audited alert (`storage.deletionFailing`).
 
 ## 6. The local drill
 

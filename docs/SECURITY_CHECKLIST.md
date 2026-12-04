@@ -49,8 +49,8 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 |---|---|---|---|
 | V2.1.1 | Passwords at least 12 characters | Pass | `src/lib/auth/passwordPolicy.ts` at every place a password is set (registration, change, reset, coming of age); `passwordPolicy.test.ts`; `verify-postgres-auth-asvs` A1 (RAG Phase 7b) |
 | V2.1.2–V2.1.6, V2.1.8–V2.1.12 | Long passwords allowed, no truncation, changing a password needs the current one, no composition rules | Pass | `src/app/api/scholar-auth/password/change/route.ts`, `reset/route.ts` |
-| V2.1.7 | Breached-password check | Pass | A local list of commonly breached passwords (`src/lib/auth/commonPasswords.ts`), also with digits or symbols added or letters swapped, and the account's own email or name; no password leaves the server (no new service); `passwordPolicy.test.ts`, `verify-postgres-auth-asvs` A1. A larger list (or a k-anonymity range check) is a recorded improvement |
-| V2.2.1 | Anti-automation on sign-in | Pass | Per address and per account (`src/app/api/scholar-auth/login/route.ts`); per address on every sign-in route (`verify-postgres-route-rate-limits` L4) |
+| V2.1.7 | Breached-password check | Pass | Corrected 2026-12-04 (security wave 1): the earlier list had a few hundred entries, short of a breached-password corpus. New passwords are now checked against the 100,000 most used breached passwords (NCSC list, bundled; no password leaves the server: `src/lib/auth/breachedPasswords.ts`), plus the local variants, email and name rules; `breachedPasswords.test.ts`, `passwordPolicy.test.ts`, `verify-postgres-auth-asvs` A1 |
+| V2.2.1 | Anti-automation on sign-in | Pass | Corrected 2026-12-04 (security wave 1): limits were held in each server's memory, so N instances allowed N times the limit. Counters now live in the database, shared by every instance and failing closed (`src/lib/auth/rateLimit.ts`); per address and per account; sign-in lockout with backoff (5th failure, 1 to 60 minutes) and password-spray detection (`src/lib/auth/signInLockout.ts`); `verify-postgres-shared-rate-limits` S1–S5, `verify-postgres-route-rate-limits` L4 |
 | V2.2.2 | Weak authenticators (SMS) only as a second factor | N/A | SMS is used for phone verification and codes, not as a password substitute for staff |
 | V2.2.3 | Notify the user after authentication-detail changes | Pass | An email after a password change or reset, an authenticator added or removed, a session ended (`src/lib/auth/credentialNotice.ts`); no secret in it; `verify-postgres-auth-asvs` A6. New-device sign-in alerts are a recorded improvement |
 | V2.3.1–V2.3.3 | Initial passwords random, single-use, expiring | Pass | Password reset tokens (`src/lib/auth/passwordReset.ts`) |
@@ -78,8 +78,8 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
-| V4.1.1–V4.1.5 | Enforced server-side; least privilege; deny by default | Pass | `src/lib/auth/permissions.ts`; the resolver (`src/lib/rag/access.ts`); `verify-postgres-rag-leaks`, `verify-postgres-person-leaks`, `verify-postgres-proxy-leaks` |
-| V4.2.1 | Protection against IDOR | Pass | Person-level reads through the resolver; leak gates; mutation score 16/16 (one equivalent mutant, proven: `docs/MUTATION_REPORT.md`) |
+| V4.1.1–V4.1.5 | Enforced server-side; least privilege; deny by default | Pass | Corrected 2026-12-04 (security wave 1): platform administrators held clinical read permissions. They hold none now and are refused at facility resolution (`CLINICAL_READ_PERMISSIONS`, `src/lib/auth/permissions.ts`, `tenantContext.ts`; `verify-postgres-platform-admin-clinical`); a platform read of one record goes only through audited, time-boxed break-glass (`verify-postgres-platform-break-glass`). Database: row-level security on every table, deny by default (`verify-postgres-public-api-roles`). `src/lib/rag/access.ts`; `verify-postgres-rag-leaks`, `verify-postgres-person-leaks`, `verify-postgres-proxy-leaks` |
+| V4.2.1 | Protection against IDOR | Pass | Corrected 2026-12-04 (security wave 1): household and consent codes accepted unlimited guesses. Now 5 wrong tries void a code, plus per-person and per-address limits (`verify-postgres-household-code-attempts` H1–H5). Person-level reads through the resolver; leak gates; mutation score 16/16 (`docs/MUTATION_REPORT.md`) |
 | V4.2.2 | CSRF protection | Pass | SameSite=Lax session cookie; JSON-only state-changing APIs |
 | V4.3.1–V4.3.3 | Administrative interfaces need extra protection | Pass | Platform-only permissions (`platform:*`, `isPlatformAdmin`); audited (`verify-postgres-ai-languages` G6) |
 
@@ -89,7 +89,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 |---|---|---|---|
 | V5.1.1–V5.1.5 | Input validation, allow-lists, strict schemas | Pass | Strict request schemas; `verify-postgres-ai-ask` (unknown key 400, body over 16 KB 413) |
 | V5.2.1–V5.2.8 | Sanitisation: HTML, templates, SSRF, SVG, markdown | Pass | Knowledge ingestion drops scripts (`verify-postgres-knowledge-ingest`); hidden characters stripped (`src/lib/rag/sanitize.ts`); no links in AI answers (`verify-postgres-ai-injection` J2) |
-| V5.3.1–V5.3.10 | Output encoding; injection (SQL, OS, LDAP, XPath) | Pass | Parameterised SQL (Prisma tagged templates); React escaping; strict CSP (`verify-postgres-http-security-headers` H2, H3) |
+| V5.3.1–V5.3.10 | Output encoding; injection (SQL, OS, LDAP, XPath) | Pass | Corrected 2026-12-04 (security wave 1): a few raw queries built SQL text from values. Every value is now bound; enum values are checked and cast, identifiers come from allow-lists (`src/lib/sqlSafe.ts`), and lint bans `$queryRawUnsafe`/`$executeRawUnsafe` and string-built SQL (`rawSqlBan.test.ts`, `rawEnums.test.ts`). React escaping; strict CSP (`verify-postgres-http-security-headers` H2, H3) |
 | V5.4.1–V5.4.3 | Memory safety | N/A | Managed runtime |
 | V5.5.1–V5.5.4 | Deserialisation | Pass | JSON only; no object deserialisation of untrusted input |
 
@@ -100,7 +100,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | V6.1.1–V6.1.3 | Regulated data encrypted at rest | Pass | AI question and answer text AES-256-GCM (`src/lib/rag/textCrypto.ts`); insurance card numbers encrypted; no full Aadhaar stored |
 | V6.2.1–V6.2.8 | Approved algorithms, random IVs, no ECB | Pass | AES-256-GCM with random IVs (`textCrypto.ts`) |
 | V6.3.1–V6.3.3 | Secure random numbers | Pass | `node:crypto` randomBytes / randomUUID |
-| V6.4.1–V6.4.2 | Secrets management; keys not in code | Pass | Environment only; secret scan (CI) |
+| V6.4.1–V6.4.2 | Secrets management; keys not in code | Pass | Corrected 2026-12-04 (security wave 1): a test billing provider's built-in secret could be reached in production, and the Scan and Share QR secret fell back to a constant. Test providers are refused in production (`verify-postgres-billing-test-providers`); `SCAN_SHARE_QR_SECRET` is required (`qrSecret.test.ts`); one HKDF-derived key per purpose and a separate `STORAGE_SIGNING_KEY` (`src/lib/auth/keys.ts`, `keys.test.ts`). Environment only; secret scan (CI). KMS-held keys: pre-launch checklist |
 
 ## V7 Error handling and logging
 
@@ -109,7 +109,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | V7.1.1–V7.1.4 | No credentials, session tokens or personal data in logs | Pass | `src/lib/safeLog.ts`; `verify-postgres-phi-logs` P1–P3 and the CI canary scan (`scripts/scan-phi-canaries.ts`) |
 | V7.2.1–V7.2.2 | Authentication and access-control decisions logged | Pass | Audit events (`src/lib/auth/audit.ts`); the person's access log (`verify-postgres-ai-pharmacy-access` F8) |
 | V7.3.1 | Log injection prevented | Pass | Structured audit rows; no user text in log lines (`safeLog.ts`) |
-| V7.3.3–V7.3.4 | Logs protected and time-synchronised in a central store | **Fail** | See the fails table |
+| V7.3.3–V7.3.4 | Logs protected and time-synchronised in a central store | **Fail** | Part done 2026-12-04 (security wave 1): the audit trail, the person access log and the record-access log are append-only in the database, and the app role has no DDL (`verify-postgres-append-only-audit` A1–A4). Still open: a hash-chained export to a write-once store. See the fails table |
 | V7.4.1–V7.4.3 | A generic error message; last-resort handler | Pass | `withApiErrors` ("Internal error."), `verify-postgres-phi-logs` P2 |
 
 ## V8 Data protection
@@ -119,7 +119,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | V8.1.1 | No sensitive data in server caches | **Fail** | See the fails table |
 | V8.1.2–V8.1.6 | Cached data protected; minimum data; backups | Pass | AI caches hold no text (`verify-postgres-ai-cache` C2); no patient-data cache (C1) |
 | V8.2.1–V8.2.3 | Client side: no sensitive data in browser storage after sign-out | Pass | `e2e/cache-privacy.spec.ts`, `verify-postgres-cache-privacy` |
-| V8.3.1–V8.3.8 | Sensitive data out of URLs; consent; deletion; retention | Pass | The person's consents; account closure and its 30-day grace (`verify-postgres-ai-retention` R1–R8); AI text retention (`verify-postgres-ai-ask`) |
+| V8.3.1–V8.3.8 | Sensitive data out of URLs; consent; deletion; retention | Pass | Corrected 2026-12-04 (security wave 1): failed object deletions were ignored and a restore could bring erased accounts back. Erased objects are now queued, retried and alerted; a deletion ledger re-applies erasures after a restore (`verify-postgres-erasure-ledger` L1–L3; `docs/BACKUP_AND_RECOVERY.md` §5a). The person's consents; account closure and its 30-day grace (`verify-postgres-ai-retention` R1–R8); AI text retention (`verify-postgres-ai-ask`) |
 
 ## V9 Communication
 
@@ -141,7 +141,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
-| V11.1.1–V11.1.8 | Sequential flows; limits; anti-automation; anomaly alerts | Pass | Rate limits (`verify-postgres-route-rate-limits`); the AI's per-user and per-person budgets (`verify-postgres-ai-person-token-budget`); token-budget alerts |
+| V11.1.1–V11.1.8 | Sequential flows; limits; anti-automation; anomaly alerts | Pass | Corrected 2026-12-04 (security wave 1): claim and consent codes had no attempt limit. Now voided after 5 tries (`verify-postgres-household-code-attempts`); limits shared across instances (`verify-postgres-shared-rate-limits`); staff record-access alerts: volume, after hours, own household (`verify-postgres-record-access`). Rate limits (`verify-postgres-route-rate-limits`); the AI's per-user and per-person budgets (`verify-postgres-ai-person-token-budget`); token-budget alerts |
 
 ## V12 Files and resources
 

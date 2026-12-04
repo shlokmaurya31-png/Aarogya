@@ -4,7 +4,7 @@ import { BadRequestError, ConflictError, NotFoundError } from "@/lib/auth/rbac";
 import { sendEmail } from "@/lib/email/send";
 import { messageText } from "@/lib/notifications/texts";
 import { personLanguage } from "./notifications";
-import { getStorageAdapter } from "@/lib/storage";
+import { drainObjectDeletions, queueObjectDeletions } from "@/lib/storage/deletionQueue";
 import { emitDomainEvent } from "@/lib/events/emit";
 import { endShareTx } from "@/lib/sharing/shares";
 import { declinePendingRequestsTx } from "@/lib/sharing/requests";
@@ -106,7 +106,6 @@ export async function purgeClosedPersons(opts: { now?: Date; batchSize?: number 
   const now = opts.now ?? new Date();
   const due = await prisma.person.findMany({ where: { status: "CLOSED", purgedAt: null, purgeAfter: { lte: now } }, select: { id: true }, take: opts.batchSize ?? 50, orderBy: { purgeAfter: "asc" } });
   const out = { purged: 0, deferredForLegalHold: 0, documentsDeleted: 0, documentsKept: 0 };
-  const storage = getStorageAdapter();
   for (const { id: personId } of due) {
     if (await underLegalHold(personId)) {
       out.deferredForLegalHold += 1;
@@ -121,6 +120,7 @@ export async function purgeClosedPersons(opts: { now?: Date; batchSize?: number 
     for (const d of legacy) if (await uploadReferenced(d.id)) keepLegacy.push(d.id);
     const deleteLegacy = legacy.filter((d) => !keepLegacy.includes(d.id));
     const owner = await prisma.personAccount.findFirst({ where: { personId, role: "OWNER" }, orderBy: { createdAt: "desc" }, select: { userId: true } });
+    const objectRefs = [...[...docs, ...deleteLegacy].map((d) => d.storageRef).filter((r): r is string => !!r), ...pageObjects];
     await prisma.$transaction(async (tx) => {
       const live = await tx.personPatientLink.findMany({ where: { personId, status: { in: ["ACTIVE", "PENDING_VERIFICATION", "REVERIFICATION_REQUIRED"] } } });
       for (const l of live) {
@@ -154,7 +154,20 @@ export async function purgeClosedPersons(opts: { now?: Date; batchSize?: number 
       await tx.proxyGrant.updateMany({ where: { OR: [{ memberPersonId: personId }, { proxyPersonId: personId }], status: { in: ["ACTIVE", "PENDING_CONFIRMATION"] } }, data: { status: "REVOKED", revokedAt: now } });
       await tx.householdMember.updateMany({ where: { personId, status: { in: ["ACTIVE", "INVITED", "PENDING_CONSENT", "AWAITING_CLAIM"] } }, data: { status: "LEFT", leftAt: now } });
       await tx.memberClaim.deleteMany({ where: { personId } });
+      // Security wave 1: the access history is append-only; erasure is the one way it goes, and a tombstone stays
+      // (how many entries of each kind, first and last dates; nothing that identifies anyone).
+      const history = await tx.personAccessLogEntry.groupBy({ by: ["kind"], where: { personId }, _count: { _all: true }, _min: { createdAt: true }, _max: { createdAt: true } });
+      if (history.length) {
+        await tx.accessHistoryTombstone.create({ data: {
+          entries: history.reduce((n, h) => n + h._count._all, 0),
+          firstAt: history.reduce<Date | null>((d, h) => (h._min.createdAt && (!d || h._min.createdAt < d) ? h._min.createdAt : d), null),
+          lastAt: history.reduce<Date | null>((d, h) => (h._max.createdAt && (!d || h._max.createdAt > d) ? h._max.createdAt : d), null),
+          kinds: Object.fromEntries(history.map((h) => [h.kind, h._count._all])),
+        } });
+      }
+      await tx.$executeRaw`SELECT set_config('aarogya.erasure', 'on', true)`;
       await tx.personAccessLogEntry.deleteMany({ where: { personId } });
+      await tx.$executeRaw`SELECT set_config('aarogya.erasure', 'off', true)`;
       // RAG Phase 7, step 7.5: the AI follows the closure. The person's own AI index (their uploads, PERSON-owned) and
       // their own AI interactions go (sources cascade; read logs explicitly); others' interactions about them keep only
       // metadata, with no text and no link to the person; facility records' index rows stay (records retention) without
@@ -173,14 +186,19 @@ export async function purgeClosedPersons(opts: { now?: Date; batchSize?: number 
       await tx.aiRetrievalCache.deleteMany({ where: { userId: { in: userIds } } });
       await tx.personAccount.updateMany({ where: { personId, endedAt: null }, data: { endedAt: now } });
       await tx.person.update({ where: { id: personId }, data: { purgedAt: now, displayName: "Closed account", dateOfBirth: null, dobPrecision: null, sex: null, version: { increment: 1 } } });
+      // Security wave 1: the erasure's stored objects, queued in the same transaction, and its ledger entry (so it can be
+      // re-applied after a backup restore).
+      await queueObjectDeletions(tx, objectRefs, "PERSON_ERASURE");
+      await tx.deletionLedgerEntry.create({ data: { kind: "PERSON_ERASURE", personId, objectCount: objectRefs.length, at: now } });
       await emitDomainEvent(tx, {
         type: "PersonDataPurged", aggregateId: personId, personId,
         payload: { personId, documentsDeleted: docs.length + deleteLegacy.length, documentsKept: keepLegacy.length, linksEnded: live.length },
       });
     });
     // Bytes go after the rows are gone (a failure leaves an orphan object, never a dangling row).
-    for (const d of [...docs, ...deleteLegacy]) if (d.storageRef) await storage.delete(d.storageRef).catch(() => undefined);
-    for (const ref of pageObjects) await storage.delete(ref).catch(() => undefined);
+    // Security wave 1: the objects are queued with the erasure (above) and deleted now; any the store refuses are retried
+    // by the tick and alerted after repeated failures, never dropped.
+    await drainObjectDeletions({ refs: objectRefs });
     await recordAuditEvent("person.account.purged", null, { personId, documentsDeleted: docs.length + deleteLegacy.length, documentsKept: keepLegacy.length });
     out.purged += 1;
     out.documentsDeleted += docs.length + deleteLegacy.length;

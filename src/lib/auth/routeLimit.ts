@@ -5,8 +5,8 @@ import { getSession } from "./session";
 
 /**
  * RAG Phase 7 (app-wide) — a rate limit at the door of every AI and sign-in route, per client address and (when signed
- * in) per user, through the existing limiter (src/lib/auth/rateLimit.ts: in-memory, or the Upstash store already
- * configured; no new Redis use). The AI's own per-user minute, day and concurrency limits (rag/ask.ts LIMITS) still
+ * in) per user, through the shared limiter (src/lib/auth/rateLimit.ts: counted in the database, so every server
+ * instance shares it). The AI's own per-user minute, day and concurrency limits (rag/ask.ts LIMITS) still
  * apply behind it; this one also stops one address spreading requests across many accounts.
  */
 export type RouteLimits = { perUser?: readonly [number, number]; perIp: readonly [number, number] };

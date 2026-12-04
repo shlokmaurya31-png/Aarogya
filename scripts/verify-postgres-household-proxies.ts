@@ -108,6 +108,10 @@ async function main() {
   const dep = await addDependentAdult(M.userId, M.householdId, { displayName: `Grandpa ${tag}`, dateOfBirth: "1945-04-04", relationship: "PARENT", permissions: ["VIEW", "BOOK"], phone: `+9196${String(Date.now()).slice(-8)}` });
   report("A dependent adult: membership PENDING_CONSENT, grant PENDING_CONFIRMATION", (await prisma.proxyGrant.findUniqueOrThrow({ where: { id: dep.grantId } })).status === "PENDING_CONFIRMATION" && (await prisma.householdMember.findUniqueOrThrow({ where: { id: dep.memberId } })).status === "PENDING_CONSENT");
   report("…and until the adult consents, the manager sees nothing (404)", await notFound(viewMember(M.userId, dep.adultPersonId)));
+  // Security wave 1: the phone the manager typed is not the adult's until the adult verifies it, so no code goes to it.
+  report("OWN_CODE: a contact the manager typed, never verified by the adult, can't receive the consent code", await refused(sendOwnCode(M.userId, M.householdId, dep.adultPersonId)));
+  // The adult verifies it (as a link to their hospital record does: an OTP to the phone the hospital holds for them).
+  await prisma.personContact.updateMany({ where: { personId: dep.adultPersonId }, data: { verifiedAt: new Date() } });
   const own = await sendOwnCode(M.userId, M.householdId, dep.adultPersonId);
   const depPhone = (await prisma.personContact.findFirstOrThrow({ where: { personId: dep.adultPersonId } })).value;
   report("OWN_CODE: a wrong code refuses", await refused(confirmOwnCode(M.userId, own.consentId, "999999")));

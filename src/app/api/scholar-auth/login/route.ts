@@ -9,6 +9,7 @@ import { clearConsoleSignInFailures, recordConsoleSignInFailure } from "@/lib/pl
 import { MFA_CHALLENGE_COOKIE, MFA_CHALLENGE_TTL_MS, MFA_ENROL_COOKIE, MFA_ENROL_TTL_MS, mintMfaChallenge } from "@/lib/auth/mfaChallenge";
 import { mfaRequirement, startMfaEnrolmentWindow } from "@/lib/auth/mfaPolicy";
 import { clientIp, rateLimit, resetRateLimit } from "@/lib/auth/rateLimit";
+import { clearSignInFailures, noteSignInFailure, signInLockedFor } from "@/lib/auth/signInLockout";
 import { recordFailedSignIn, type SignInFailure } from "@/lib/auth/failedSignIns";
 import { isConsoleHost } from "@/lib/platform/host";
 
@@ -54,12 +55,17 @@ export async function POST(req: NextRequest) {
   const emailLimit = await rateLimit(emailKey, PER_EMAIL, WINDOW_MS);
   if (!emailLimit.allowed) { await failed("RATE_LIMITED", await prisma.user.findUnique({ where: { email }, select: { id: true, platformMember: { select: { id: true } } } })); return tooMany(emailLimit.retryAfterMs); }
 
+  // Security wave 1: a growing lock after repeated wrong passwords, for every account type (keyed by email: an unknown
+  // email answers the same).
+  const lockedFor = await signInLockedFor(email);
+  if (lockedFor > 0) { await failed("RATE_LIMITED"); return tooMany(lockedFor); }
   const user = await prisma.user.findUnique({ where: { email }, omit: { passwordHash: false }, include: { platformMember: { select: { id: true, lockedUntil: true, failedSignIns: true, failedWindowAt: true } } } });
   // Platform console: a console account locks for 30 minutes after 10 failed sign-ins in 30 minutes.
   const member = user?.platformMember;
   if (member?.lockedUntil && member.lockedUntil > new Date()) { await failed("ACCOUNT_LOCKED", user); return NextResponse.json({ error: "Too many failed sign-ins. This account is locked for a while." }, { status: 423 }); }
   const ok = await verifyPassword(password, user?.passwordHash ?? (await getDummyHash()));
   if (!user || !ok) {
+    await noteSignInFailure(email, clientIp(req.headers));
     if (member) await recordConsoleSignInFailure(member, user!.id);
     await failed(user ? "WRONG_PASSWORD" : "UNKNOWN_ACCOUNT", user);
     return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
@@ -67,9 +73,13 @@ export async function POST(req: NextRequest) {
   if (member?.failedSignIns) await clearConsoleSignInFailures(member.id);
 
   // Platform console: a locked account, and maintenance mode for every account but the platform team's.
+  // Security wave 1: a self-registered account is usable once its owner has opened the emailed link (asked only after
+  // the right password, so it tells nothing to anyone else).
+  if (user.emailVerificationPending) return NextResponse.json({ code: "EMAIL_NOT_CONFIRMED", error: "Confirm your email first: open the link we sent you." }, { status: 403 });
   if (user.lockedAt) { await failed("ACCOUNT_LOCKED", user); return NextResponse.json({ error: "This account is locked. Contact Aarogya support." }, { status: 423 }); }
   if (user.role !== "AAROGYA_ADMIN" && (await switchOn("MAINTENANCE"))) return NextResponse.json({ error: "Aarogya is under maintenance. Please try again shortly." }, { status: 503 });
   await resetRateLimit(emailKey);
+  await clearSignInFailures(email);
   // OWASP ASVS V2.4 (RAG Phase 7b): a hash at older, weaker scrypt parameters is replaced now that the password is known.
   if (needsRehash(user.passwordHash)) await replacePasswordHash(user.id, await hashPassword(password));
   // RAG Phase 7b (OWASP ASVS V2.7/V2.8): an account with an authenticator app gets no session yet: the code comes next.

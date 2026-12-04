@@ -130,6 +130,20 @@ async function check() {
     await client.$disconnect();
   }
 
+  // Security wave 1: Supabase's Data API roles read nothing, and every table has row-level security on.
+  const api = new PrismaClient({ datasources: { db: { url: urls.DATABASE_URL.toString() } } });
+  try {
+    const { dataApiExposure } = await import("./lib/dataApiExposure");
+    const ex = await dataApiExposure(api);
+    if (ex.readable.length) problems.push(`Supabase's Data API roles can read ${ex.readable.length} table(s) (${ex.readable.slice(0, 5).join(", ")}): turn the Data API off (docs/STAGING_SUPABASE.md) and run npm run staging:migrate.`);
+    if (ex.withoutRls.length) problems.push(`${ex.withoutRls.length} table(s) without row-level security (${ex.withoutRls.slice(0, 5).join(", ")}): run npm run staging:migrate.`);
+    console.log(`\nData API roles: ${ex.readable.length ? "CAN READ TABLES" : "read nothing ✓"}; row-level security: ${ex.withoutRls.length ? "MISSING ON SOME TABLES" : "on everywhere ✓"}`);
+  } catch (err) {
+    problems.push(`Could not check the Data API roles: ${scrub(err instanceof Error ? err.message : String(err), secrets)}`);
+  } finally {
+    await api.$disconnect();
+  }
+
   // Decision 3a: no platform account the bootstrap CLI didn't create, and no demo account.
   const pre = new PrismaClient({ datasources: { db: { url: urls.DATABASE_URL.toString() } } });
   try {

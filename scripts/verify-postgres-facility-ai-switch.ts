@@ -25,7 +25,7 @@ import { ingestKnowledgeVersion } from "../src/lib/knowledge/ingest";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
 import { GATE_PASSWORD, staffUser } from "./lib/knowledgeGate";
-import { startServer } from "./lib/appServer";
+import { loginAs, startServer } from "./lib/appServer";
 import type { AiActor } from "../src/lib/rag/access";
 
 let pass = 0, fail = 0;
@@ -106,7 +106,8 @@ async function main() {
   try {
     // ── A1 ──
     const t0 = new Date();
-    const ac = await login(app, admin.email, GATE_PASSWORD);
+    // A hospital admin enrols an authenticator before their first session (security wave 1): loginAs does both.
+    const ac = await loginAs(app, admin.email, GATE_PASSWORD);
     const dc = await login(app, `fas-doc-${NOIDA}-${tag}@verify.aarogya`, GATE_PASSWORD);
     const byDoctor = await sw(dc, false);
     const off = await sw(ac, false);

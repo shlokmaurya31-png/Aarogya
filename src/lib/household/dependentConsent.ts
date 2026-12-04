@@ -11,6 +11,7 @@ import { sendEmail } from "@/lib/email/send";
 import { isStaffInFacility } from "@/lib/auth/staffFacility";
 import { grantEventTx } from "./grants";
 import { hashCode, requireManaged } from "./households";
+import { checkHouseholdCode } from "./codeAttempts";
 import { CODE_TTL_MINUTES, LEGAL_DOCUMENT_KINDS } from "./vocab";
 
 /**
@@ -61,8 +62,10 @@ async function confirmTx(tx: Prisma.TransactionClient, consentId: string, actorU
 export async function sendOwnCode(userId: string, householdId: string, memberPersonId: string) {
   const { personId } = await requireManaged(userId, householdId);
   await pendingFor(memberPersonId, personId);
-  const contact = await prisma.personContact.findFirst({ where: { personId: memberPersonId, status: "ACTIVE" }, orderBy: { createdAt: "asc" } });
-  if (!contact) throw new ConflictError("Add their own phone or email first, or use an in-person check or a legal document.");
+  // Security wave 1: only a contact the adult verified themselves (a phone typed in by the manager is not proof the
+  // adult controls it). Without one, the in-person check or a legal document is the way.
+  const contact = await prisma.personContact.findFirst({ where: { personId: memberPersonId, status: "ACTIVE", verifiedAt: { not: null } }, orderBy: { verifiedAt: "desc" } });
+  if (!contact) throw new ConflictError("They have no phone or email they verified themselves: use an in-person check or a legal document.");
   const managerContacts = await prisma.personContact.findMany({ where: { personId, status: "ACTIVE" }, select: { value: true } });
   if (managerContacts.some((x) => x.value === contact.value)) throw new ConflictError("The code must go to their own phone or email, not yours.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -84,7 +87,7 @@ export async function confirmOwnCode(userId: string, consentId: string, code: un
   const c = await prisma.dependentConsent.findUnique({ where: { id: consentId } });
   if (!c || c.method !== "OWN_CODE" || c.status !== "PENDING") throw new NotFoundError();
   await requireManaged(userId, c.householdId);
-  if (!c.codeExpiresAt || c.codeExpiresAt < new Date() || typeof code !== "string" || hashCode(code.trim()) !== c.codeHash) throw new BadRequestError("That code isn't right or has expired.");
+  await checkHouseholdCode("dependentConsent", c, code, c.memberPersonId);
   await prisma.$transaction((tx) => confirmTx(tx, c.id, userId, {}));
   await recordAuditEvent("household.dependent.confirmed", userId, { consentId: c.id, method: "OWN_CODE" });
   return { status: "CONFIRMED" as const };

@@ -1,3 +1,4 @@
+import { purposeKey } from "@/lib/auth/keys";
 import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { $Enums, type PatientLinkRequest, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -46,9 +47,7 @@ export function normalizePhone(raw: string): string {
 export const ABHA_LINKING_ENABLED = () => process.env.PERSON_ABHA_LINKING === "enabled";
 
 function codeHash(requestId: string, code: string): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error("AUTH_SECRET is not configured.");
-  return createHmac("sha256", secret).update(`${requestId}:${code}`).digest("hex");
+  return createHmac("sha256", purposeKey("linking")).update(`${requestId}:${code}`).digest("hex");
 }
 
 type PhoneFacts = { phone: string | null; phoneConfirmedAt: Date | null; phoneSetByStaffAt?: Date | null };

@@ -3,6 +3,7 @@ import { ConsoleError, requireConsole } from "@/lib/platform/access";
 import { approveDangerous, cancelDangerous, requestDangerous } from "@/lib/platform/actions";
 import * as ops from "@/lib/platform/operations";
 import * as c2 from "@/lib/platform/console2";
+import * as bg from "@/lib/platform/breakGlass";
 import { launchItemsFromDocs } from "@/lib/platform/launchDocs";
 import { rateLimit } from "@/lib/auth/rateLimit";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/auth/rbac";
@@ -52,6 +53,11 @@ export async function POST(req: NextRequest) {
       case "flag.define": await c2.defineFlag(actor, b); break;
       case "flag.set": await c2.setFlag(actor, s(b, "key"), s(b, "organizationId"), b.enabled === true); break;
       case "cost.enter": await c2.enterCost(actor, b); break;
+      // Security wave 1: platform break-glass (one patient, a reason, time-boxed; a second person, or one owner's code and wait).
+      case "breakglass.request": result = await bg.requestBreakGlass(actor, b); break;
+      case "breakglass.approve": result = await bg.approveBreakGlass(actor, s(b, "id")); break;
+      case "breakglass.refuse": result = await bg.endBreakGlass(actor, s(b, "id"), "refuse"); break;
+      case "breakglass.cancel": result = await bg.endBreakGlass(actor, s(b, "id"), "cancel"); break;
       case "view.save": await c2.saveView(actor, b.name, b.path); break;
       case "view.delete": await c2.deleteView(actor, s(b, "id")); break;
       case "incident.declare": result = await ops.declareIncident(actor, b.title, b.severity); break;

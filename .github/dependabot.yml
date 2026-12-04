@@ -1,0 +1,8 @@
+# Security wave 1: keep the pinned GitHub Actions current (their commit SHAs are pinned in .github/workflows).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

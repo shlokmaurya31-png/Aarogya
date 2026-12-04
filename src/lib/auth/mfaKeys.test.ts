@@ -33,7 +33,9 @@ describe("RAG Phase 8b, decision 2a: the authenticator key", () => {
   });
   it("local test keys only for local databases, and never over a configured key", () => {
     expect(localTestKeys({ DATABASE_URL: "postgresql://u:p@localhost:5432/x" }).MFA_ENCRYPTION_KEY_1).toBeTruthy();
-    expect(localTestKeys({ DATABASE_URL: "postgresql://u:p@localhost:5432/x", MFA_ENCRYPTION_KEY_1: "set" })).toEqual({});
+    // Never over a configured key: neither the MFA key nor the Scan-and-Share QR secret is replaced when set.
+    expect(localTestKeys({ DATABASE_URL: "postgresql://u:p@localhost:5432/x", MFA_ENCRYPTION_KEY_1: "set", SCAN_SHARE_QR_SECRET: "set" })).toEqual({});
+    expect(localTestKeys({ DATABASE_URL: "postgresql://u:p@localhost:5432/x", MFA_ENCRYPTION_KEY_1: "set" })).toEqual({ SCAN_SHARE_QR_SECRET: "aarogya-scan-share-dev" });
     expect(() => localTestKeys({ DATABASE_URL: "postgresql://u:p@db.example.invalid:5432/x" })).toThrow(MfaKeyError);
   });
 });

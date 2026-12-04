@@ -38,7 +38,7 @@ Related: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) (restores), [MONITORIN
    - An integration sending bad data: disable it from the hospital's integration screen (disabling needs no authenticator code: the fail-safe direction is never obstructed).
 3. **Investigate** with the console's Security page (failed sign-ins, lockouts, console audit) and System health. The audit logs are append-only; nobody can edit them, including you.
 4. **Recover**: roll back (§3), or restore. Resuming AI is two-person: a second owner approves.
-5. **Tell**: hospitals affected (their admin), and if personal data was involved, the data-protection officer, for the DPDP Act notification duties. Notify within the time the law and our contracts set; the incident record holds the timeline.
+5. **Tell**: hospitals affected (their admin), and if personal data was involved, the data-protection officer, for the DPDP Act notification duties. Notify within the time the law and our contracts set; the incident record holds the timeline. The deadlines, who to tell and templates for each are in docs/BREACH_RESPONSE.md (CERT-In within 6 hours).
 6. **Close** with a short write-up in the incident: cause, what was lost or exposed, what changes.
 
 ## 5. Key rotation
@@ -118,3 +118,25 @@ The console's Infrastructure screen imports Vercel's deploy history and hourly e
 3. Deploy. The next hourly rollup imports the last 50 deploys and the last hour's errors and p95. The token is never stored, logged or shown; a failed import is logged by kind only.
 4. The errors/latency endpoint (`VERCEL_OBSERVABILITY_PATH`, default `/v1/observability/summary`) was built against a mock; confirm it on the first real run, and set the variable if Vercel's path differs.
 5. Rotate the token like any other key (§5): create the new one, deploy, revoke the old.
+
+## 10. The client address (rate limits, audit)
+
+Rate limits and audit rows use the client's address, which the app trusts only from where the platform says it comes from (`src/lib/auth/rateLimit.ts` `clientIp`):
+
+- **On Vercel** (`VERCEL=1`, set by Vercel): Vercel's own `x-vercel-forwarded-for` header, which its edge sets and a client can't. Nothing to configure.
+- **Behind proxies we run** (a load balancer, a tunnel): set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app. The address is the `X-Forwarded-For` entry that many hops from the right, so anything a client puts in the header itself is ignored. Set it exactly: too high trusts a client-typed value, too low shares one proxy's address across everyone.
+- **Neither**: every request counts as `unknown`, one shared bucket. Limits stay strict (they can't be dodged by typing an address), but everyone shares them, so set one of the two above before real traffic.
+
+Local production-mode servers (gates, e2e, ZAP) run with `TRUSTED_PROXY_HOPS=1`, so tests can give each simulated client its own address.
+
+## 11. The app's database role (no DDL rights)
+
+The running app should connect as a role that can read and write rows but can't change the schema, so a compromised app, or an injected query, can't drop the audit trail's append-only triggers or alter tables. The migration `20261208150000_app_role_without_ddl` creates `aarogya_app` (no login yet): data access to every table, sequence and function in `public`, and default privileges for future tables, but no `CREATE` on the schema and no ownership.
+
+When staging exists:
+
+1. Give the role a login and a strong password (from the secret store, never in the repository): `ALTER ROLE aarogya_app LOGIN PASSWORD '…';`
+2. Point `DATABASE_URL` (the app's runtime connection) at `aarogya_app`. Keep `DIRECT_URL` (migrations) on the owner role: only migrations change the schema.
+3. Check: as `aarogya_app`, `CREATE TABLE x (id int)` is refused, and `UPDATE "AuditEvent" …` is refused by its trigger.
+
+The append-only tables (`AuditEvent`, `PersonAccessLogEntry`, `RecordAccessLog`, `PlatformAuditLog`) refuse updates, deletes and truncation for every role, the owner included, with two narrow exceptions written into their triggers: a deleted user, facility, patient or organisation clears its link (`ON DELETE SET NULL`), and an account closure's erasure (which keeps an `AccessHistoryTombstone`) removes that person's access history. A store outside the database (write-once, hash-chained) is the remaining step, tracked in the pre-launch checklist.

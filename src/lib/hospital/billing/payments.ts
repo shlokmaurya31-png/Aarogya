@@ -1,4 +1,5 @@
 import { Prisma, PaymentMethod } from "@prisma/client";
+import { sqlEnum } from "@/lib/sqlSafe";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { BadRequestError, ConflictError, NotFoundError } from "@/lib/auth/rbac";
@@ -59,19 +60,12 @@ export async function recordPayment(tx: Tx, input: RecordPaymentInput) {
   // isn't supported by Prisma's SQLite connector at all). Standard SQL,
   // identical on SQLite 3.24+ and Postgres, never throws on conflict.
   //
-  // `method` is injected as a raw (non-parameterized) literal, not a
-  // `${}` bind parameter: on Postgres, `method` is a native enum column,
-  // and Postgres will NOT implicitly cast a bound text parameter to a
-  // custom enum type in an INSERT (only unqualified string literals get
-  // that implicit cast) — verified empirically (42804 "column is of type
-  // PaymentMethod but expression is of type text"). Safe to inline
-  // directly because `input.method: PaymentMethod` is a closed TypeScript
-  // enum, not free-text user input; the runtime check below is defense in
-  // depth against a future refactor loosening that type.
+  // `method` is a native enum column: it goes in as a bound parameter with an explicit cast (`$n::"PaymentMethod"`,
+  // src/lib/sqlSafe.ts), checked against the enum first.
   if (!Object.values(PaymentMethod).includes(input.method)) throw new BadRequestError("Invalid payment method.");
   const rowsInserted = await tx.$executeRaw`
     INSERT INTO "Payment" (id, "billingAccountId", "patientId", "facilityId", "amountMinor", method, "idempotencyKey", "referenceNo", "receivedByUserId")
-    VALUES (${randomUUID()}, ${account.id}, ${input.patientId}, ${input.facilityId}, ${input.amountMinor}, ${Prisma.raw(`'${input.method}'`)}, ${input.idempotencyKey}, ${input.referenceNo ?? null}, ${input.receivedByUserId})
+    VALUES (${randomUUID()}, ${account.id}, ${input.patientId}, ${input.facilityId}, ${input.amountMinor}, ${sqlEnum(input.method, PaymentMethod, "PaymentMethod")}, ${input.idempotencyKey}, ${input.referenceNo ?? null}, ${input.receivedByUserId})
     ON CONFLICT ("facilityId", "idempotencyKey") DO NOTHING
   `;
   const payment = assertPaymentReplay(await tx.payment.findUniqueOrThrow({ where: { facilityId_idempotencyKey: { facilityId: input.facilityId, idempotencyKey: input.idempotencyKey } } }), input);

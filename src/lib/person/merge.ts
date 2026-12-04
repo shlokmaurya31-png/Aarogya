@@ -1,3 +1,4 @@
+import { purposeKey } from "@/lib/auth/keys";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -105,9 +106,7 @@ const CODE_TTL_MS = 15 * 60_000;
 const MAX_ATTEMPTS = 5;
 
 function hash(requestId: string, which: "T" | "S", code: string): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error("AUTH_SECRET is not configured.");
-  return createHmac("sha256", secret).update(`${requestId}:${which}:${code}`).digest("hex");
+  return createHmac("sha256", purposeKey("merge")).update(`${requestId}:${which}:${code}`).digest("hex");
 }
 const same = (a: string, b: string) => { const x = Buffer.from(a); const y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 

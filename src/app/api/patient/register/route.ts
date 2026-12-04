@@ -3,7 +3,8 @@ import { checkNewPassword } from "@/lib/auth/passwordPolicy";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
-import { createSession } from "@/lib/auth/session";
+import { markEmailVerificationPending, NEUTRAL_REGISTRATION, sendAccountExistsEmail, sendVerificationEmail } from "@/lib/auth/emailVerification";
+import { logError } from "@/lib/safeLog";
 import { clientIp, rateLimit } from "@/lib/auth/rateLimit";
 import { BadRequestError } from "@/lib/auth/rbac";
 import { registerPatientAccount } from "@/lib/patient/selfRegistration";
@@ -43,37 +44,22 @@ export async function POST(req: NextRequest) {
   const dob = input.dob ? new Date(input.dob) : undefined;
   if (dob && Number.isNaN(dob.getTime())) return NextResponse.json({ error: "Invalid date of birth." }, { status: 400 });
 
-  if (await prisma.user.findUnique({ where: { email } })) {
-    return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
+  // Security wave 1: the same answer whatever the email or the details match. The password is hashed either way (so
+  // timing doesn't tell); an address with an account gets a note and nothing is created; a new account waits for its
+  // owner to open the emailed link, and only then (signed in) does the app show what was found.
+  const passwordHash = await hashPassword(input.password);
+  if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) {
+    await sendAccountExistsEmail(email).catch((e) => logError("patient.register.existsEmail", e));
+    return NextResponse.json(NEUTRAL_REGISTRATION, { status: 202 });
   }
-
   let outcome;
   try {
-    outcome = await registerPatientAccount({
-      fullName: input.fullName, email, passwordHash: await hashPassword(input.password),
-      sex: input.sex, phone: input.phone, dob, facilityId: input.facilityId,
-    });
+    outcome = await registerPatientAccount({ fullName: input.fullName, email, passwordHash, sex: input.sex, phone: input.phone, dob, facilityId: input.facilityId });
   } catch (err) {
     if (err instanceof BadRequestError) return NextResponse.json({ error: err.message }, { status: 400 });
     throw err;
   }
-  await createSession(outcome.userId, "PATIENT");
-
-  if (outcome.status === "LINKED_NEW") return NextResponse.json({ ok: true, status: outcome.status, patientId: outcome.patientId });
-  if (outcome.status === "VERIFICATION_REQUIRED") {
-    return NextResponse.json({
-      ok: true, status: outcome.status, maskedPhone: outcome.maskedPhone, next: outcome.next,
-      message: `It looks like you already have a record with us. Confirm your date of birth or the UHID on your hospital card, and we'll send a code to ${outcome.maskedPhone} to connect it to your account.`,
-    });
-  }
-  if (outcome.status === "IN_PERSON_REQUIRED") {
-    return NextResponse.json({
-      ok: true, status: outcome.status,
-      message: "It looks like you may already have a record with us. To connect it, show a photo ID at the hospital's front desk.",
-    });
-  }
-  return NextResponse.json({
-    ok: true, status: outcome.status,
-    message: "It looks like you may already have a record with us. The hospital will review it; you may be asked to show a photo ID at the front desk.",
-  });
+  await markEmailVerificationPending(outcome.userId);
+  await sendVerificationEmail(outcome.userId, email);
+  return NextResponse.json(NEUTRAL_REGISTRATION, { status: 202 });
 }

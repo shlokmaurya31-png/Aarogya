@@ -50,7 +50,7 @@ async function cleanup() {
   await prisma.workflowDefinition.deleteMany({ where: { key: { startsWith: KEY_PREFIX } } });
   await prisma.domainEventOutbox.deleteMany({ where: { correlationId: { startsWith: "d7gate:" } } });
   const userIds = Object.values(ID);
-  await prisma.auditEvent.deleteMany({ where: { organizationId: { in: [ID.orgA, ID.orgB] } } });
+  // The audit trail is append-only (security wave 1): its rows stay; deleting the organisation clears their link.
   await prisma.organizationMembership.deleteMany({ where: { OR: [{ organizationId: { in: [ID.orgA, ID.orgB] } }, { userId: { in: userIds } }] } });
   await prisma.domainEventOutbox.deleteMany({ where: { organizationId: { in: [ID.orgA, ID.orgB] } } });
   await prisma.encounter.deleteMany({ where: { facilityId: { in: [ID.facA, ID.facB] } } });
