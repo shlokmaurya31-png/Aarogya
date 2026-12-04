@@ -13784,3 +13784,15 @@ enum VercelDeployState {
   CANCELED
   UNKNOWN
 }
+
+/// Security wave 1: shared rate-limit and sign-in lockout counters (every server instance counts here; no Redis).
+/// `key` is the sha-256 of the limiter's key, so no email or address is stored. Expired rows are purged by the tick.
+model RateLimitBucket {
+  key          String    @id
+  windowStart  DateTime
+  count        Int
+  blockedUntil DateTime?
+  expiresAt    DateTime
+
+  @@index([expiresAt])
+}

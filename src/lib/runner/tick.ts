@@ -1,6 +1,7 @@
 import { dispatchPendingDomainEvents, type DispatchResult } from "@/lib/events/dispatcher";
 import { sweepMfaReminders } from "@/lib/auth/mfaReminders";
 import { purgeFailedSignIns } from "@/lib/auth/failedSignIns";
+import { purgeRateLimitBuckets } from "@/lib/auth/rateLimit";
 import { requestMetricsRollup } from "@/lib/platform/metrics/schedule";
 import { purgeExpiredUploads } from "@/lib/patient/experience/resumableUpload";
 import { tickWorkflows, type TickResult } from "@/lib/workflows/engine";
@@ -97,6 +98,7 @@ export interface RunTickResult {
   mfaReminders: { created: number; emailed: number };
   /** Decision 2b (Phase 8b): failed sign-in rows past their 90 days. */
   failedSignInsPurged: number;
+  rateLimitBucketsPurged: number;
   /** Console 2: whether this tick asked for the hour's metrics rollup (once an hour). */
   metricsRollupRequested: boolean;
   durationMs: number;
@@ -157,6 +159,8 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   const consoleActionsRun = Date.now() - started < budgetMs ? await runDueActions(opts.now ?? new Date()) : 0;
   const mfaReminders = Date.now() - started < budgetMs ? await sweepMfaReminders({ now: opts.now }) : { created: 0, emailed: 0 };
   const failedSignInsPurged = Date.now() - started < budgetMs ? await purgeFailedSignIns(opts.now ?? new Date()) : 0;
+  // Security wave 1: rate-limit and lockout counters whose window and block have ended.
+  const rateLimitBucketsPurged = Date.now() - started < budgetMs ? await purgeRateLimitBuckets(opts.now ?? new Date()) : 0;
   const metricsRollupRequested = Date.now() - started < budgetMs ? await requestMetricsRollup(opts.now ?? new Date()) : false;
 
   return {
@@ -182,6 +186,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     consoleActionsRun,
     mfaReminders,
     failedSignInsPurged,
+    rateLimitBucketsPurged,
     metricsRollupRequested,
     durationMs: Date.now() - started,
     moreWork: events.claimed >= eventBatchSize || workflows.timersFired >= workflowBatchSize || workflows.instancesRun >= workflowBatchSize || mar.missed >= marBatchSize,
