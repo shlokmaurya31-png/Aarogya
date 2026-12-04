@@ -47,9 +47,19 @@ General: add the new value in Vercel (Production and Preview), redeploy, confirm
 
 ### `AUTH_SECRET`
 
-`AUTH_SECRET` signs sessions and password-reset links. Rotating it signs every user out and invalidates outstanding reset links. **It no longer touches authenticators** (RAG Phase 8b): their secrets are encrypted under their own key, `MFA_ENCRYPTION_KEY_<n>` (`src/lib/auth/mfaKeys.ts`). Rotate it when it may have leaked, or on a schedule.
+`AUTH_SECRET` is version 0 of the signing keys (next section): rotate by adding a version rather than changing it. Changing it in place signs every user out and invalidates outstanding reset links. **It no longer touches authenticators** (RAG Phase 8b): their secrets are encrypted under their own key, `MFA_ENCRYPTION_KEY_<n>` (`src/lib/auth/mfaKeys.ts`). Rotate it when it may have leaked, or on a schedule.
 
 Before the first rotation after Phase 8b is deployed, move any authenticator still on the legacy `AUTH_SECRET`-derived key: `npm run mfa:rekey` (with the old `AUTH_SECRET` still set) until it reports `remaining 0`. Until then, those accounts' authenticators depend on `AUTH_SECRET`.
+
+### Signing keys, versioned (security wave 2): sessions, password resets, linking codes, download links
+
+Sessions, password-reset links and patient-linking codes are signed with the `SIGNING_KEY_<n>` family; download links with the `STORAGE_SIGNING_KEY_<n>` family. Version 0 is `AUTH_SECRET` (and `STORAGE_SIGNING_KEY` for download links) as before. Each purpose derives its own key from the version's root (HKDF), and every token names the version it was signed with. To rotate without signing anyone out:
+
+1. **Check what's in use:** `npm run keys:rotate:check` (current version per purpose, any window, live sessions by version; prints no key material).
+2. **Add the new root:** generate 32 random bytes (`openssl rand -base64 32`) and add `SIGNING_KEY_<n+1>` (and/or `STORAGE_SIGNING_KEY_<n+1>`) in the password manager and Vercel, beside the current one.
+3. **Switch, keeping the old one accepted:** set `SIGNING_KEY_VERSION=<n+1>`, `SIGNING_KEY_PREVIOUS_VERSION=<n>` and `SIGNING_KEY_PREVIOUS_UNTIL=<now + 13 hours>` (sessions last at most 12 hours; reset links 30 minutes; linking codes 10 minutes; download links at most 15 minutes). For download links set `STORAGE_SIGNING_KEY_VERSION` and `STORAGE_SIGNING_KEY_PREVIOUS_VERSION` the same way. Deploy: new tokens use the new version; old ones still verify.
+4. **After the window:** `npm run keys:rotate:check` shows no live session on the old version (or only orphaned ones, which no longer verify). Remove `SIGNING_KEY_PREVIOUS_*` and the old root, and deploy.
+5. **In an emergency** (a leaked key): skip the window. Switch to the new version with no `SIGNING_KEY_PREVIOUS_VERSION` and deploy: every session, reset link and linking code made with the old key stops working at once.
 
 ### `MFA_ENCRYPTION_KEY` (authenticator secrets)
 

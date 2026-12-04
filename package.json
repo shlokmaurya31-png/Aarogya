@@ -36,6 +36,7 @@
     "staging:check": "tsx scripts/staging.ts check",
     "erasure:export": "tsx scripts/erasure-ledger.ts export",
     "crypto:rebind": "tsx scripts/crypto-rebind.ts",
+    "keys:rotate:check": "tsx scripts/keys-rotate-check.ts",
     "crypto:rebind:check": "tsx scripts/crypto-rebind.ts --check",
     "erasure:replay": "tsx scripts/erasure-ledger.ts replay",
     "staging:document": "tsx scripts/staging.ts document",

@@ -1,4 +1,4 @@
-import { purposeKey } from "./keys";
+import { currentSigningKey, keyForVersion, splitVersioned } from "./keys";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { cookies, headers } from "next/headers";
 import type { Role } from "@prisma/client";
@@ -47,26 +47,27 @@ export interface SessionPayload {
   sid?: string;
 }
 
-function getSecret(): Buffer {
-  // Security wave 1: the session-signing key, derived for this purpose from AUTH_SECRET (src/lib/auth/keys.ts).
-  return purposeKey("session");
-}
-
-function sign(payload: string): string {
-  return createHmac("sha256", getSecret()).update(payload).digest("base64url");
+// Security wave 1: a session-signing key of its own (HKDF from the root). Security wave 2: versioned, so the previous
+// version still verifies during a rotation window (src/lib/auth/keys.ts); a cookie names its version (`.k<n>`, none: 0).
+function sign(payload: string, key: Buffer): string {
+  return createHmac("sha256", key).update(payload).digest("base64url");
 }
 
 function encode(session: SessionPayload): string {
   const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
-  const signature = sign(payload);
-  return `${payload}.${signature}`;
+  const k = currentSigningKey("session");
+  const signature = sign(payload, k.key);
+  return k.version ? `${payload}.${signature}.k${k.version}` : `${payload}.${signature}`;
 }
 
 function decode(token: string): SessionPayload | null {
-  const [payload, signature] = token.split(".");
-  if (!payload || !signature) return null;
+  const t = splitVersioned(token);
+  if (!t) return null;
+  const key = keyForVersion("session", t.version);
+  if (!key) return null;
+  const { body: payload, signature } = t;
 
-  const expected = sign(payload);
+  const expected = sign(payload, key);
   const a = Buffer.from(signature);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
@@ -91,7 +92,7 @@ export async function createSession(userId: string, role: Role, opts: { wardDevi
   const now = Date.now();
   const sid = randomBytes(32).toString("base64url");
   const ua = (await headers()).get("user-agent");
-  await prisma.userSession.create({ data: { userId, tokenHash: sessionTokenHash(sid), expiresAt: new Date(now + SESSION_TTL_MS), device: deviceLabel(ua), ...(opts.wardDeviceId ? { wardDeviceId: opts.wardDeviceId, viaWardDevice: true } : {}) } });
+  await prisma.userSession.create({ data: { userId, tokenHash: sessionTokenHash(sid), expiresAt: new Date(now + SESSION_TTL_MS), device: deviceLabel(ua), keyVersion: currentSigningKey("session").version, ...(opts.wardDeviceId ? { wardDeviceId: opts.wardDeviceId, viaWardDevice: true } : {}) } });
   const session: SessionPayload = {
     userId,
     role,

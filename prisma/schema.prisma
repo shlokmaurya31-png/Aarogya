@@ -167,6 +167,8 @@ model UserSession {
   wardDeviceId String?
   /// Security wave 2: signed in with the ward tablet's credential as the second factor: valid only with that credential.
   viaWardDevice Boolean  @default(false)
+  /// Security wave 2: the session-signing key version its cookie was signed with (npm run keys:rotate:check).
+  keyVersion    Int      @default(0)
 
   @@index([userId, revokedAt])
 }
