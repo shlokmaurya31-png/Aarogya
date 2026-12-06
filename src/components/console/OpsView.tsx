@@ -19,11 +19,10 @@ export const OPS_MEASURES: { key: keyof OpsSummary; label: string; unit?: "min" 
   { key: "labTatAvg", label: "Lab turnaround", unit: "min", band: "labTatP50", goodWhen: "down" }, { key: "radTatAvg", label: "Radiology turnaround", unit: "min", band: "radTatP50", goodWhen: "down" },
   { key: "criticalResults", label: "Critical results" }, { key: "criticalAckAvg", label: "Critical result acknowledgement", unit: "min", band: "criticalAckP50", goodWhen: "down" }, { key: "criticalOpen", label: "Critical results unacknowledged", goodWhen: "down" },
   { key: "dispensed", label: "Pharmacy dispensing" }, { key: "medRoundCompletion", label: "Medication-round completion", unit: "pct" },
-  { key: "billsRaised", label: "Bills raised" }, { key: "billsRaisedMinor", label: "Billed", unit: "inr" }, { key: "paymentsCollected", label: "Payments collected" }, { key: "collectedMinor", label: "Collected", unit: "inr" },
   { key: "preauthDecided", label: "Pre-auths decided" }, { key: "preauthApproved", label: "Pre-auth approval rate", unit: "pct" }, { key: "preauthTatAvg", label: "Pre-auth turnaround", unit: "min", goodWhen: "down" },
   { key: "appointments", label: "Appointments" }, { key: "noShowRate", label: "No-show rate", unit: "pct", goodWhen: "down" },
 ];
-const KPIS: (keyof OpsSummary)[] = ["opdVisits", "opdWaitAvg", "edArrivals", "edTriageAvg", "admissions", "bedOccupancy", "otUtilisation", "labTatAvg", "criticalAckAvg", "medRoundCompletion", "billsRaisedMinor", "noShowRate"];
+const KPIS: (keyof OpsSummary)[] = ["opdVisits", "opdWaitAvg", "edArrivals", "edTriageAvg", "admissions", "bedOccupancy", "otUtilisation", "labTatAvg", "criticalAckAvg", "medRoundCompletion", "noShowRate"];
 
 export function OpsKpis({ all, prev, hrefFor }: { all: OpsSummary; prev: OpsSummary; hrefFor?: (k: keyof OpsSummary) => string }) {
   return (

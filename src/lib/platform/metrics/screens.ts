@@ -121,11 +121,14 @@ export async function hospitalMetrics(organizationId: string, r: Range) {
   return { activity, activitySeries: await series("activity", r, f, { kind: "opdVisits" }), ai: await total("ai.requests", r, f), aiByMode: await breakdown("ai.requests", "mode", r, f), aiByFacility: await breakdown("ai.requests", "facilityId", r, f) };
 }
 
-export const EXPORTABLE = ["overview", "growth", "doctors", "records", "ai", ...CC_EXPORTS] as const;
+export const EXPORTABLE = ["overview", "growth", "doctors", "records", "ai", ...CC_EXPORTS, "revenue"] as const;
+/** Security wave 2: exports that need a capability beyond VIEW. */
+export const EXPORT_CAPABILITY: Partial<Record<(typeof EXPORTABLE)[number], "REVENUE">> = { revenue: "REVENUE" };
 export type ExportView = (typeof EXPORTABLE)[number];
 
 /** CSV rows for a view: every breakdown and series flattened (already suppressed). */
 export async function exportRows(view: ExportView, r: Range, f: Filters): Promise<string[][]> {
+  if (view === "revenue") return (await import("../revenue")).revenueCsvRows(r, f);
   if ((CC_EXPORTS as readonly string[]).includes(view)) return ccExportRows(view as (typeof CC_EXPORTS)[number], r, f);
   const data = view === "overview" ? await overviewData(r, f) : view === "growth" ? await growthData(r, f) : view === "doctors" ? await doctorsData(r, f) : view === "records" ? await recordsData(r, f) : await aiData(r, f);
   const out: string[][] = [["section", "key", "value", "sum"]];

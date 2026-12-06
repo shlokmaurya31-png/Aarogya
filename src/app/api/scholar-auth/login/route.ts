@@ -8,6 +8,9 @@ import { switchOn } from "@/lib/platform/switches";
 import { clearConsoleSignInFailures, recordConsoleSignInFailure } from "@/lib/platform/signIn";
 import { MFA_CHALLENGE_COOKIE, MFA_CHALLENGE_TTL_MS, MFA_ENROL_COOKIE, MFA_ENROL_TTL_MS, mintMfaChallenge } from "@/lib/auth/mfaChallenge";
 import { mfaRequirement, startMfaEnrolmentWindow } from "@/lib/auth/mfaPolicy";
+import { recordAuditEvent } from "@/lib/auth/audit";
+import { appPasskeyCount } from "@/lib/auth/staffPasskeys";
+import { WARD_DEVICE_COOKIE, wardDeviceFromCookie, wardFactorEligible } from "@/lib/auth/wardFactor";
 import { clientIp, rateLimit, resetRateLimit } from "@/lib/auth/rateLimit";
 import { clearSignInFailures, noteSignInFailure, signInLockedFor } from "@/lib/auth/signInLockout";
 import { recordFailedSignIn, type SignInFailure } from "@/lib/auth/failedSignIns";
@@ -51,14 +54,15 @@ export async function POST(req: NextRequest) {
     recordFailedSignIn(req.headers, { surface: onConsoleHost || u?.platformMember ? "CONSOLE" : "APP", reason, userId: u?.id ?? null });
   const ipLimit = await rateLimit(`login:ip:${clientIp(req.headers)}`, PER_IP, WINDOW_MS);
   if (!ipLimit.allowed) { await failed("RATE_LIMITED"); return tooMany(ipLimit.retryAfterMs); }
+  // Security wave 1: a growing lock after repeated wrong passwords, for every account type (keyed by email: an unknown
+  // email answers the same). Checked before the per-email limit, so Retry-After is the lock's real remaining time, not
+  // what is left of that limit's fixed window.
+  const lockedFor = await signInLockedFor(email);
+  if (lockedFor > 0) { await failed("RATE_LIMITED", await prisma.user.findUnique({ where: { email }, select: { id: true, platformMember: { select: { id: true } } } })); return tooMany(lockedFor); }
   const emailKey = `login:email:${email}`;
   const emailLimit = await rateLimit(emailKey, PER_EMAIL, WINDOW_MS);
   if (!emailLimit.allowed) { await failed("RATE_LIMITED", await prisma.user.findUnique({ where: { email }, select: { id: true, platformMember: { select: { id: true } } } })); return tooMany(emailLimit.retryAfterMs); }
 
-  // Security wave 1: a growing lock after repeated wrong passwords, for every account type (keyed by email: an unknown
-  // email answers the same).
-  const lockedFor = await signInLockedFor(email);
-  if (lockedFor > 0) { await failed("RATE_LIMITED"); return tooMany(lockedFor); }
   const user = await prisma.user.findUnique({ where: { email }, omit: { passwordHash: false }, include: { platformMember: { select: { id: true, lockedUntil: true, failedSignIns: true, failedWindowAt: true } } } });
   // Platform console: a console account locks for 30 minutes after 10 failed sign-ins in 30 minutes.
   const member = user?.platformMember;
@@ -82,15 +86,25 @@ export async function POST(req: NextRequest) {
   await clearSignInFailures(email);
   // OWASP ASVS V2.4 (RAG Phase 7b): a hash at older, weaker scrypt parameters is replaced now that the password is known.
   if (needsRehash(user.passwordHash)) await replacePasswordHash(user.id, await hashPassword(password));
-  // RAG Phase 7b (OWASP ASVS V2.7/V2.8): an account with an authenticator app gets no session yet: the code comes next.
-  if (user.mfaEnabledAt) {
-    const res = NextResponse.json({ mfaRequired: true });
+  // Security wave 2: on a registered ward tablet (its own credential), a nurse of its facility signs in with their
+  // password: the tablet is the second factor, and the session lives on that tablet only.
+  const tablet = await wardDeviceFromCookie(req.cookies.get(WARD_DEVICE_COOKIE)?.value);
+  if (tablet && (await wardFactorEligible(user, tablet))) {
+    await createSession(user.id, user.role, { wardDeviceId: tablet.id });
+    await recordAuditEvent("security.session.wardDeviceSignIn", user.id, { deviceId: tablet.id });
+    return NextResponse.json({ id: user.id, role: user.role, displayName: user.displayName, email: user.email, secondFactor: "WARD_DEVICE", lockAfterMinutes: 5 });
+  }
+  // RAG Phase 7b (OWASP ASVS V2.7/V2.8): an account with a second factor gets no session yet: the factor comes next
+  // (security wave 2: an authenticator code, a passkey, or a recovery code).
+  const passkeys = await appPasskeyCount(user.id);
+  if (user.mfaEnabledAt || passkeys > 0) {
+    const res = NextResponse.json({ mfaRequired: true, factors: [...(user.mfaEnabledAt ? ["totp"] : []), ...(passkeys ? ["passkey"] : []), "recovery"] });
     res.cookies.set(MFA_CHALLENGE_COOKIE, mintMfaChallenge(user.id), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/api/scholar-auth/mfa", maxAge: MFA_CHALLENGE_TTL_MS / 1000 });
     return res;
   }
   // Decision 2a: a role that must have an authenticator: 14 days from its first sign-in under the rule, then no session
   // until one is set up (an enrolment-only step instead).
-  const need = mfaRequirement(user);
+  const need = mfaRequirement({ ...user, passkeys });
   if (need.kind === "GRACE" && !user.mfaRequiredSince) await startMfaEnrolmentWindow(user.id);
   if (need.kind === "ENROL_NOW") {
     const res = NextResponse.json({ code: "MFA_ENROLMENT_REQUIRED", error: "Your role needs an authenticator app. Set one up to sign in.", enrolUrl: "/enrol-authenticator" }, { status: 403 });

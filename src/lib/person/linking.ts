@@ -1,4 +1,4 @@
-import { purposeKey } from "@/lib/auth/keys";
+import { acceptedSigningKeys, currentSigningKey } from "@/lib/auth/keys";
 import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { $Enums, type PatientLinkRequest, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -46,8 +46,9 @@ export function normalizePhone(raw: string): string {
 
 export const ABHA_LINKING_ENABLED = () => process.env.PERSON_ABHA_LINKING === "enabled";
 
-function codeHash(requestId: string, code: string): string {
-  return createHmac("sha256", purposeKey("linking")).update(`${requestId}:${code}`).digest("hex");
+// Security wave 2: hashed with the current linking key; checked against every accepted version (a rotation window).
+function codeHash(requestId: string, code: string, key: Buffer = currentSigningKey("linking").key): string {
+  return createHmac("sha256", key).update(`${requestId}:${code}`).digest("hex");
 }
 
 type PhoneFacts = { phone: string | null; phoneConfirmedAt: Date | null; phoneSetByStaffAt?: Date | null };
@@ -206,8 +207,8 @@ export async function verifyLinkCode(userId: string, code: string) {
     return { status: "IN_PERSON_REQUIRED" as const };
   }
   const expected = Buffer.from(r.otpHash);
-  const given = Buffer.from(codeHash(r.id, String(code ?? "").trim()));
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
+  const matches = acceptedSigningKeys("linking").some((k) => { const given = Buffer.from(codeHash(r.id, String(code ?? "").trim(), k.key)); return expected.length === given.length && timingSafeEqual(expected, given); });
+  if (!matches) {
     const attempts = r.otpAttempts + 1;
     if (attempts >= MAX_ATTEMPTS) {
       await prisma.patientLinkRequest.update({ where: { id: r.id }, data: { otpAttempts: attempts } });

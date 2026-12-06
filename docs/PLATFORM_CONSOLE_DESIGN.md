@@ -20,8 +20,10 @@
 |---|---|---|---|---|
 | PLATFORM_OWNER | everything the console shows | everything | yes | yes (two-person) |
 | PLATFORM_ADMIN | everything | everything except owners | yes | admins only (two-person) |
-| PLATFORM_SUPPORT | everything | support actions (patient account lock, unlock, resend verification, closure cancel or confirm; doctor verification decisions) | no | no |
-| PLATFORM_VIEWER | everything | nothing | no | no |
+| PLATFORM_SUPPORT | everything but Revenue | support actions (patient account lock, unlock, resend verification, closure cancel or confirm; doctor verification decisions) | no | no |
+| PLATFORM_VIEWER | everything but Revenue | nothing | no | no |
+
+- **Revenue (security wave 2).** A console capability, `REVENUE`, held by owners and admins only (`src/lib/platform/capabilities.ts`): Aarogya's subscription invoices and payments by month and organisation, and each hospital's bills raised and payments collected (rollup counts and sums, "<5" suppressed). Never a patient's bill or line item, and never a hospital billing permission: platform staff hold none (no reconciliation, tariffs or bill reads). Support and viewers get not-found on the screen and 403 on its export; hospital billing totals no longer appear on Operations, its export, the home tiles or the operations report. Gate d10 R1–R4.
 
 - **Mandatory MFA.** An authenticator app (TOTP, from RAG Phase 7b); no SMS. A console account without one can only enrol: every console route and API answers "enrol your authenticator first".
 - **Sessions.** At most 12 hours, ended after 30 minutes idle (the Phase 7b session rows), and revocable from the Security screen.

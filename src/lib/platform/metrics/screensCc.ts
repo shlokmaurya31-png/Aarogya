@@ -11,7 +11,9 @@ import { showCount, SUPPRESSED, type Shown } from "./suppress";
  *   - medians and 90th percentiles are the band they fall in, from the band breakdown.
  */
 type Row = { metric: string; day: Date; dims: Record<string, string>; value: bigint; sum: bigint | null };
-export const OPS_METRICS = ["ops.opd.visits", "ops.opd.wait", "ops.ed.arrivals", "ops.ed.toTriage", "ops.ed.toDoctor", "ops.admissions", "ops.discharges", "ops.beds", "ops.ot", "ops.lab.tat", "ops.rad.tat", "ops.critical.ack", "ops.pharmacy.dispensed", "ops.medRound", "ops.billing.raised", "ops.billing.collected", "ops.preauth", "ops.noShow"] as const;
+/** Security wave 2: hospital billing totals are revenue, shown only with the console REVENUE capability (revenue.ts). */
+export const REVENUE_OPS_METRICS = ["ops.billing.raised", "ops.billing.collected"] as const;
+export const OPS_METRICS = ["ops.opd.visits", "ops.opd.wait", "ops.ed.arrivals", "ops.ed.toTriage", "ops.ed.toDoctor", "ops.admissions", "ops.discharges", "ops.beds", "ops.ot", "ops.lab.tat", "ops.rad.tat", "ops.critical.ack", "ops.pharmacy.dispensed", "ops.medRound", "ops.preauth", "ops.noShow"] as const;
 
 async function load(metrics: readonly string[], from: Date, to: Date, f: Filters): Promise<Row[]> {
   const rows = (await prisma.platformMetricDaily.findMany({ where: { metric: { in: [...metrics] }, day: { gte: from, lte: to } }, select: { metric: true, day: true, dims: true, value: true, sum: true } })) as unknown as Row[];
@@ -42,7 +44,6 @@ export interface OpsSummary {
   otUtilisation: Shown | null; otCases: Shown; labTatAvg: Shown | null; labTatP50: string | null; radTatAvg: Shown | null; radTatP50: string | null;
   criticalResults: Shown; criticalOpen: Shown; criticalAckP50: string | null; criticalAckAvg: Shown | null;
   dispensed: Shown; medRoundCompletion: Shown | null; dosesDue: Shown;
-  billsRaised: Shown; billsRaisedMinor: Shown; paymentsCollected: Shown; collectedMinor: Shown;
   preauthDecided: Shown; preauthApproved: Shown | null; preauthTatAvg: Shown | null; appointments: Shown; noShowRate: Shown | null;
 }
 
@@ -79,8 +80,6 @@ function summarise(rows: Row[], key: string, label: string): OpsSummary {
     radTatAvg: avg(g("ops.rad.tat").s, g("ops.rad.tat").v), radTatP50: bandAt(g("ops.rad.tat").bands, 0.5),
     criticalResults: showCount(crit.v), criticalOpen: showCount(crit.by.open ?? 0), criticalAckP50: bandAt(critBands, 0.5), criticalAckAvg: avg(crit.s, critAck),
     dispensed: showCount(g("ops.pharmacy.dispensed").v), medRoundCompletion: pct(med.by.GIVEN ?? 0, dosesDue), dosesDue: showCount(dosesDue),
-    billsRaised: showCount(g("ops.billing.raised").v), billsRaisedMinor: money(g("ops.billing.raised").s, g("ops.billing.raised").v),
-    paymentsCollected: showCount(g("ops.billing.collected").v), collectedMinor: money(g("ops.billing.collected").s, g("ops.billing.collected").v),
     preauthDecided: showCount(pre.v), preauthApproved: pct(pre.by.APPROVED ?? 0, pre.v), preauthTatAvg: avg(pre.s, pre.v),
     appointments: showCount(appts), noShowRate: pct(ns.by.NO_SHOW ?? 0, appts),
   };
@@ -118,4 +117,21 @@ export async function patientPlatformData(r: Range, f: Filters) {
     sharesCreated, sharesByKind, sharesEnded, consents, consentCats, proxies, scan, dsr, uploads, confirmed, bookings, households, signups,
     confirmationRate: uploads.raw >= 5 && confirmed.raw >= 5 ? Math.round((confirmed.raw / uploads.raw) * 1000) / 10 : uploads.raw ? SUPPRESSED : null,
   };
+}
+
+/** Security wave 2: hospital billing totals per organisation (or per facility of one), counts and sums only, "<5"
+ *  suppressed. Read by the Revenue screen and its export, which need the console REVENUE capability. */
+export interface HospitalBilling { key: string; label: string; billsRaised: Shown; billedMinor: Shown; paymentsCollected: Shown; collectedMinor: Shown }
+export async function hospitalBillingData(r: Range, f: Filters, by: "organizationId" | "facilityId" = "organizationId") {
+  const cur = await load(REVENUE_OPS_METRICS, r.from, r.to, f);
+  const keys = [...new Set(cur.map((x) => x.dims[by]).filter(Boolean))];
+  const names = by === "organizationId"
+    ? new Map((await prisma.organization.findMany({ where: { id: { in: keys } }, select: { id: true, name: true } })).map((o) => [o.id, o.name]))
+    : new Map((await prisma.facility.findMany({ where: { id: { in: keys } }, select: { id: true, name: true } })).map((o) => [o.id, o.name]));
+  const one = (rows: Row[], key: string, label: string): HospitalBilling => {
+    const t = (m: string) => rows.filter((x) => x.metric === m).reduce((a, x) => ({ v: a.v + Number(x.value), s: a.s + Number(x.sum ?? 0) }), { v: 0, s: 0 });
+    const raised = t("ops.billing.raised"), paid = t("ops.billing.collected");
+    return { key, label, billsRaised: showCount(raised.v), billedMinor: money(raised.s, raised.v), paymentsCollected: showCount(paid.v), collectedMinor: money(paid.s, paid.v) };
+  };
+  return { all: one(cur, "all", "All"), rows: keys.map((k) => one(cur.filter((x) => x.dims[by] === k), k, names.get(k) ?? k)).sort((a, b) => a.label.localeCompare(b.label)) };
 }

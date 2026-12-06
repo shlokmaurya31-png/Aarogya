@@ -13,6 +13,7 @@ import { ConsoleError, consoleMembers, may, otherApprovers, type ConsoleActor } 
 import { consoleEvent, writeAuditRow, type ConsoleActionRecord, type ConsoleOutcome } from "./audit";
 import { emitDomainEvent } from "@/lib/events/emit";
 import { verifyStepUp } from "./passkeys";
+import { executeMfaReset } from "@/lib/auth/mfaReset";
 
 
 // The action's audit row and its event, in the same transaction (a private helper, so the emit rule sees the emit).
@@ -46,13 +47,15 @@ export const DANGEROUS_KINDS = [
   "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "AI_RESUME", "FACILITY_TIME_ZONE",
   // Console 2: an announcement to every hospital; a feature flag marked dangerous turned on for a hospital.
   "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS",
+  // Security wave 2: reset a hospital staff member's second factor (the platform path; hospitals use two admins).
+  "STAFF_MFA_RESET",
 ] as const;
 export type DangerousKind = (typeof DANGEROUS_KINDS)[number];
 /** Command centre §16.2: the kinds that, with a single owner, need a passkey, a fresh code and the 1-hour wait. */
 export const SINGLE_OWNER_GUARDED: ReadonlySet<DangerousKind> = new Set<DangerousKind>([
   "REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON",
   "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "AI_RESUME",
-  "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED",
+  "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "STAFF_MFA_RESET",
 ]);
 /** Command centre §16.2: the single-owner wait (replacing the 24 hours of §4.3). */
 export const SINGLE_OWNER_WAIT_MS = 3600_000;
@@ -74,6 +77,7 @@ function validate(kind: DangerousKind, p: P): P {
       return { userId: str(p, "userId"), role };
     }
     case "MEMBER_REMOVE_PRIVILEGED": return { memberId: str(p, "memberId") };
+    case "STAFF_MFA_RESET": return { userId: str(p, "userId") };
     case "ANNOUNCE_ALL": return { announcementId: str(p, "announcementId") };
     case "FLAG_ON_DANGEROUS": return { flagKey: str(p, "flagKey"), organizationId: str(p, "organizationId") };
     case "FACILITY_TIME_ZONE": {
@@ -120,6 +124,11 @@ async function execute(kind: DangerousKind, p: P, by: { userId: string; role: Pl
       break;
     }
     case "ANNOUNCE_ALL": await sendAnnouncement(by, String(p.announcementId), true); break;
+    case "STAFF_MFA_RESET": {
+      const pending = await prisma.platformPendingAction.findUnique({ where: { id }, select: { requestedByUserId: true } });
+      await executeMfaReset(String(p.userId), { via: "PLATFORM", requestedBy: pending?.requestedByUserId ?? by.userId, approvedBy: by.userId, requestId: id });
+      break;
+    }
     case "FLAG_ON_DANGEROUS": await setFlag(by, String(p.flagKey), String(p.organizationId), true, true); break;
     case "LANGUAGE_ON": await setLanguageSwitch({ userId: by.userId }, { language: p.language, enabled: true, evaluationId: p.evaluationId, reason: `platform console action ${id}` }); break;
     case "CLINICAL_SIGNOFF_RECORD": await recordClinicalSignOff({ userId: by.userId }, { advisorName: p.advisorName, reference: p.reference, signedOffAt: p.signedOffAt }); break;

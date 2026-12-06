@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/lib/net/outbound";
 import { logError } from "@/lib/safeLog";
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -53,7 +54,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
   }
 
   try {
-    const res = await fetch("https://api.resend.com/emails", {
+    const res = await outboundFetch("RESEND", "https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,

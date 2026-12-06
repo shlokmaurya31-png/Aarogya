@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { NAV, crumbsOf, screenOf, GO_KEYS } from "@/lib/platform/nav";
+import type { PlatformRole } from "@prisma/client";
+import { navFor, crumbsOf, screenOf, GO_KEYS } from "@/lib/platform/nav";
 import { CommandPalette } from "./CommandPalette";
 import { NotificationBell, type Notice } from "./NotificationBell";
 
@@ -75,7 +76,7 @@ export function Shell({ me, prefs, notices, views, demoAlert, children }: {
           <ul>{favs.map((f) => <li key={f.href}><Link href={f.href} title={f.label} aria-current={pathname === f.href ? "page" : undefined} className="block truncate rounded-md px-2 py-1.5 text-cc-ink-2 hover:bg-cc-surface aria-[current=page]:bg-cc-accent-tint aria-[current=page]:text-cc-accent">★ <span className={collapsed ? "sr-only" : ""}>{f.label}</span></Link></li>)}</ul>
         </div>
       ) : null}
-      {NAV.map((a) => (
+      {navFor(me.role as PlatformRole).map((a) => (
         <div key={a.area}>
           <p className={`px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-cc-ink-3 ${collapsed ? "sr-only" : ""}`}>{a.area}</p>
           <ul>
@@ -142,7 +143,7 @@ export function Shell({ me, prefs, notices, views, demoAlert, children }: {
           {children}
         </main>
       </div>
-      <CommandPalette open={palette} onClose={() => setPalette(false)} favourites={favs} recent={prefs.recent} views={views} onFavourite={toggleFav} />
+      <CommandPalette role={me.role as PlatformRole} open={palette} onClose={() => setPalette(false)} favourites={favs} recent={prefs.recent} views={views} onFavourite={toggleFav} />
       {help ? (
         <div role="dialog" aria-label="Keyboard shortcuts" className="fixed bottom-4 right-4 z-40 max-w-sm rounded-lg border border-cc-line bg-cc-surface p-4 text-xs text-cc-ink shadow-xl">
           <p className="mb-2 font-semibold">Keyboard shortcuts</p>

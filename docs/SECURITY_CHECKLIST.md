@@ -55,9 +55,9 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | V2.2.3 | Notify the user after authentication-detail changes | Pass | An email after a password change or reset, an authenticator added or removed, a session ended (`src/lib/auth/credentialNotice.ts`); no secret in it; `verify-postgres-auth-asvs` A6. New-device sign-in alerts are a recorded improvement |
 | V2.3.1–V2.3.3 | Initial passwords random, single-use, expiring | Pass | Password reset tokens (`src/lib/auth/passwordReset.ts`) |
 | V2.4.1–V2.4.5 | Credential storage with an approved KDF and parameters | Pass | scrypt N=2^15, r=8, p=3 (OWASP's minimum equivalent), a 128-bit salt, a 512-bit key, parameters written into each hash; older hashes replaced at the next sign-in (`src/lib/auth/password.ts`); `passwordPolicy.test.ts`, `verify-postgres-auth-asvs` A2 |
-| V2.5.1–V2.5.7 | Recovery doesn't reveal the password; no secret questions | Pass | `src/app/api/scholar-auth/password/forgot/route.ts` (rate-limited, no account enumeration) |
-| V2.7, V2.8 | Out-of-band and one-time verifiers (as MFA) | Pass | An authenticator app (TOTP, RFC 6238) as a second sign-in factor: a code once per step, ±1 step drift, rate-limited, the secret encrypted at rest and shown once, removal needs password and code (`src/lib/auth/totp.ts`, `/api/scholar-auth/mfa`, `/api/account/mfa`); `totp.test.ts` (RFC vectors), `verify-postgres-auth-asvs` A5. Not yet required for any role (a policy decision); step-up still uses sign-in recency |
-| V2.9 | Cryptographic authenticators | N/A | None used |
+| V2.5.1–V2.5.7 | Recovery doesn't reveal the password; no secret questions | Pass | `src/app/api/scholar-auth/password/forgot/route.ts` (rate-limited, no account enumeration) Security wave 2: one-use recovery codes for the second factor (shown once, HMACs only), and an admin-assisted reset needing two hospital admins or the platform's guarded path (`verify-postgres-mfa-all-readers` A3, A4). |
+| V2.7, V2.8 | Out-of-band and one-time verifiers (as MFA) | Pass | An authenticator app (TOTP, RFC 6238) as a second sign-in factor: a code once per step, ±1 step drift, rate-limited, the secret encrypted at rest and shown once, removal needs password and code (`src/lib/auth/totp.ts`, `/api/scholar-auth/mfa`, `/api/account/mfa`); `totp.test.ts` (RFC vectors), `verify-postgres-auth-asvs` A5. Not yet required for any role (a policy decision); step-up still uses sign-in recency Security wave 2: required for every role that can read patient records (computed from the permission table), with passkeys as an alternative and a registered ward tablet as the factor on that tablet only (`verify-postgres-mfa-all-readers` A1, A2, A5). |
+| V2.9 | Cryptographic authenticators | Pass | Security wave 2: passkeys and security keys (WebAuthn, user verification required, one-use challenges, sign-counter clone check) for staff sign-in and console owners (`src/lib/auth/staffPasskeys.ts`, `src/lib/platform/passkeys.ts`; `verify-postgres-mfa-all-readers` A2, `verify-postgres-single-owner`) |
 | V2.10.1–V2.10.4 | Service authentication: no default or hard-coded credentials | Pass | Secret scan of the tree and history (`npm run security:secrets`, CI) |
 
 ## V3 Session management
@@ -79,7 +79,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
 | V4.1.1–V4.1.5 | Enforced server-side; least privilege; deny by default | Pass | Corrected 2026-12-04 (security wave 1): platform administrators held clinical read permissions. They hold none now and are refused at facility resolution (`CLINICAL_READ_PERMISSIONS`, `src/lib/auth/permissions.ts`, `tenantContext.ts`; `verify-postgres-platform-admin-clinical`); a platform read of one record goes only through audited, time-boxed break-glass (`verify-postgres-platform-break-glass`). Database: row-level security on every table, deny by default (`verify-postgres-public-api-roles`). `src/lib/rag/access.ts`; `verify-postgres-rag-leaks`, `verify-postgres-person-leaks`, `verify-postgres-proxy-leaks` |
-| V4.2.1 | Protection against IDOR | Pass | Corrected 2026-12-04 (security wave 1): household and consent codes accepted unlimited guesses. Now 5 wrong tries void a code, plus per-person and per-address limits (`verify-postgres-household-code-attempts` H1–H5). Person-level reads through the resolver; leak gates; mutation score 16/16 (`docs/MUTATION_REPORT.md`) |
+| V4.2.1 | Protection against IDOR | Pass | Corrected 2026-12-04 (security wave 1): household and consent codes accepted unlimited guesses. Now 5 wrong tries void a code, plus per-person and per-address limits (`verify-postgres-household-code-attempts` H1–H5). Person-level reads through the resolver; leak gates; mutation score 16/16 (`docs/MUTATION_REPORT.md`) Security wave 2: every patient route is swept with another person's objects (`verify-postgres-patient-route-sweep`), every hospital route by the tenancy sweep, and `routeCoverage.test.ts` places every route family. |
 | V4.2.2 | CSRF protection | Pass | SameSite=Lax session cookie; JSON-only state-changing APIs |
 | V4.3.1–V4.3.3 | Administrative interfaces need extra protection | Pass | Platform-only permissions (`platform:*`, `isPlatformAdmin`); audited (`verify-postgres-ai-languages` G6) |
 
@@ -98,9 +98,9 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
 | V6.1.1–V6.1.3 | Regulated data encrypted at rest | Pass | AI question and answer text AES-256-GCM (`src/lib/rag/textCrypto.ts`); insurance card numbers encrypted; no full Aadhaar stored |
-| V6.2.1–V6.2.8 | Approved algorithms, random IVs, no ECB | Pass | AES-256-GCM with random IVs (`textCrypto.ts`) |
+| V6.2.1–V6.2.8 | Approved algorithms, random IVs, no ECB | Pass | AES-256-GCM with random IVs and a fixed 16-byte tag; security wave 2: every encrypted field bound to its row (table, column, id) as associated data, with a resumable re-binding tool (`src/lib/crypto/field.ts`; `verify-postgres-field-aad` F1–F4) |
 | V6.3.1–V6.3.3 | Secure random numbers | Pass | `node:crypto` randomBytes / randomUUID |
-| V6.4.1–V6.4.2 | Secrets management; keys not in code | Pass | Corrected 2026-12-04 (security wave 1): a test billing provider's built-in secret could be reached in production, and the Scan and Share QR secret fell back to a constant. Test providers are refused in production (`verify-postgres-billing-test-providers`); `SCAN_SHARE_QR_SECRET` is required (`qrSecret.test.ts`); one HKDF-derived key per purpose and a separate `STORAGE_SIGNING_KEY` (`src/lib/auth/keys.ts`, `keys.test.ts`). Environment only; secret scan (CI). KMS-held keys: pre-launch checklist |
+| V6.4.1–V6.4.2 | Secrets management; keys not in code | Pass | Corrected 2026-12-04 (security wave 1): a test billing provider's built-in secret could be reached in production, and the Scan and Share QR secret fell back to a constant. Test providers are refused in production (`verify-postgres-billing-test-providers`); `SCAN_SHARE_QR_SECRET` is required (`qrSecret.test.ts`); one HKDF-derived key per purpose and a separate `STORAGE_SIGNING_KEY` (`src/lib/auth/keys.ts`, `keys.test.ts`). Environment only; secret scan (CI). KMS-held keys: pre-launch checklist Security wave 2: signing keys versioned with a rotation window and `npm run keys:rotate:check` (`verify-postgres-key-rotation`). |
 
 ## V7 Error handling and logging
 
@@ -119,7 +119,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | V8.1.1 | No sensitive data in server caches | **Fail** | See the fails table |
 | V8.1.2–V8.1.6 | Cached data protected; minimum data; backups | Pass | AI caches hold no text (`verify-postgres-ai-cache` C2); no patient-data cache (C1) |
 | V8.2.1–V8.2.3 | Client side: no sensitive data in browser storage after sign-out | Pass | `e2e/cache-privacy.spec.ts`, `verify-postgres-cache-privacy` |
-| V8.3.1–V8.3.8 | Sensitive data out of URLs; consent; deletion; retention | Pass | Corrected 2026-12-04 (security wave 1): failed object deletions were ignored and a restore could bring erased accounts back. Erased objects are now queued, retried and alerted; a deletion ledger re-applies erasures after a restore (`verify-postgres-erasure-ledger` L1–L3; `docs/BACKUP_AND_RECOVERY.md` §5a). The person's consents; account closure and its 30-day grace (`verify-postgres-ai-retention` R1–R8); AI text retention (`verify-postgres-ai-ask`) |
+| V8.3.1–V8.3.8 | Sensitive data out of URLs; consent; deletion; retention | Pass | Corrected 2026-12-04 (security wave 1): failed object deletions were ignored and a restore could bring erased accounts back. Erased objects are now queued, retried and alerted; a deletion ledger re-applies erasures after a restore (`verify-postgres-erasure-ledger` L1–L3; `docs/BACKUP_AND_RECOVERY.md` §5a). The person's consents; account closure and its 30-day grace (`verify-postgres-ai-retention` R1–R8); AI text retention (`verify-postgres-ai-ask`) Security wave 2: the erasure-ledger export holds no personal data and a real test restore replays it (`verify-postgres-erasure-restore`). |
 
 ## V9 Communication
 
@@ -132,7 +132,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
-| V10.2.1–V10.2.6 | No back doors, time bombs or phone-home code | Pass | Code review; dependency audit (CI) |
+| V10.2.1–V10.2.6 | No back doors, time bombs or phone-home code | Pass | Code review; dependency audit (CI) Security wave 2: semgrep, gitleaks over the full history and osv-scanner in CI, every finding triaged (`security/static-waivers.json`). |
 | V10.3.1 | Auto-updates signed and secure | N/A | No auto-update mechanism |
 | V10.3.2 | Integrity of third-party components | **Fail** | See the fails table |
 | V10.3.3 | Protection from subdomain takeover | N/A | No custom subdomains configured by the application |
@@ -153,7 +153,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | V12.4.1 | Files stored outside the web root | Pass | The storage adapter |
 | V12.4.2 | Malware scan of uploads | **Fail** | See the fails table |
 | V12.5.1–V12.5.2 | The web tier serves only allowed file types | Pass | Next.js static assets only |
-| V12.6.1 | SSRF: allow-list of outbound destinations | Pass | Fixed provider endpoints; no user-supplied URLs fetched |
+| V12.6.1 | SSRF: allow-list of outbound destinations | Pass | Corrected 2026-12-04 (security wave 2): the interoperability base URL was configurable with no host check. Every server-side request now goes through one helper: https only, an allow-list per integration, DNS answers checked against private, loopback, link-local and metadata ranges, no redirects; the control plane refuses an internal base URL (`src/lib/net/outbound.ts`; `outbound.test.ts`, `verify-postgres-outbound-addresses` O1–O4) |
 
 ## V13 API and web services
 
@@ -168,7 +168,7 @@ Every fail left **must be fixed before real patient data** (`docs/PRE_LAUNCH_CHE
 | ASVS | Requirement | Status | Evidence |
 |---|---|---|---|
 | V14.1.1–V14.1.5 | Repeatable, secure build and deploy | Pass | CI (`.github/workflows/ci.yml`): tests, build, migration drift |
-| V14.2.1–V14.2.3 | Components up to date; unused components removed | Pass | `npm run security:audit` in CI (0 critical; Next.js 16.4.6, pdf.js 6, sharp 0.35) |
+| V14.2.1–V14.2.3 | Components up to date; unused components removed | Pass | `npm run security:audit` in CI (0 critical; Next.js 16.4.6, pdf.js 6, sharp 0.35) Security wave 2: osv-scanner on the lockfile in CI; effect and tar lifted to their fixed versions by npm overrides. |
 | V14.2.4 | No component with known high vulnerabilities | **Fail** | See the fails table |
 | V14.3.1–V14.3.3 | No debug modes, framework versions or stack traces exposed | Pass | Generic errors (`withApiErrors`); production build |
 | V14.4.1–V14.4.7 | HTTP security headers: content type, CSP, X-Content-Type-Options, Referrer-Policy, frame-ancestors, HSTS | Pass | `src/proxy.ts`, `next.config.ts`; `verify-postgres-http-security-headers` H1–H4. Recorded (RAG Phase 7b): `style-src` keeps `'unsafe-inline'`; removing it is not contained: framer-motion renders initial state as `style` attributes in server HTML (24 files), recharts draws SVG with `style` attributes, and 25 literal `style` props across 14 files. The contained next step is `style-src-elem 'self' 'nonce-…'` with `style-src-attr 'unsafe-inline'` (owner: engineering lead, 2027-02-15) |

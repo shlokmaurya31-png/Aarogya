@@ -1,7 +1,9 @@
 "use client";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { PlatformRole } from "@prisma/client";
 import { ALL_SCREENS } from "@/lib/platform/nav";
+import { may } from "@/lib/platform/capabilities";
 
 /**
  * Command centre §17.4: the command palette (Ctrl/Cmd-K, or /). Jump to any screen, hospital, facility, doctor,
@@ -11,7 +13,7 @@ import { ALL_SCREENS } from "@/lib/platform/nav";
  */
 type Item = { id: string; kind: string; title: string; hint?: string; run: () => void };
 
-export function CommandPalette({ open, onClose, favourites, recent, views = [], onFavourite }: { open: boolean; onClose: () => void; favourites: { href: string; label: string }[]; recent: { href: string; label: string }[]; views?: { id: string; name: string; path: string }[]; onFavourite: () => void }) {
+export function CommandPalette({ role, open, onClose, favourites, recent, views = [], onFavourite }: { role?: PlatformRole; open: boolean; onClose: () => void; favourites: { href: string; label: string }[]; recent: { href: string; label: string }[]; views?: { id: string; name: string; path: string }[]; onFavourite: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const [q, setQ] = useState("");
@@ -51,7 +53,7 @@ export function CommandPalette({ open, onClose, favourites, recent, views = [], 
       { id: "a:keys", kind: "setting", title: "Security keys (passkeys)", run: go("/console/settings/keys") },
       { id: "a:pause-ai", kind: "setting", title: "Pause AI or turn on maintenance (opens Switches)", run: go("/console/switches") },
     ].filter((i) => match(`${i.title} ${i.hint ?? ""}`));
-    const screens: Item[] = ALL_SCREENS.filter((s) => match(`${s.label} ${s.area} ${s.keywords ?? ""}`)).map((s) => ({ id: `s:${s.href}`, kind: "screen", title: s.label, hint: s.area, run: go(s.href) }));
+    const screens: Item[] = ALL_SCREENS.filter((s) => (!s.cap || (role && may(role, s.cap))) && match(`${s.label} ${s.area} ${s.keywords ?? ""}`)).map((s) => ({ id: `s:${s.href}`, kind: "screen", title: s.label, hint: s.area, run: go(s.href) }));
     const favs: Item[] = favourites.filter((f) => match(f.label)).map((f) => ({ id: `f:${f.href}`, kind: "favourite", title: f.label, run: go(f.href) }));
     const recents: Item[] = needle ? [] : recent.filter((r) => r.href !== pathname).slice(0, 5).map((r) => ({ id: `r:${r.href}`, kind: "recent", title: r.label, run: go(r.href) }));
     const saved: Item[] = views.filter((v) => match(v.name)).map((v) => ({ id: `v:${v.id}`, kind: "saved view", title: v.name, run: go(v.path) }));
