@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.13.0"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "node scripts/require-node.mjs && prisma generate && next build",
     "postinstall": "prisma generate",
     "start": "next start",
     "db:up": "docker compose up -d --wait db",
@@ -16,14 +16,14 @@
     "db:psql": "docker compose exec db psql -U aarogya -d aarogya",
     "db:fresh": "prisma migrate reset --force --skip-seed && npm run db:seed",
     "setup": "npm ci && node scripts/setup-env.mjs && npm run db:up && npm run db:fresh",
-    "lint": "eslint",
+    "lint": "node scripts/require-node.mjs && eslint",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
-    "test": "vitest run",
-    "verify:all": "tsx scripts/verify-all.ts",
-    "verify:isolated": "tsx scripts/verify-all.ts --fresh-each",
+    "test": "node scripts/require-node.mjs && vitest run",
+    "verify:all": "node scripts/require-node.mjs && tsx scripts/verify-all.ts",
+    "verify:isolated": "node scripts/require-node.mjs && tsx scripts/verify-all.ts --fresh-each",
     "docs:events": "tsx scripts/generate-event-catalogue.ts",
     "docs:notification-review": "tsx scripts/notification-review.ts",
     "identity:migrate": "tsx scripts/identity-migrate.ts",
@@ -58,8 +58,8 @@
     "bench:rag:tokens": "tsx scripts/bench-rag-tokens.ts",
     "security:audit": "tsx scripts/check-npm-audit.ts",
     "security:secrets": "tsx scripts/scan-secrets.ts",
-    "e2e:smoke": "tsx scripts/e2e-smoke.ts",
-    "e2e": "tsx scripts/e2e-smoke.ts",
+    "e2e:smoke": "node scripts/require-node.mjs && tsx scripts/e2e-smoke.ts",
+    "e2e": "node scripts/require-node.mjs && tsx scripts/e2e-smoke.ts",
     "perf:seed": "tsx scripts/perf-gate.ts --fresh --seed-only",
     "perf:gate": "tsx scripts/perf-gate.ts",
     "perf:load": "tsx scripts/perf-load.ts",
@@ -121,6 +121,6 @@
   },
   "overrides": {
     "effect": "^3.22.6",
-    "tar": "^7.5.24"
+    "tar": "^8.1.3"
   }
 }
