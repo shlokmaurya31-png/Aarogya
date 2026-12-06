@@ -2,6 +2,7 @@
 
 - **Status:** Product direction, set 2026-10-17. Designs follow from it, phase by phase (see *Build order*); no feature here is built until its design is approved.
 - **Designs so far:** `docs/PERSON_IDENTITY_DESIGN.md` (Phase 0), `docs/DOCUMENT_PIPELINE_DESIGN.md` (4a), `docs/RAG_DESIGN.md` (4b).
+- **Clinic first (2026-12-06):** go to market in Delhi with small clinics, independent doctors, labs and patients; the Hospital OS is parked. Plan and audit: `docs/CLINIC_FIRST_PLAN.md`. Designs: `docs/PROVIDER_MODEL_DESIGN.md`, `docs/CLINIC_DESIGN.md`, `docs/LAB_DESIGN.md`, `docs/PATIENT_EXPERIENCE_DESIGN.md`, `docs/MESSAGING_DESIGN.md`.
 
 ## Vision
 
