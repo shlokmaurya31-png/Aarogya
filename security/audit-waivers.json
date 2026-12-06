@@ -11,20 +11,6 @@
       "reason": "Prisma 6's CLI configuration loader (deepmerge-ts stack exhaustion; effect's ReDoS is fixed by an npm override to effect 3.22.6) runs only at build and migration time on our own configuration, never on request input; the query engine is unaffected. The fix is Prisma 7, a major migration (new client generation and configuration), planned separately.",
       "owner": "Engineering lead",
       "reviewBy": "2027-03-01"
-    },
-    {
-      "package": "tar",
-      "severity": "high",
-      "reason": "Only through @capacitor/cli (the mobile app's build tool, which pins tar 7): it extracts Capacitor's own templates at build time on a developer's machine, never input from users or patients, and the running app doesn't load it. The fix is tar 8.0.2+, a major version Capacitor's CLI doesn't support yet; take it when Capacitor does.",
-      "owner": "Engineering lead",
-      "reviewBy": "2027-01-31"
-    },
-    {
-      "package": "@capacitor/cli",
-      "severity": "high",
-      "reason": "The same tar advisories as the tar waiver, reported against @capacitor/cli because an npm override lifts its pinned tar to 7.5.24 (the 7.x fix for one of them). Build tool only; the rest need tar 8, which Capacitor's CLI doesn't support yet.",
-      "owner": "Engineering lead",
-      "reviewBy": "2027-01-31"
     }
   ]
 }
