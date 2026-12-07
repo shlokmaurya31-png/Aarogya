@@ -790,7 +790,7 @@ export type AuditEventType =
   | "abdm.pullRequested" | "abdm.pullDecided" | "abdm.pullRevoked" | "abdm.recordDeleted"
   | "reminder.created" | "reminder.stopped" | "patient.prescriptionDownloaded"
   // Labs.
-  | "lab.setUp" | "lab.staffAdded" | "lab.requisitionCreated" | "lab.booked" | "lab.accepted" | "lab.addressesViewed" | "lab.released";
+  | "lab.setUp" | "lab.staffAdded" | "lab.requisitionCreated" | "lab.booked" | "lab.accepted" | "lab.addressesViewed" | "lab.released" | "patient.labReportDownloaded";
 
 export interface AuditEventContext {
   facilityId?: string;

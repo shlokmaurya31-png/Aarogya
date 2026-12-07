@@ -13,6 +13,7 @@ import { recordActiveLink } from "@/lib/person/person";
 import { requireOwnedPerson } from "@/lib/person/access";
 import { requireProxy } from "@/lib/household/grants";
 import { logProxy } from "@/lib/household/proxy";
+import { getStorageAdapter } from "@/lib/storage";
 import { createOrderEnvelope } from "@/lib/hospital/orderEnvelope";
 import { syncOrderStatus } from "@/lib/hospital/orderEnvelope";
 import { accessionSpecimen } from "@/lib/hospital/specimenLifecycle";
@@ -200,6 +201,7 @@ export async function myLabBookings(userId: string, memberPersonId?: string | nu
     personId = memberPersonId;
   }
   const rows = await prisma.labBooking.findMany({ where: { personId }, orderBy: { createdAt: "desc" }, take: 50 });
+  const withReport = new Set((await prisma.labAccession.findMany({ where: { bookingId: { in: rows.filter((r) => r.status === "REPORTED").map((r) => r.id) }, documentId: { not: null } }, select: { bookingId: true } })).map((x) => x.bookingId));
   // A doctor's orders still to be booked: the lab named, the tests, the doctor; never the visit's notes.
   const reqs = await prisma.labRequisition.findMany({ where: { personId, status: "REQUESTED" }, orderBy: { createdAt: "desc" }, take: 20 });
   const open = reqs.filter((r) => !rows.some((b) => b.requisitionId === r.id && (b.status === "REQUESTED" || b.status === "ACCEPTED")));
@@ -207,8 +209,30 @@ export async function myLabBookings(userId: string, memberPersonId?: string | nu
   const doctors = await prisma.hospitalStaffProfile.findMany({ where: { id: { in: open.map((r) => r.orderingStaffId) } }, select: { id: true, user: { select: { displayName: true } } } });
   return {
     orders: open.map((r) => ({ requisitionId: r.id, labFacilityId: r.labFacilityId, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", doctor: doctors.find((d) => d.id === r.orderingStaffId)?.user.displayName ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), totalMinor: (r.tests as unknown as Test[]).reduce((n, t) => n + (t.priceMinor ?? 0), 0) })),
-    bookings: rows.map((r) => ({ id: r.id, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), slotStart: r.slotStart.toISOString(), homeCollection: r.homeCollection, status: r.status, forDoctorsOrder: !!r.requisitionId })),
+    bookings: rows.map((r) => ({ id: r.id, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), slotStart: r.slotStart.toISOString(), homeCollection: r.homeCollection, status: r.status, forDoctorsOrder: !!r.requisitionId, reportReady: withReport.has(r.id) })),
   };
+}
+
+/** The signed report of a reported booking, for the person or a proxy with VIEW and LABS (logged in the member's access
+ *  log). A short-lived link; never by WhatsApp or SMS. */
+export async function myLabReport(userId: string, bookingId: string, memberPersonId?: string | null) {
+  const own = await requireOwnedPerson(userId);
+  let personId = own;
+  let proxy: Awaited<ReturnType<typeof requireProxy>> | null = null;
+  if (memberPersonId && memberPersonId !== own) {
+    proxy = await requireProxy(userId, memberPersonId, "VIEW");
+    if (!proxy.categories.includes("LABS")) throw new NotFoundError();
+    personId = memberPersonId;
+  }
+  const b = await prisma.labBooking.findUnique({ where: { id: bookingId }, select: { id: true, personId: true, status: true } });
+  if (!b || b.personId !== personId || b.status !== "REPORTED") throw new NotFoundError();
+  const acc = await prisma.labAccession.findUnique({ where: { bookingId: b.id }, select: { documentId: true, patientId: true } });
+  const doc = acc?.documentId ? await prisma.clinicalDocument.findUnique({ where: { id: acc.documentId }, select: { id: true, patientId: true, status: true, storageRef: true } }) : null;
+  if (!doc || doc.patientId !== acc!.patientId || doc.status !== "CURRENT" || !doc.storageRef) throw new NotFoundError();
+  if (proxy) await logProxy(proxy, userId, "DOWNLOAD_LAB_REPORT", { bookingId: b.id });
+  await recordAuditEvent("patient.labReportDownloaded", userId, { bookingId: b.id, proxy: !!proxy });
+  const { url } = await getStorageAdapter().signedDownloadUrl(doc.storageRef, 300);
+  return { downloadUrl: url };
 }
 
 export async function cancelLabBooking(userId: string, bookingId: string) {

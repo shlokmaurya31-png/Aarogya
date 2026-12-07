@@ -27,7 +27,7 @@ const en = {
   "book.title": "Book a lab test", "book.for": "For", "book.me": "Me", "book.lab": "Lab", "book.tests": "Tests", "book.when": "Date and time",
   "book.home": "Collect the sample at home", "book.address": "Address for the visit", "book.pincode": "Pincode", "book.total": "Total {amount}, paid to the lab",
   "book.submit": "Book", "book.done": "Booked. The lab will confirm.", "book.mine": "Your bookings", "book.none": "No bookings yet.", "book.cancel": "Cancel",
-  "book.reportNote": "When the report is ready it appears in your reports, and we let you know.", "book.pincodeSearch": "Your pincode",
+  "book.reportNote": "When the report is ready, open it from your bookings below. We let you know.", "book.openReport": "Open the report", "book.pincodeSearch": "Your pincode",
   "book.fromDoctor": "{doctor} ordered these tests at {lab}", "book.bookThis": "Choose a time",
   "alert.title": "Critical lab result", "alert.open": "A lab has released a critical value for your patient: open the visit",
 } as const;

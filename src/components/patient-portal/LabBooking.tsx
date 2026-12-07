@@ -6,11 +6,11 @@ import { api, Btn, Field, Note, Panel, Pick, TextIn, rupees } from "@/components
 /**
  * Labs — a person books a lab test for themselves, or for a family member who gave them BOOK (docs/LAB_DESIGN.md §3).
  * The price is the lab's own, paid to the lab (never through Aarogya). Home collection only where the lab collects;
- * the address is sealed and deleted 30 days after the visit. The report arrives in their reports when verified.
+ * the address is sealed and deleted 30 days after the visit. Once verified, the report opens from the booking.
  */
 interface Member { personId: string; name: string; permissions: string[]; categories: string[] }
 interface Lab { facilityId: string; name: string; city: string | null; nabl: boolean; homeCollection: boolean; tests: { id: string; name: string; priceMinor: number }[] }
-interface Booking { id: string; lab: string; tests: string[]; slotStart: string; homeCollection: boolean; status: string }
+interface Booking { id: string; lab: string; tests: string[]; slotStart: string; homeCollection: boolean; status: string; reportReady?: boolean }
 interface Order { requisitionId: string; labFacilityId: string; lab: string; doctor: string; tests: string[]; totalMinor: number }
 
 const SLOTS = Array.from({ length: 25 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
@@ -20,18 +20,20 @@ export function LabBookingScreen() {
   const { t, lang, dir } = useLabT();
   const [members, setMembers] = useState<Member[]>([]);
   const [labs, setLabs] = useState<Lab[]>([]);
-  const [mine, setMine] = useState<Booking[] | null>(null);
+  const [loaded, setLoaded] = useState<{ who: string; rows: Booking[] } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [order, setOrder] = useState<Order | null>(null);
   const [f, setF] = useState({ forWhom: "", pincode: "", lab: "", day: tomorrow(), time: "09:00", home: false, address: "" });
   const [picked, setPicked] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const loadMine = useCallback((who: string) => api<{ bookings: Booking[]; orders: Order[] }>(`/api/patient/lab-bookings${who ? `?memberPersonId=${encodeURIComponent(who)}` : ""}`).then((r) => { setMine(r.bookings); setOrders(r.orders); }).catch(() => setMine([])), []);
+  const loadMine = useCallback((who: string) => api<{ bookings: Booking[]; orders: Order[] }>(`/api/patient/lab-bookings${who ? `?memberPersonId=${encodeURIComponent(who)}` : ""}`).then((r) => { setLoaded({ who, rows: r.bookings }); setOrders(r.orders); }).catch(() => setLoaded({ who, rows: [] })), []);
   useEffect(() => {
     api<{ members: Member[] }>("/api/patient/person/home").then((h) => setMembers(h.members.filter((m) => m.permissions.includes("BOOK")))).catch(() => undefined);
   }, []);
   useEffect(() => { void loadMine(f.forWhom); }, [f.forWhom, loadMine]);
+  // Only the chosen person's list: while another person's is still showing, nothing in it can be opened for this one.
+  const mine = loaded && loaded.who === f.forWhom ? loaded.rows : null;
   useEffect(() => {
     const pin = /^\d{6}$/.test(f.pincode) ? `?pincode=${f.pincode}` : "";
     api<{ labs: Lab[] }>(`/api/patient/labs${pin}`).then((r) => setLabs(r.labs)).catch(() => undefined);
@@ -122,6 +124,7 @@ export function LabBookingScreen() {
             <li key={b.id} className="flex flex-wrap items-center gap-2 py-2 text-[14px]" data-testid="my-lab-booking">
               <span className="flex-1">{b.lab} · {when(b.slotStart)} · {b.tests.join(", ")}</span>
               <span data-testid="booking-status">{t(`status.${b.status}` as LabKey)}</span>
+              {b.reportReady ? <Btn tone="plain" data-testid="open-report" onClick={() => void api<{ downloadUrl: string }>(`/api/patient/lab-bookings/${b.id}/report${f.forWhom ? `?memberPersonId=${encodeURIComponent(f.forWhom)}` : ""}`).then((r) => window.open(r.downloadUrl, "_blank", "noopener")).catch((x) => setMsg({ tone: "error", text: x.message }))}>{t("book.openReport")}</Btn> : null}
               {b.status === "REQUESTED" ? <Btn tone="plain" onClick={() => void api(`/api/patient/lab-bookings/${b.id}`, { method: "DELETE" }).then(() => loadMine(f.forWhom)).catch((x) => setMsg({ tone: "error", text: x.message }))}>{t("book.cancel")}</Btn> : null}
             </li>
           ))}

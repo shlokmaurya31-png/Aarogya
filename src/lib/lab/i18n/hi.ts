@@ -108,7 +108,7 @@ const d: Record<LabKey, string> = {
   "book.mine": "आपकी बुकिंग",
   "book.none": "अभी कोई बुकिंग नहीं।",
   "book.cancel": "रद्द करें",
-  "book.reportNote": "रिपोर्ट तैयार होने पर आपकी रिपोर्ट में दिखेगी, और हम आपको बताएँगे।",
+  "book.reportNote": "रिपोर्ट तैयार होने पर नीचे अपनी बुकिंग से खोलें। हम आपको बताएँगे।", "book.openReport": "रिपोर्ट खोलें",
   "book.pincodeSearch": "आपका पिन कोड",
   "book.fromDoctor": "{doctor} ने {lab} में ये जाँचें लिखीं",
   "book.bookThis": "समय चुनें",

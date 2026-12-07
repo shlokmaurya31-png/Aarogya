@@ -9,7 +9,7 @@ import hi from "../src/lib/lab/i18n/hi";
  *   1. a doctor sets up a lab (timed), adds a technician; a clinic doctor orders a test from that lab and prints the
  *      requisition; the patient books a home collection for it; the lab accepts, the phlebotomist collects at home,
  *      the bench receives and enters a critical value, the pathologist verifies and releases and records the call;
- *      the report lands with the patient (their reports, "new for you") and with the doctor (the visit's results,
+ *      the report lands with the patient (it opens from the booking; "new for you") and with the doctor (the visit's results,
  *      marked critical, and the critical alert on their Today board);
  *   2. in Hindi, a patient books a lab test for their parent (as their proxy, with BOOK), and receives the report
  *      (the booking shows it ready; the parent's record shows the result);
@@ -18,6 +18,21 @@ import hi from "../src/lib/lab/i18n/hi";
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SETUP_BUDGET_MS = 10 * 60_000;
 const setLanguage = (page: Page, code: string) => page.evaluate((c) => localStorage.setItem("aarogya-language", JSON.stringify({ state: { language: c }, version: 0 })), code);
+
+/** A print button opens the PDF in a new tab: check the link it opens is a PDF (fetched with the same session; a popup's
+ *  own load can finish before a listener attaches), then close the tab. */
+async function printsPdf(page: Page, click: () => Promise<void>, api: RegExp) {
+  const answered = page.waitForResponse((r) => api.test(new URL(r.url()).pathname));
+  const popup = page.waitForEvent("popup");
+  await click();
+  const [r, tab] = await Promise.all([answered, popup]);
+  expect(r.status()).toBe(200);
+  const { downloadUrl } = (await r.json()) as { downloadUrl: string };
+  const pdf = await page.request.get(downloadUrl);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"] ?? "").toContain("pdf");
+  await tab.close();
+}
 
 async function as(browser: Browser, email: string, url: string, password: string) {
   const ctx = await browser.newContext();
@@ -46,6 +61,7 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   await expect(path.getByRole("heading", { name: "Waiting for you" })).toBeVisible();
   const setupMs = Date.now() - t0;
   test.info().annotations.push({ type: "timed", description: `lab set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})` });
+  console.log(`TIMED lab set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})`);
   expect(setupMs).toBeLessThan(SETUP_BUDGET_MS);
   const tech = hospitalStep<{ email: string }>("lab-tech", pathologist.email);
 
@@ -58,9 +74,7 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   await order.getByTestId("lab-send").click();
   await expect(order.getByText("Sent to the lab.")).toBeVisible();
   await expect(order.getByTestId("lab-req-status")).toHaveText("Waiting for the lab");
-  const [print] = await Promise.all([doc.waitForEvent("popup"), order.getByRole("button", { name: "Print the requisition" }).click()]);
-  await print.waitForLoadState();
-  await print.close();
+  await printsPdf(doc, () => order.getByRole("button", { name: "Print the requisition" }).click(), /^\/api\/clinic\/lab-orders\/[^/]+\/print$/);
 
   // 3. The patient books a home collection for the doctor's order.
   const pat = await as(browser, f.patient.email, "/patient/labs", f.password);
@@ -97,9 +111,7 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   await path.getByTestId("acc-release").click();
   await expect(path.getByText("Report released.")).toBeVisible();
   await expect(path.getByTestId("acc-critical")).toBeVisible();
-  const [report] = await Promise.all([path.waitForEvent("popup"), path.getByTestId("acc-print").click()]);
-  await report.waitForLoadState();
-  await report.close();
+  await printsPdf(path, () => path.getByTestId("acc-print").click(), /^\/api\/lab\/accessions\/[^/]+\/pdf$/);
   await path.getByTestId("acc-call-doctor").click();
   await expect(path.getByText("Call recorded.")).toBeVisible();
   hospitalStep("drain");
@@ -112,11 +124,11 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   await expect(doc.getByTestId("lab-critical-result")).toContainText("452");
   await expect(doc.getByTestId("lab-req-status")).toHaveText("Report ready");
 
-  // …and with the patient: the booking shows it ready, the report is in their reports, and it's new for them.
+  // …and with the patient: the booking shows it ready, the signed report opens from it, and it's new for them.
   await pat.goto("/patient/labs");
-  await expect(pat.getByTestId("my-lab-booking").first().getByTestId("booking-status")).toHaveText("Report ready");
-  await pat.goto("/patient/reports");
-  await expect(pat.getByText(labName).first()).toBeVisible();
+  const mineRow = pat.getByTestId("my-lab-booking").filter({ hasText: labName }).first();
+  await expect(mineRow.getByTestId("booking-status")).toHaveText("Report ready");
+  await printsPdf(pat, () => mineRow.getByTestId("open-report").click(), /^\/api\/patient\/lab-bookings\/[^/]+\/report$/);
   await pat.goto("/patient");
   await expect(pat.getByTestId("new-card").filter({ hasText: "Your lab report is ready" }).first()).toBeVisible();
 });
@@ -143,7 +155,12 @@ test("labs: in Hindi, a patient books a lab test for their parent and receives t
   const b = hospitalStep<{ bookingId: string }>("lab-latest-booking", parent.personId);
   hospitalStep("lab-bench", b.bookingId);
   await page.reload();
-  await expect(page.getByTestId("my-lab-booking").first().getByTestId("booking-status")).toHaveText(hi["status.REPORTED"]);
+  // After a reload the screen shows the person's own bookings: choose the parent again.
+  await page.getByTestId("book-for").selectOption({ label: parent.name });
+  const parentRow = page.getByTestId("my-lab-booking").filter({ hasText: lab.name }).first();
+  await expect(parentRow.getByTestId("booking-status")).toHaveText(hi["status.REPORTED"]);
+  // The proxy opens the parent's signed report (logged in the parent's access log; checked in lab-core).
+  await printsPdf(page, () => parentRow.getByRole("button", { name: hi["book.openReport"] }).click(), /^\/api\/patient\/lab-bookings\/[^/]+\/report$/);
   const rec = await page.request.get(`/api/patient/members/${parent.personId}/record`);
   expect(rec.status()).toBe(200);
   expect(await rec.text()).toContain("12.4");

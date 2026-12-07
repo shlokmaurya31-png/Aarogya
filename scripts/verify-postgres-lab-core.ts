@@ -22,7 +22,7 @@ process.env.SMS_PROVIDER = "outbox";
 process.env.WHATSAPP_PROVIDER = "mock";
 import { prisma } from "../src/lib/db";
 import { setUpLab, labCatalogue, publicLabs } from "../src/lib/lab/setup";
-import { orderLabTests, visitRequisitions, labInbox, acceptRequisition, bookLabTest, acceptBooking, declineRequisition, myLabBookings } from "../src/lib/lab/orders";
+import { orderLabTests, visitRequisitions, labInbox, acceptRequisition, bookLabTest, acceptBooking, declineRequisition, myLabBookings, myLabReport } from "../src/lib/lab/orders";
 import { accessionView, markCollected, receiveSamples, enterLabResults, releaseAccession, recordCriticalCall, myCollectionsToday, purgeCollectionAddresses, labDashboard } from "../src/lib/lab/results";
 import { openAddress } from "../src/lib/lab/address";
 import { registerWalkIn } from "../src/lib/clinic/queue";
@@ -177,6 +177,15 @@ async function main() {
   const crit = await prisma.personNotification.findFirst({ where: { personId: parent.personId, kind: "LAB_CRITICAL" } });
   report("LC7: the parent is told to see a doctor today, with no value", !!crit && !`${crit.title} ${crit.body}`.includes("480"));
   report("LC7: the booking is REPORTED and the report is ready", (await prisma.labBooking.findUniqueOrThrow({ where: { id: bk.id } })).status === "REPORTED" && !!(await prisma.personNotification.findFirst({ where: { personId: parent.personId, kind: "LAB_REPORT_READY" } })));
+  // The report opens from the booking: the parent, or their proxy (VIEW + LABS, logged); never someone else.
+  const proxyReads = await prisma.personAccessLogEntry.count({ where: { personId: parent.personId, kind: "PROXY_ACTION", detail: { path: ["action"], equals: "DOWNLOAD_LAB_REPORT" } } });
+  const own = await myLabReport(parent.userId, bk.id);
+  const viaProxy = await myLabReport(childP.userId, bk.id, parent.personId);
+  report("LC7: the report opens from the booking, for the parent and for their proxy (the proxy's read logged)", own.downloadUrl.length > 0 && viaProxy.downloadUrl.length > 0
+    && (await prisma.personAccessLogEntry.count({ where: { personId: parent.personId, kind: "PROXY_ACTION", detail: { path: ["action"], equals: "DOWNLOAD_LAB_REPORT" } } })) === proxyReads + 1);
+  const outsider = await sharer();
+  report("LC7: someone else can't open it; nor before it's reported", (await notFound(myLabReport(outsider.userId, bk.id))) && (await notFound(myLabReport(outsider.userId, bk.id, parent.personId))) && (await notFound(myLabReport(parent.userId, otherBk.id))));
+  report("LC7: the bookings list says the report is ready", (await myLabBookings(parent.userId)).bookings.some((b) => b.id === bk.id && b.reportReady));
 
   // LC9 — the doctor's order, collected at home: the patient books a slot for the requisition; accepting the booking
   // accepts the requisition (one accession, source REQUISITION, both linked).
