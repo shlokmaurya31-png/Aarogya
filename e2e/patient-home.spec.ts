@@ -16,6 +16,8 @@ const setLanguage = (page: Page, code: string) => page.evaluate((c) => localStor
 test("patient experience: in Hindi, a parent's prescription, a reminder for it, and today's dose", async ({ page }) => {
   const f = fixture();
   const parent = hospitalStep<{ name: string; personId: string }>("px-parent");
+  // Its own client address: the suite shares one, and sign-ins are limited per address (30 in 15 minutes).
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.41.${Math.floor(Math.random() * 200)}.${Math.floor(Math.random() * 250) + 1}` });
   await signIn(page, "/patient/login", f.patient.email, f.password);
   await page.waitForURL((u) => u.pathname === "/patient");
   await setLanguage(page, "hi");
@@ -45,6 +47,8 @@ test("patient experience: in Hindi, a parent's prescription, a reminder for it, 
 
 test("patient experience: the new screens pass axe, Hindi and Urdu (right to left)", async ({ page }) => {
   const f = fixture();
+  // Its own client address: the suite shares one, and sign-ins are limited per address (30 in 15 minutes).
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.41.${Math.floor(Math.random() * 200)}.${Math.floor(Math.random() * 250) + 1}` });
   await signIn(page, "/patient/login", f.patient.email, f.password);
   await page.waitForURL((u) => u.pathname === "/patient");
   for (const code of ["hi", "ur"]) {

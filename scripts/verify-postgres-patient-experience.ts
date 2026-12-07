@@ -153,7 +153,7 @@ async function main() {
   report("PX4h: ExternalRecordsReceived and the ABDM_RECORDS_ARRIVED notice", (await eventCount(pull.id, "ExternalRecordsReceived")) === 1 && !!(await prisma.personNotification.findUnique({ where: { dedupeKey: `ABDM_RECORDS_ARRIVED:${pull.id}` } })));
   report("PX4i: a stranger sees none and can't delete one", !(await myExternalRecords(X.userId)).records.length && (await notFound(deleteExternalRecord(X.userId, mine[0].id))));
   const evs = await prisma.domainEventOutbox.findMany({ where: { aggregateId: pull.id } });
-  report("PX4j: no ABHA address, name or record text in any of its events", evs.length >= 3 && !evs.some((e) => JSON.stringify(e.payload).match(new RegExp(`px${tag}|Metformin|HbA1c|${A.phone}`, "i"))));
+  report("PX4j: no ABHA address, name or record text in any of its events", evs.length >= 3 && !evs.some((e) => JSON.stringify(e.payload).match(new RegExp([`px${tag}`, "Metformin", "HbA1c", A.phone].map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "i"))));
 
   const scope = (categories: string[]): ShareScope => ({ ref: "px", shareId: null, sessionId: null, via: "SHARE_CODE", legacy: false, personId: A.personId, subjectPatientId: A.patientId, patientIds: [A.patientId], facilityIds: [c.facilityId], categories: categories as never, sensitive: [], recordedFrom: null, recordedTo: null, expiresAt: null } as ShareScope);
   const without = await shareHistory(scope(["PRESCRIPTIONS", "LABS", "UPLOADS"]));
