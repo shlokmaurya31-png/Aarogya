@@ -24,6 +24,14 @@ export const STAFF_MOBILE_SCREENS: { name: string; path: string }[] = [
   { name: "clinic settings", path: "/clinic/settings" },
 ];
 
+/** The lab's screens on a phone (measured by perf:mobile as the lab's pathologist). */
+export const LAB_MOBILE_SCREENS: { name: string; path: string }[] = [
+  { name: "lab work", path: "/lab" },
+  { name: "lab home visits", path: "/lab/visits" },
+  { name: "lab tests and team", path: "/lab/settings" },
+  { name: "lab dashboard", path: "/lab/dashboard" },
+];
+
 /** The screen has drawn its heading and finished loading its data. */
 export async function screenReady(page: Page, timeout?: number) {
   const main = page.locator("main#main");

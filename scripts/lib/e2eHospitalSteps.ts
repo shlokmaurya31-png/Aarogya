@@ -159,9 +159,11 @@ async function main() {
     case "lab-ensure": {
       // Labs: a lab to book at (the family journey's), set up through the real service; its name returned.
       const name = `Family Lab ${run}`;
-      const d = await clinicDoctor(await platformVerifier(), { name: `Dr. Family Path ${run}` });
+      const passwordHash = (await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { passwordHash: true } })).passwordHash;
+      const d = await clinicDoctor(await platformVerifier(), { name: `Dr. Family Path ${run}`, passwordHash });
       await setUpLab(d.userId, { name, addressLines: ["4 Hauz Khas Market"], city: "New Delhi", pincode: "110016", homePincodes: ["110016"] });
-      return out({ name });
+      // The pathologist signs in with the fixture password (perf:mobile measures the lab screens as them).
+      return out({ name, email: d.email });
     }
     case "lab-bench": {
       // Labs: the lab runs a booking through the bench (its own journey is lab.spec): accept, collect, receive, enter
