@@ -72,7 +72,7 @@ export function PatientHome() {
           {home.billing.status === "UNAVAILABLE" ? (
             <Unavailable label="Billing" />
           ) : home.billing.data.outstandingMinor > 0 ? (
-            <p className="text-[13px]">{rupees(home.billing.data.outstandingMinor)} due across {home.billing.data.invoiceCount} bill(s). <Link href="/patient/billing" className="text-cyan">View</Link></p>
+            <p className="text-[13px]">{rupees(home.billing.data.outstandingMinor)} due across {home.billing.data.invoiceCount} bill(s). <Link href="/patient/billing" className="text-cyan underline underline-offset-2">View</Link></p>
           ) : (
             <Empty>Nothing due right now.</Empty>
           )}
