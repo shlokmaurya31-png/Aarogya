@@ -12,7 +12,7 @@ import { Pill, FlaskConical, TriangleAlert, Scan, FileText, Upload, Stethoscope,
  */
 const CATEGORY_LABEL: Record<string, string> = {
   PRESCRIPTIONS: "Prescriptions", LABS: "Labs", IMAGING: "Imaging", DISCHARGE_SUMMARIES: "Discharge summaries", UPLOADS: "Patient uploads",
-  CONDITIONS: "Conditions", VITALS: "Vitals", CLINICAL_NOTES: "Clinical notes",
+  CONDITIONS: "Conditions", VITALS: "Vitals", CLINICAL_NOTES: "Clinical notes", ABDM: "Records from other hospitals (ABDM)",
 };
 
 export interface SharedRecordData {
@@ -26,7 +26,10 @@ export interface SharedRecordData {
   vitals?: { id: string; hr: number | null; sbp: number | null; dbp: number | null; rr: number | null; spo2: number | null; tempC: number | null; recordedAt: string }[];
   clinicalNotes?: { id: string; type: string; content: unknown; signedAt: string }[];
   uploads?: { documents: { id: string; title: string; uploadedAt: string }[]; entries: { id: string; text: string; date: string }[] };
+  /** Patient experience: records the patient pulled from a hospital through ABDM (only when they ticked it). */
+  abdm?: { id: string; title: string; hipName: string; recordedAt: string; entries: unknown }[];
 }
+const abdmEntries = (e: unknown): string => (Array.isArray(e) ? e.map((x) => [x?.display, x?.value, x?.unit, x?.text].filter((v) => typeof v === "string").join(" ")).join(" · ") : "");
 
 const noteText = (c: unknown): string => (typeof c === "string" ? c : c && typeof c === "object" ? Object.values(c).filter((v) => typeof v === "string").join(" · ") : "");
 const vitalsText = (v: NonNullable<SharedRecordData["vitals"]>[number]) =>
@@ -147,6 +150,13 @@ export function SharedRecordSections({ data, shareRef }: { data: SharedRecordDat
                 ) : <p className="text-text-tertiary">Documents: {data.uploads.documents.map((d) => d.title).join(", ")}</p>)}
               </div>
             ) : none("Nothing uploaded in what was shared.")}
+          </Section>
+        )}
+        {data.abdm && (
+          <Section icon={<Upload />} title="From other hospitals, through ABDM (as received)" count={data.abdm.length}>
+            {data.abdm.length ? (
+              <ul className="space-y-1.5 text-[12.5px] text-text-secondary">{data.abdm.map((r) => <li key={r.id}><span className="font-medium text-text-primary">{r.title}</span> · {r.hipName} · {day(r.recordedAt)}<br />{abdmEntries(r.entries).slice(0, 400)}</li>)}</ul>
+            ) : none("No ABDM records in what was shared.")}
           </Section>
         )}
       </div>

@@ -785,7 +785,10 @@ export type AuditEventType =
   | "messaging.preferenceChanged"
   | "messaging.facilityConsentRecorded"
   | "messaging.linkOpened"
-  | "messaging.linkRefused";
+  | "messaging.linkRefused"
+  // Patient experience.
+  | "abdm.pullRequested" | "abdm.pullDecided" | "abdm.pullRevoked" | "abdm.recordDeleted"
+  | "reminder.created" | "reminder.stopped" | "patient.prescriptionDownloaded";
 
 export interface AuditEventContext {
   facilityId?: string;

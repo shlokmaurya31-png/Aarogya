@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertCircle, CalendarDays, FileText, Receipt } from "lucide-react";
 import { Card, SectionTitle, Empty, Unavailable, usePatientData, formatDateTime, rupees } from "./ui";
 import { SharingChoice } from "./SharingChoice";
+import { PersonHomeCards } from "./PersonExperience";
 
 type SectionState<T> = { status: "OK"; data: T } | { status: "UNAVAILABLE" };
 interface HomeData {
@@ -28,6 +29,8 @@ export function PatientHome() {
         <h1 className="text-[20px] font-semibold">Hello, {home.patientName}</h1>
         <p className="text-[13px] text-text-secondary">Here is what is happening with your care.</p>
       </div>
+
+      {home.isSelf && <PersonHomeCards />}
 
       {home.isSelf && <SharingChoice />}
 

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { EventContract } from "./types";
 import { PERSON_SOURCES, PERSON_LINK_METHODS } from "@/lib/person/vocab";
+/** Patient experience: the ABDM health-information types a person may pull, and a pull's states. */
+export const ABDM_HI_TYPES = ["PRESCRIPTION", "DIAGNOSTIC_REPORT", "DISCHARGE_SUMMARY", "OP_CONSULTATION"] as const;
+export const ABDM_PULL_STATUSES = ["REQUESTED", "GRANTED", "DENIED", "FETCHED", "FAILED", "REVOKED", "EXPIRED"] as const;
 
 /**
  * Phase D6 — the event catalogue (in-code schema registry).
@@ -41,7 +44,7 @@ const shareKind = z.enum(["CODE", "REQUEST"]);
 const shareKindV2 = z.enum(["CODE", "REQUEST", "BOOKING"]);
 const shareStatus = z.enum(["PENDING", "ACTIVE", "ENDED", "EXPIRED", "REVOKED"]);
 // Widened in v1 before the 4c events ever shipped to main (PR #7 unmerged): no consumer has seen v1.
-const shareCategory = z.enum(["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "UPLOADS", "CONDITIONS", "VITALS", "CLINICAL_NOTES"]);
+const shareCategory = z.enum(["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "UPLOADS", "CONDITIONS", "VITALS", "CLINICAL_NOTES", "ABDM"]);
 const sharePurpose = z.enum(["CONSULTATION", "SECOND_OPINION", "FOLLOW_UP", "REFERRAL", "OTHER"]);
 const shareEndReason = z.enum(["VISIT_ENDED", "EXPIRED", "PATIENT_ENDED", "REVOKE_ALL", "PERSON_CLOSED"]);
 const shareEndReasonV2 = z.enum(["VISIT_ENDED", "EXPIRED", "PATIENT_ENDED", "REVOKE_ALL", "PERSON_CLOSED", "APPOINTMENT_CANCELLED"]);
@@ -1713,7 +1716,7 @@ export const EVENT_CONTRACTS: EventContract[] = [
   contract({
     type: "PersonNotificationQueued", version: 3, aggregateType: "PERSON_NOTIFICATION", scope: "PERSON",
     sensitivity: "SENSITIVE", producer: "person notifications (the access-summary, coming-of-age and check-in sweeps; the person-notifier; patient-insurance-notify)",
-    payload: z.object({ notificationId: id, personId: id, kind: z.enum(["ACCESS_SUMMARY", "BREAK_GLASS_ACCESS", "ACCESS_REQUESTED", "COMING_OF_AGE", "CHECKIN_OPEN", "INSURANCE_UPDATE", "DOCUMENTS_REQUESTED", "BILL_READY", "APPOINTMENT_TIME_ZONE_CHANGED", "PRESCRIPTION_READY"]) }).strict(),
+    payload: z.object({ notificationId: id, personId: id, kind: z.enum(["ACCESS_SUMMARY", "BREAK_GLASS_ACCESS", "ACCESS_REQUESTED", "COMING_OF_AGE", "CHECKIN_OPEN", "INSURANCE_UPDATE", "DOCUMENTS_REQUESTED", "BILL_READY", "APPOINTMENT_TIME_ZONE_CHANGED", "PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "REMINDER_DUE"]) }).strict(),
   }),
   contract({
     type: "InsuranceCardChanged", version: 1, aggregateType: "INSURANCE_CARD", scope: "PERSON",
@@ -2224,6 +2227,42 @@ export const EVENT_CONTRACTS: EventContract[] = [
     type: "MessageLinkOpened", version: 1, aggregateType: "MESSAGE_LINK_TOKEN", scope: "FACILITY",
     sensitivity: "INTERNAL", producer: "messaging (openMessageLink: a short-lived link opened its one prescription)",
     payload: z.object({ linkId: id, documentId: id, opens: z.number().int().min(1).max(3) }).strict(),
+  }),
+  // Patient experience (docs/PATIENT_EXPERIENCE_DESIGN.md §9): person-scoped, ids and closed codes only.
+  contract({
+    type: "AbdmPullRequested", version: 1, aggregateType: "ABDM_PULL", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the person asks a hospital for their records through ABDM; the mock consent manager)",
+    payload: z.object({ pullId: id, personId: id, hipId: z.string().regex(/^[A-Za-z0-9_.-]{2,64}$/), hiTypes: z.array(z.enum(ABDM_HI_TYPES)).min(1), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
+  }),
+  contract({
+    type: "AbdmPullChanged", version: 1, aggregateType: "ABDM_PULL", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the consent is granted, denied, revoked or expires; the records are fetched or the fetch failed)",
+    payload: z.object({ pullId: id, personId: id, from: z.enum(ABDM_PULL_STATUSES), to: z.enum(ABDM_PULL_STATUSES) }).strict(),
+  }),
+  contract({
+    type: "ExternalRecordsReceived", version: 1, aggregateType: "ABDM_PULL", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (records arrive from the hospital through ABDM: person-owned, labelled, read-only)",
+    payload: z.object({ pullId: id, personId: id, count: z.number().int().min(0), hiTypes: z.array(z.enum(ABDM_HI_TYPES)) }).strict(),
+  }),
+  contract({
+    type: "ExternalRecordDeleted", version: 1, aggregateType: "EXTERNAL_RECORD", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the person deletes a record that came through ABDM)",
+    payload: z.object({ recordId: id, personId: id, pullId: id }).strict(),
+  }),
+  contract({
+    type: "ReminderPlanChanged", version: 1, aggregateType: "REMINDER_PLAN", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (a reminder turned on, changed, stopped, or ended with the course)",
+    payload: z.object({ planId: id, personId: id, recipientPersonId: id, kind: z.enum(["MEDICINE", "FOLLOW_UP"]), action: z.enum(["CREATED", "CHANGED", "STOPPED", "ENDED"]) }).strict(),
+  }),
+  contract({
+    type: "ReminderDue", version: 1, aggregateType: "REMINDER_PLAN", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the reminder sweep: a dose time came; at most one per plan per dose time; never in quiet hours)",
+    payload: z.object({ planId: id, doseId: id, personId: id, channel: z.enum(["APP", "WHATSAPP", "SMS"]) }).strict(),
+  }),
+  contract({
+    type: "ReminderDoseMarked", version: 1, aggregateType: "REMINDER_PLAN", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the person marks a dose taken or skipped; a missed dose is never chased)",
+    payload: z.object({ planId: id, doseId: id, personId: id, to: z.enum(["TAKEN", "SKIPPED"]) }).strict(),
   }),
 ];
 

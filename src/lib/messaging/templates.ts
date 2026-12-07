@@ -7,7 +7,7 @@ import type { LanguageCode } from "@/lib/i18nShell";
  * (a link to Aarogya, a 6-digit code, a time). No variable can carry a medicine, test, value, diagnosis, specialty or
  * facility type: the unit test refuses one that could. The sender's name is a prefix the patient opts into.
  */
-export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED";
+export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE";
 export type VarKind = "link" | "code";
 export interface TemplateDef {
   version: number;
@@ -19,6 +19,23 @@ export interface TemplateDef {
 }
 
 export const TEMPLATES: Record<TemplateId, TemplateDef> = {
+  // Patient experience: a medicine reminder the person turned on. Never the medicine's name (a lock screen shows it).
+  REMINDER_DUE: {
+    version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "Reminder: it's time for your medicine. Mark it in Aarogya: {link}",
+      hi: "याद दिलाना: आपकी दवा का समय हो गया है। Aarogya में दर्ज करें: {link}",
+      bn: "মনে করিয়ে দেওয়া: আপনার ওষুধের সময় হয়েছে। Aarogya-তে চিহ্নিত করুন: {link}",
+      mr: "आठवण: तुमच्या औषधाची वेळ झाली आहे. Aarogya मध्ये नोंदवा: {link}",
+      te: "గుర్తుచేత: మీ మందు వేసుకునే సమయం అయింది. Aarogyaలో గుర్తించండి: {link}",
+      ta: "நினைவூட்டல்: உங்கள் மருந்து நேரம் ஆகிவிட்டது. Aarogya-வில் குறிக்கவும்: {link}",
+      gu: "યાદ અપાવવું: તમારી દવાનો સમય થઈ ગયો છે. Aarogya માં નોંધો: {link}",
+      ur: "یاد دہانی: آپ کی دوا کا وقت ہو گیا ہے۔ Aarogya میں درج کریں: {link}",
+      kn: "ನೆನಪು: ನಿಮ್ಮ ಔಷಧಿಯ ಸಮಯವಾಗಿದೆ. Aarogya ನಲ್ಲಿ ಗುರುತಿಸಿ: {link}",
+      or: "ମନେ ପକାଇବା: ଆପଣଙ୍କ ଔଷଧର ସମୟ ହୋଇଗଲା। Aarogya ରେ ଚିହ୍ନିତ କରନ୍ତୁ: {link}",
+      ml: "ഓർമ്മപ്പെടുത്തൽ: നിങ്ങളുടെ മരുന്നിന്റെ സമയമായി. Aarogya-ൽ രേഖപ്പെടുത്തുക: {link}",
+    },
+  },
   RX_READY: {
     version: 1, vars: { link: "link" }, link: "TOKEN", review: "PENDING_NATIVE_REVIEW",
     text: {

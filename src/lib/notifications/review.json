@@ -1800,6 +1800,366 @@
     "reviewer": null
   },
   {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "hi",
+    "en": "Your hospital records have arrived",
+    "text": "आपके अस्पताल के रिकॉर्ड आ गए हैं",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "mr",
+    "en": "Your hospital records have arrived",
+    "text": "तुमचे रुग्णालयाचे रेकॉर्ड आले आहेत",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "ta",
+    "en": "Your hospital records have arrived",
+    "text": "உங்கள் மருத்துவமனைப் பதிவுகள் வந்துவிட்டன",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "bn",
+    "en": "Your hospital records have arrived",
+    "text": "আপনার হাসপাতালের রেকর্ড এসে গেছে",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "gu",
+    "en": "Your hospital records have arrived",
+    "text": "તમારા હોસ્પિટલના રેકોર્ડ આવી ગયા છે",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "te",
+    "en": "Your hospital records have arrived",
+    "text": "మీ ఆసుపత్రి రికార్డులు వచ్చాయి",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "kn",
+    "en": "Your hospital records have arrived",
+    "text": "ನಿಮ್ಮ ಆಸ್ಪತ್ರೆಯ ದಾಖಲೆಗಳು ಬಂದಿವೆ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "ml",
+    "en": "Your hospital records have arrived",
+    "text": "നിങ്ങളുടെ ആശുപത്രി രേഖകൾ എത്തി",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "or",
+    "en": "Your hospital records have arrived",
+    "text": "ଆପଣଙ୍କ ହସ୍ପିଟାଲ ରେକର୍ଡ ଆସିଗଲା",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.title",
+    "language": "ur",
+    "en": "Your hospital records have arrived",
+    "text": "آپ کے ہسپتال کے ریکارڈ آ گئے ہیں",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "hi",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM से आपके माँगे गए {count} रिकॉर्ड आपके इतिहास में हैं, अस्पताल के नाम के साथ।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "mr",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM द्वारे तुम्ही मागितलेले {count} रेकॉर्ड तुमच्या इतिहासात आहेत, रुग्णालयाच्या नावासह.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "ta",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM மூலம் நீங்கள் கேட்ட {count} பதிவுகள் மருத்துவமனையின் பெயருடன் உங்கள் வரலாற்றில் உள்ளன.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "bn",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM-এর মাধ্যমে আপনার চাওয়া {count}টি রেকর্ড হাসপাতালের নাম সহ আপনার ইতিহাসে আছে।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "gu",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM દ્વારા તમે માંગેલા {count} રેકોર્ડ હોસ્પિટલના નામ સાથે તમારા ઇતિહાસમાં છે.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "te",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM ద్వారా మీరు అడిగిన {count} రికార్డులు ఆసుపత్రి పేరుతో మీ చరిత్రలో ఉన్నాయి.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "kn",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM ಮೂಲಕ ನೀವು ಕೇಳಿದ {count} ದಾಖಲೆಗಳು ಆಸ್ಪತ್ರೆಯ ಹೆಸರಿನೊಂದಿಗೆ ನಿಮ್ಮ ಇತಿಹಾಸದಲ್ಲಿವೆ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "ml",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM വഴി നിങ്ങൾ ആവശ്യപ്പെട്ട {count} രേഖകൾ ആശുപത്രിയുടെ പേരോടെ നിങ്ങളുടെ ചരിത്രത്തിലുണ്ട്.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "or",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM ମାଧ୍ୟମରେ ଆପଣ ମାଗିଥିବା {count}ଟି ରେକର୍ଡ ହସ୍ପିଟାଲର ନାମ ସହିତ ଆପଣଙ୍କ ଇତିହାସରେ ଅଛି।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.ABDM_RECORDS_ARRIVED.body",
+    "language": "ur",
+    "en": "{count} record(s) you asked for through ABDM are in your history, labelled with the hospital.",
+    "text": "ABDM کے ذریعے آپ کے مانگے ہوئے {count} ریکارڈ ہسپتال کے نام کے ساتھ آپ کی تاریخ میں ہیں۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "hi",
+    "en": "Time for your medicine",
+    "text": "आपकी दवा का समय",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "mr",
+    "en": "Time for your medicine",
+    "text": "तुमच्या औषधाची वेळ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "ta",
+    "en": "Time for your medicine",
+    "text": "உங்கள் மருந்து நேரம்",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "bn",
+    "en": "Time for your medicine",
+    "text": "আপনার ওষুধের সময়",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "gu",
+    "en": "Time for your medicine",
+    "text": "તમારી દવાનો સમય",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "te",
+    "en": "Time for your medicine",
+    "text": "మీ మందు సమయం",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "kn",
+    "en": "Time for your medicine",
+    "text": "ನಿಮ್ಮ ಔಷಧಿಯ ಸಮಯ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "ml",
+    "en": "Time for your medicine",
+    "text": "നിങ്ങളുടെ മരുന്നിന്റെ സമയം",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "or",
+    "en": "Time for your medicine",
+    "text": "ଆପଣଙ୍କ ଔଷଧର ସମୟ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.title",
+    "language": "ur",
+    "en": "Time for your medicine",
+    "text": "آپ کی دوا کا وقت",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "hi",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "आपके द्वारा चालू किया गया रिमाइंडर। लिया या छोड़ा दर्ज करने के लिए रिमाइंडर खोलें।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "mr",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "तुम्ही चालू केलेली आठवण. घेतले किंवा वगळले नोंदवण्यासाठी आठवणी उघडा.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "ta",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "நீங்கள் இயக்கிய நினைவூட்டல். எடுத்ததாக அல்லது தவிர்த்ததாகக் குறிக்க நினைவூட்டல்களைத் திறக்கவும்.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "bn",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "আপনার চালু করা একটি রিমাইন্ডার। নেওয়া বা বাদ দেওয়া চিহ্নিত করতে রিমাইন্ডার খুলুন।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "gu",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "તમે ચાલુ કરેલું રિમાઇન્ડર. લીધી કે છોડી તે નોંધવા રિમાઇન્ડર ખોલો.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "te",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "మీరు ఆన్ చేసిన రిమైండర్. తీసుకున్నట్టు లేదా వదిలినట్టు గుర్తించడానికి రిమైండర్‌లు తెరవండి.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "kn",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "ನೀವು ಆನ್ ಮಾಡಿದ ಜ್ಞಾಪನೆ. ತೆಗೆದುಕೊಂಡಿದೆ ಅಥವಾ ಬಿಟ್ಟಿದೆ ಎಂದು ಗುರುತಿಸಲು ಜ್ಞಾಪನೆಗಳನ್ನು ತೆರೆಯಿರಿ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "ml",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "നിങ്ങൾ ഓണാക്കിയ ഓർമ്മപ്പെടുത്തൽ. കഴിച്ചു അല്ലെങ്കിൽ ഒഴിവാക്കി എന്ന് രേഖപ്പെടുത്താൻ ഓർമ്മപ്പെടുത്തലുകൾ തുറക്കുക.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "or",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "ଆପଣ ଚାଲୁ କରିଥିବା ଏକ ରିମାଇଣ୍ଡର। ନେଲେ କି ଛାଡ଼ିଲେ ଚିହ୍ନିତ କରିବାକୁ ରିମାଇଣ୍ଡର ଖୋଲନ୍ତୁ।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.REMINDER_DUE.body",
+    "language": "ur",
+    "en": "A reminder you turned on. Open Reminders to mark it taken or skipped.",
+    "text": "آپ کی چالو کی ہوئی یاد دہانی۔ لی یا چھوڑی درج کرنے کے لیے یاد دہانیاں کھولیں۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
     "key": "code.WORK_PHONE",
     "language": "hi",
     "en": "Aarogya: your code to verify this phone on your work login is {code}. It expires in {minutes} minutes. Don't share it.",

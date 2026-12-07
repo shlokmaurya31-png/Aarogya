@@ -193,6 +193,10 @@ export const AGGREGATE_TYPES = [
   "FACILITY_MESSAGING_CONSENT",
   "OUTBOUND_MESSAGE",
   "MESSAGE_LINK_TOKEN",
+  // Patient experience (docs/PATIENT_EXPERIENCE_DESIGN.md).
+  "ABDM_PULL",
+  "EXTERNAL_RECORD",
+  "REMINDER_PLAN",
 ] as const;
 export type AggregateType = (typeof AGGREGATE_TYPES)[number];
 

@@ -40,6 +40,8 @@ const PW = "meadow copper signal orchard";
 /** Route family → the model each dynamic segment names. Longest prefix wins. */
 const MODEL_OF: [string, Record<string, string>][] = [
   ["account/phones/", { id: "loginPhone" }],
+  ["patient/abdm/pulls/", { id: "abdmPull" }],
+  ["patient/abdm/records/", { id: "externalRecord" }],
   ["patient/access-session/", { id: "patientAccessSession" }],
   ["patient/appointments/", { id: "appointment" }],
   ["patient/checkin/", { id: "preArrivalCheckIn" }],
@@ -56,6 +58,8 @@ const MODEL_OF: [string, Record<string, string>][] = [
   ["patient/insurance/orders/", { id: "patientPaymentOrder" }],
   ["patient/members/", { personId: "person", documentId: "personDocument" }],
   ["patient/person/access-requests/", { id: "accessRequest" }],
+  ["patient/person/notices/", { id: "personNotification" }],
+  ["patient/person/prescriptions/", { documentId: "clinicalDocument" }],
   ["patient/person/documents/", { id: "personDocument", n: "#1" }],
   ["patient/person/facts/", { id: "extractedFact", field: "#value" }],
   ["patient/person/links/", { id: "personPatientLink" }],
@@ -63,6 +67,8 @@ const MODEL_OF: [string, Record<string, string>][] = [
   ["patient/person/records/", { id: "patientProvidedRecord" }],
   ["patient/person/shares/", { id: "recordShare" }],
   ["patient/proxies/grants/", { id: "proxyGrant" }],
+  ["patient/reminders/doses/", { id: "reminderDose" }],
+  ["patient/reminders/", { id: "reminderPlan" }],
   ["patient/reports/", { id: "clinicalDocument" }],
   ["patient/uploads/", { id: "uploadSession" }],
 ];
@@ -117,6 +123,12 @@ async function main() {
   const staffUser = (await prisma.user.findFirstOrThrow({ where: { role: "DOCTOR", facilityMemberships: { some: { facilityId: "fac-amc-pune", status: "ACTIVE" } } }, select: { id: true } })).id;
   await prisma.accessRequest.create({ data: { personId: S.personId, patientId: S.pune, requesterKind: enumFirst("AccessRequesterKind") as never, requesterUserId: staffUser, requesterFacilityId: "fac-amc-pune", purpose: enumFirst("SharePurpose") as never, expiresAt: new Date(Date.now() + 86_400_000) } });
   await prisma.recordShare.create({ data: { personId: S.personId, kind: "CODE", purpose: enumFirst("SharePurpose") as never, expiresAt: new Date(Date.now() + 86_400_000), createdByUserId: S.userId } });
+  // Patient experience: someone else's ABDM pull and record, reminder plan and dose, and notice.
+  const sPull = await prisma.abdmPull.create({ data: { personId: S.personId, abhaAddress: `sweep${tag}@sbx`, hipId: "MOCK-HIP-DL-001", hipName: "Synthetic City Hospital", hiTypes: ["PRESCRIPTION"], fromDate: new Date("2026-01-01"), toDate: new Date("2026-06-01"), requestedByUserId: S.userId } });
+  await prisma.externalRecord.create({ data: { personId: S.personId, pullId: sPull.id, hipId: sPull.hipId, hipName: sPull.hipName, hiType: "PRESCRIPTION", title: "Sweep record", recordedAt: new Date("2026-05-01"), entries: [] } });
+  const sPlan = await prisma.reminderPlan.create({ data: { personId: S.personId, recipientPersonId: S.personId, kind: "MEDICINE", times: ["09:00"], startsOn: "2026-01-01", channel: "APP", createdByUserId: S.userId } });
+  await prisma.reminderDose.create({ data: { planId: sPlan.id, dueAt: new Date(), status: "SENT" } });
+  await prisma.personNotification.create({ data: { personId: S.personId, kind: "PRESCRIPTION_READY", dedupeKey: `sweep-${tag}`, language: "en", title: "t", body: "b" } });
   const files = [...routes("src/app/api/patient"), ...routes("src/app/api/account")].map((f) => f.replace(/^src\/app\/api\//, "").replace(/\/route\.ts$/, ""));
   const { base, child } = await startServer({ EMAIL_PROVIDER: "" });
   try {

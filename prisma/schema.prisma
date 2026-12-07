@@ -74,24 +74,24 @@ enum Role {
 }
 
 model User {
-  id                  String   @id @default(cuid())
-  email               String   @unique
+  id                       String   @id @default(cuid())
+  email                    String   @unique
   /// Security wave 1: a self-registered account waits for its owner to open the emailed link (existing accounts: false).
-  emailVerificationPending Boolean @default(false)
-  passwordHash        String
+  emailVerificationPending Boolean  @default(false)
+  passwordHash             String
   /// Bumped to invalidate every existing session for this user (logout-all,
   /// password change, role change, admin revoke). Sessions are stateless HMAC
   /// cookies, so this counter IS the revocation mechanism — a cookie whose
   /// version does not match is refused. See src/lib/auth/session.ts.
-  tokenVersion        Int      @default(0)
+  tokenVersion             Int      @default(0)
   /// Flagship 4b: the chart's timeline shows results imported from the hospital's previous system (labelled "imported"). Off by default; per user.
-  showImportedResults Boolean  @default(false)
-  role                Role
-  displayName         String
+  showImportedResults      Boolean  @default(false)
+  role                     Role
+  displayName              String
   /// Legal name where one is needed (students, for verification); displayName is the preferred name.
-  legalName           String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  legalName                String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
 
   studentProfile       StudentProfile?
   hospitalStaffProfile HospitalStaffProfile?
@@ -152,23 +152,23 @@ model User {
 /// only its sha-256 is stored. A session ends after 30 minutes idle, 12 hours after sign-in, or when revoked (sign-out,
 /// sign-out of one device or all, a credential change).
 model UserSession {
-  id           String    @id @default(cuid())
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId       String
-  tokenHash    String    @unique
-  createdAt    DateTime  @default(now())
-  lastSeenAt   DateTime  @default(now())
-  expiresAt    DateTime
-  revokedAt    DateTime?
+  id               String    @id @default(cuid())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           String
+  tokenHash        String    @unique
+  createdAt        DateTime  @default(now())
+  lastSeenAt       DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
   /// A device label from the browser's user agent (at most 120 characters); no address is kept.
-  device       String?
+  device           String?
   /// Decision 2c: a session on a registered ward tablet: it locks after 5 minutes idle (unlock with the password or
   /// an authenticator code) instead of ending at 30; it still ends at 12 hours.
-  wardDeviceId String?
+  wardDeviceId     String?
   /// Security wave 2: signed in with the ward tablet's credential as the second factor: valid only with that credential.
-  viaWardDevice Boolean  @default(false)
+  viaWardDevice    Boolean   @default(false)
   /// Security wave 2: the session-signing key version its cookie was signed with (npm run keys:rotate:check).
-  keyVersion    Int      @default(0)
+  keyVersion       Int       @default(0)
   /// Clinic first: the facility this session works in, chosen with the switcher from the login's ACTIVE memberships
   /// and checked against them on every request (docs/PROVIDER_MODEL_DESIGN.md §4). Null: the home facility.
   activeFacilityId String?
@@ -11762,6 +11762,8 @@ enum ShareCategory {
   VITALS
   /// Off by default: only when the patient ticks it.
   CLINICAL_NOTES
+  /// Patient experience: hospital records the person pulled through ABDM. Off by default: only when the patient ticks it.
+  ABDM
 }
 
 enum SharePurpose {
@@ -11908,6 +11910,9 @@ enum PersonNotificationKind {
   APPOINTMENT_TIME_ZONE_CHANGED
   /// Clinic first: a new prescription from a clinic visit (in the app only; WhatsApp/SMS go by opt-in, messaging).
   PRESCRIPTION_READY
+  /// Patient experience: hospital records pulled through ABDM have arrived; a medicine reminder is due.
+  ABDM_RECORDS_ARRIVED
+  REMINDER_DUE
 }
 
 enum PersonNotificationStatus {
@@ -12276,7 +12281,7 @@ model DependentConsent {
   codeHash          String?
   codeExpiresAt     DateTime?
   /// Security wave 1: wrong tries at this code; the fifth voids it.
-  failedAttempts    Int @default(0)
+  failedAttempts    Int                    @default(0)
   /// TWO_STAFF: the two staff who checked in person (different people, the same facility).
   firstStaffUserId  String?
   secondStaffUserId String?
@@ -12320,7 +12325,7 @@ model ParentalConsent {
   codeHash         String
   codeExpiresAt    DateTime
   /// Security wave 1: wrong tries at this code; the fifth voids it.
-  failedAttempts   Int @default(0)
+  failedAttempts   Int       @default(0)
   confirmedAt      DateTime?
   declarationText  String
   createdAt        DateTime  @default(now())
@@ -12366,7 +12371,7 @@ model MemberClaim {
   codeHash              String?
   codeExpiresAt         DateTime?
   /// Security wave 1: wrong tries at this code; the fifth voids it.
-  failedAttempts        Int @default(0)
+  failedAttempts        Int               @default(0)
   verifiedByStaffUserId String?
   claimedUserId         String?
   createdAt             DateTime          @default(now())
@@ -13857,19 +13862,19 @@ enum RecordAccessPurpose {
 /// Security wave 1: a platform team member's time-boxed access to one patient's record, with a stated reason,
 /// approved by a second owner or admin (or, with a single owner, a fresh authenticator code and a 1-hour wait).
 model PlatformBreakGlass {
-  id               String                   @id @default(cuid())
-  requesterUserId  String
-  approverUserId   String?
-  facilityId       String
-  patientId        String
-  reason           String
-  mode             PlatformBreakGlassMode
-  status           PlatformBreakGlassStatus
-  durationMinutes  Int                      @default(60)
-  createdAt        DateTime                 @default(now())
-  decidedAt        DateTime?
-  activatesAt      DateTime?
-  expiresAt        DateTime?
+  id              String                   @id @default(cuid())
+  requesterUserId String
+  approverUserId  String?
+  facilityId      String
+  patientId       String
+  reason          String
+  mode            PlatformBreakGlassMode
+  status          PlatformBreakGlassStatus
+  durationMinutes Int                      @default(60)
+  createdAt       DateTime                 @default(now())
+  decidedAt       DateTime?
+  activatesAt     DateTime?
+  expiresAt       DateTime?
 
   @@index([requesterUserId, status])
   @@index([patientId])
@@ -14415,4 +14420,141 @@ model MessageLinkToken {
 
   @@index([personId])
   @@index([facilityId, patientId])
+}
+
+// ── Patient experience (docs/PATIENT_EXPERIENCE_DESIGN.md) ───────────────────────────────────────────────────────
+
+enum AbdmPullStatus {
+  REQUESTED
+  GRANTED
+  DENIED
+  FETCHED
+  FAILED
+  REVOKED
+  EXPIRED
+}
+
+/// A person's request to pull their records from a hospital (an HIP) through ABDM, as an HIU. Person-owned.
+/// The ABHA address is the person's own (verify-only, M1); never an Aadhaar number.
+model AbdmPull {
+  id                String         @id @default(cuid())
+  personId          String
+  abhaAddress       String
+  hipId             String
+  hipName           String
+  /// Closed codes: PRESCRIPTION, DIAGNOSTIC_REPORT, DISCHARGE_SUMMARY, OP_CONSULTATION.
+  hiTypes           String[]
+  fromDate          DateTime
+  toDate            DateTime
+  status            AbdmPullStatus @default(REQUESTED)
+  /// The consent manager's request and artefact ids (the mock's here).
+  consentRequestId  String?
+  consentArtefactId String?
+  /// The artefact's purpose (self-requested, SELF) and expiry, kept with the pull.
+  purpose           String         @default("SELF")
+  artefactExpiresAt DateTime?
+  requestedByUserId String
+  statusReason      String?
+  version           Int            @default(1)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([personId, createdAt])
+}
+
+/// A record that arrived through ABDM: the person's own, labelled "via ABDM, from <hospital>", read-only, never
+/// merged into a facility's record. Deleted only by the person (deletedAt).
+model ExternalRecord {
+  id         String    @id @default(cuid())
+  personId   String
+  pullId     String
+  hipId      String
+  hipName    String
+  hiType     String
+  title      String
+  recordedAt DateTime
+  /// The FHIR bundle's entries, mapped: { kind, code?, display, value?, unit?, text? }[].
+  entries    Json
+  receivedAt DateTime  @default(now())
+  deletedAt  DateTime?
+
+  @@index([personId, recordedAt])
+  @@index([pullId])
+}
+
+enum ReminderKind {
+  MEDICINE
+  FOLLOW_UP
+}
+
+enum ReminderStatus {
+  ACTIVE
+  STOPPED
+  ENDED
+}
+
+enum ReminderChannel {
+  APP
+  WHATSAPP
+  SMS
+}
+
+/// A reminder the person (or their proxy) turned on. Medicine: from one prescription line, at the times chosen, until
+/// the course ends. It goes to the creator's own channels (a proxy's reminders go to the proxy).
+model ReminderPlan {
+  id                String          @id @default(cuid())
+  /// Whose medicine it is.
+  personId          String
+  /// Who is reminded (the person, or the proxy who set it).
+  recipientPersonId String
+  kind              ReminderKind
+  medicationOrderId String?
+  followUpId        String?
+  /// Local times, "HH:MM" (India time).
+  times             String[]
+  startsOn          String
+  /// The last day (inclusive), "YYYY-MM-DD"; null: until stopped.
+  endsOn            String?
+  channel           ReminderChannel @default(APP)
+  status            ReminderStatus  @default(ACTIVE)
+  createdByUserId   String
+  version           Int             @default(1)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([recipientPersonId, status])
+  @@index([status])
+}
+
+enum ReminderDoseStatus {
+  DUE
+  SENT
+  TAKEN
+  SKIPPED
+  CANCELLED
+}
+
+/// One dose time of a plan: at most one message per plan per dose time (the unique key).
+model ReminderDose {
+  id       String             @id @default(cuid())
+  planId   String
+  /// The scheduled local time as an instant (moved to 07:00 when it falls in quiet hours).
+  dueAt    DateTime
+  status   ReminderDoseStatus @default(DUE)
+  sentAt   DateTime?
+  markedAt DateTime?
+  version  Int                @default(1)
+
+  @@unique([planId, dueAt])
+  @@index([status, dueAt])
+}
+
+/// "New for you": when the person opened a notice's card (it clears then). One row per notice.
+model PersonNoticeSeen {
+  id             String   @id @default(cuid())
+  notificationId String   @unique
+  personId       String
+  seenAt         DateTime @default(now())
+
+  @@index([personId])
 }
