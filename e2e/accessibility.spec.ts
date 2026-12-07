@@ -16,7 +16,7 @@ const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
 
-test("accessibility: six patient screens pass WCAG 2.2 AA (axe) in all 11 languages, named in each, Urdu right to left", async ({ page }) => {
+test("accessibility: the patient screens pass WCAG 2.2 AA (axe) in all 11 languages, named in each, Urdu right to left", async ({ page }) => {
   test.setTimeout(600_000);
   const f = fixture();
   await signIn(page, "/patient/login", f.patient.email, f.password);
