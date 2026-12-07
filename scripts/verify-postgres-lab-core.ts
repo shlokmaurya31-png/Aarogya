@@ -103,7 +103,8 @@ async function main() {
   await bench(T, acc.accessionId, { [fbs.name]: "450", [hb.name]: "13.5" });
   const entered = await accessionView(T, acc.accessionId);
   const fbsRes = entered.tests.find((t) => t.name === fbs.name)!.result!;
-  report("LC4: flags come from the lab's range (FBS 450 critical high; Hb 13.5 none)", fbsRes.isCritical && fbsRes.abnormalFlag === "CRITICAL_HIGH" && !entered.tests.find((t) => t.name === hb.name)!.result!.abnormalFlag);
+  const hbRes = entered.tests.find((t) => t.name === hb.name)!.result!;
+  report("LC4: flags come from the lab's range (FBS 450 critical high; Hb 13.5 within range: NORMAL)", fbsRes.isCritical && fbsRes.abnormalFlag === "CRITICAL_HIGH" && hbRes.abnormalFlag === "NORMAL" && !hbRes.isCritical);
   report("LC4: nothing reaches the doctor before release", (await visitRequisitions(D, vis.encounterId)).requisitions[0].results.length === 0);
   const rel = await releaseAccession(P, acc.accessionId);
   report("LC4: release: RELEASED and critical, with a signed report", rel.status === "RELEASED" && rel.critical && !!rel.documentId);

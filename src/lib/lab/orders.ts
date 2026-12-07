@@ -114,8 +114,8 @@ export async function visitRequisitions(ctx: ClinicContext, encounterId: string)
       const acc = await prisma.labAccession.findUniqueOrThrow({ where: { id: r.accessionId }, select: { encounterId: true, patientId: true } });
       const rs = await prisma.labResult.findMany({ where: { labOrder: { encounterId: acc.encounterId }, isCurrent: true, status: "VERIFIED" }, select: { value: true, unit: true, referenceRange: true, abnormalFlag: true, isCritical: true, labOrder: { select: { testName: true } } }, orderBy: { resultedAt: "asc" } });
       results = rs.map((x) => ({ test: x.labOrder.testName, value: x.value, unit: x.unit, range: x.referenceRange, flag: x.abnormalFlag, critical: x.isCritical }));
+      // One read, one entry in each log: recordStaffAccess writes the record-access log and the linked person's access log.
       await recordStaffAccess({ actorUserId: ctx.session.userId, actorRole: ctx.session.role, facilityId: ctx.facilityId, patientId: r.patientId, surface: "CHART" });
-      if (r.personId) await prisma.personAccessLogEntry.create({ data: { personId: r.personId, kind: "RECORD_ACCESSED", accessingFacilityId: ctx.facilityId, actorUserId: ctx.session.userId, detail: { via: "LAB_ORDER", requisitionId: r.id, surface: "LAB_RESULTS" } } });
     }
     out.push({ id: r.id, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", status: r.status, declineReason: r.declineReason, tests: (r.tests as unknown as Test[]).map((t) => t.name), results });
   }
