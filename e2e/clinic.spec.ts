@@ -36,16 +36,24 @@ async function giveToken(page: Page, name: string, phone?: string) {
 
 async function startVisit(page: Page, name: string) {
   await page.reload();
-  await page.getByTestId("token-row").filter({ hasText: name }).first().getByRole("button", { name: "Start visit" }).click();
+  // A returning patient has an earlier, finished token today too: take the one still waiting.
+  const start = page.getByRole("button", { name: "Start visit" });
+  await page.getByTestId("token-row").filter({ hasText: name }).filter({ has: start }).last().getByRole("button", { name: "Start visit" }).click();
   await page.waitForURL(/\/clinic\/visit\//);
   await expect(page.getByTestId("visit-patient")).toHaveText(name);
 }
 
 async function signAndOpenPdf(page: Page) {
   const popup = page.waitForEvent("popup");
+  const signed = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/clinic\/visits\/[^/]+\/prescription$/.test(new URL(r.url()).pathname));
   await page.getByTestId("sign-print").click();
   const pdf = await popup;
-  const res = await pdf.waitForResponse((r) => r.status() === 200).catch(() => null);
+  const sign = await signed;
+  expect(sign.status()).toBe(200);
+  // The popup opens the signed link; fetch the same link (a popup's own response can land before a listener attaches).
+  const { downloadUrl } = (await sign.json()) as { downloadUrl: string };
+  const res = await page.request.get(downloadUrl);
+  expect(res.status()).toBe(200);
   await expect(page.getByTestId("rx-signed")).toBeVisible();
   return { pdf, res };
 }
@@ -71,6 +79,7 @@ test("clinic: set up under 10 minutes, a walk-in, a repeat prescription under 30
   await expect(page.getByTestId("waiting-count")).toBeVisible();
   const setupMs = Date.now() - t0;
   test.info().annotations.push({ type: "timed", description: `clinic set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})` });
+  console.log(`TIMED clinic set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})`);
   expect(setupMs).toBeLessThan(SETUP_BUDGET_MS);
 
   // 2. The first visit: a new walk-in, a prescription from search.
@@ -79,8 +88,10 @@ test("clinic: set up under 10 minutes, a walk-in, a repeat prescription under 30
   await page.getByLabel("Diagnosis").fill("Essential hypertension");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByLabel("Add a medicine").fill("Amlodip");
-  await page.getByRole("option", { name: /Amlodipine/ }).first().click();
+  await page.getByRole("option", { name: /amlodipine/i }).first().click();
   await expect(page.getByTestId("rx-line")).toHaveCount(1);
+  // A generic name carries no dose: the doctor enters it (the repeat below copies it).
+  await page.getByTestId("rx-line").getByLabel("Dose").fill("1 tab");
   await signAndOpenPdf(page);
   await page.getByRole("button", { name: "Finish visit" }).click();
   await expect(page.getByText("Visit finished").first()).toBeVisible();
@@ -97,9 +108,10 @@ test("clinic: set up under 10 minutes, a walk-in, a repeat prescription under 30
   const { pdf, res } = await signAndOpenPdf(page);
   const repeatMs = Date.now() - r0;
   test.info().annotations.push({ type: "timed", description: `repeat prescription ${repeatMs} ms (budget ${REPEAT_BUDGET_MS})` });
+  console.log(`TIMED repeat prescription ${repeatMs} ms (budget ${REPEAT_BUDGET_MS})`);
   expect(repeatMs).toBeLessThan(REPEAT_BUDGET_MS);
   // Printing: the signed PDF opens (a PDF, from the clinic's own storage link).
-  expect(res?.headers()["content-type"] ?? "").toContain("pdf");
+  expect(res.headers()["content-type"] ?? "").toContain("pdf");
   await pdf.close();
 
   // 4. Delivered: by mock WhatsApp, a link to this one prescription.
@@ -116,13 +128,21 @@ test("clinic: set up under 10 minutes, a walk-in, a repeat prescription under 30
   await expect(phone.getByText(`Sharma Clinic ${f.tag}`)).toBeVisible();
   await phone.close();
 
-  // …and in the app: the patient's reports list the clinic's prescription.
+  // …and in the app: the "new prescription" notice (no medicine or diagnosis in it), then the prescription itself.
   await context.clearCookies();
   await signIn(page, "/patient/login", f.patient.email, f.password);
   await page.waitForURL((u) => !u.pathname.includes("login"));
-  await page.goto("/patient/reports");
+  const notices = await page.request.get("/api/patient/person/notifications?limit=10");
+  expect(notices.status()).toBe(200);
+  const list = ((await notices.json()) as { notifications: { kind: string; title: string; body: string }[] }).notifications.filter((n) => n.kind === "PRESCRIPTION_READY");
+  expect(list.length).toBeGreaterThanOrEqual(1);
+  expect(`${list[0].title} ${list[0].body}`).not.toMatch(/amlodipine|hypertension/i);
+  await page.goto("/patient/share");
+  await expect(page.getByText("You have a new prescription").first()).toBeVisible();
+  // The prescription itself, under this clinic's name, with the medicine as written.
+  await page.goto("/patient/prescriptions");
   await expect(page.getByText(`Sharma Clinic ${f.tag}`).first()).toBeVisible();
-  await expect(page.getByText("Prescription").first()).toBeVisible();
+  await expect(page.getByText(/amlodipine/i).first()).toBeVisible();
 });
 
 test("clinic: a solo doctor at two clinics sees only each clinic's patients in each", async ({ page }) => {

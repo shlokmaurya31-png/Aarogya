@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser } from "@playwright/test";
 import { fixture, signIn } from "../e2e/fixture";
-import { MOBILE_SCREENS } from "../e2e/mobileScreens";
+import { MOBILE_SCREENS, STAFF_MOBILE_SCREENS } from "../e2e/mobileScreens";
 
 /**
  * Flagship 5, step 6a — each of the six screens, cold (a fresh browser
@@ -38,17 +38,12 @@ const PROBE = () => {
   setTimeout(check, 0);
 };
 
-test("perf:mobile: six patient screens interactive within 3.5 s on a Moto G-class phone over slow 4G", async ({ browser }) => {
-  const f = fixture();
-  const login = await browser.newContext();
-  const lp = await login.newPage();
-  await signIn(lp, "/patient/login", f.patient.email, f.password);
-  await lp.waitForURL((u) => u.pathname === "/patient");
-  const state = await login.storageState();
-  await login.close();
+type Row = { screen: string; path: string; interactiveMs: number[]; jsKb: number; medianMs: number; pass: boolean };
 
-  const rows: { screen: string; path: string; interactiveMs: number[]; jsKb: number; medianMs: number; pass: boolean }[] = [];
-  for (const s of MOBILE_SCREENS) {
+/** Each screen, cold, median of RUNS, as the signed-in user in `state`. */
+async function measure(browser: Browser, state: Awaited<ReturnType<import("@playwright/test").BrowserContext["storageState"]>>, screens: { name: string; path: string }[]) {
+  const rows: Row[] = [];
+  for (const s of screens) {
     const times: number[] = [];
     let jsKb = 0;
     for (let run = 0; run < RUNS; run++) {
@@ -79,8 +74,13 @@ test("perf:mobile: six patient screens interactive within 3.5 s on a Moto G-clas
     rows.push({ screen: s.name, path: s.path, interactiveMs: times, jsKb, medianMs: median, pass: median <= INTERACTIVE_BUDGET_MS && jsKb <= JS_BUDGET_KB });
   }
 
+  return rows;
+}
+
+/** Writes .perf-report/<file>.md and .json, and fails on any screen over budget. */
+function report(file: string, title: string, rows: Row[]) {
   const md = [
-    "# perf:mobile",
+    `# ${title}`,
     "",
     `Moto G-class CPU (4× slower), slow 4G (562.5 ms, 1.47 Mbit/s down, 675 kbit/s up), cold cache, median of ${RUNS}. Budgets: interactive ≤ ${INTERACTIVE_BUDGET_MS} ms, JS ≤ ${JS_BUDGET_KB} KB (compressed).`,
     "",
@@ -90,8 +90,30 @@ test("perf:mobile: six patient screens interactive within 3.5 s on a Moto G-clas
   ].join("\n");
   const out = path.join(process.cwd(), ".perf-report");
   mkdirSync(out, { recursive: true });
-  writeFileSync(path.join(out, "mobile.md"), md + "\n");
-  writeFileSync(path.join(out, "mobile.json"), JSON.stringify({ at: new Date().toISOString(), budgets: { interactiveMs: INTERACTIVE_BUDGET_MS, jsKb: JS_BUDGET_KB }, rows }, null, 2));
+  writeFileSync(path.join(out, `${file}.md`), md + "\n");
+  writeFileSync(path.join(out, `${file}.json`), JSON.stringify({ at: new Date().toISOString(), budgets: { interactiveMs: INTERACTIVE_BUDGET_MS, jsKb: JS_BUDGET_KB }, rows }, null, 2));
   console.log(md);
   expect(rows.filter((r) => !r.pass).map((r) => `${r.screen}: ${r.medianMs} ms, ${r.jsKb} KB`), "screens over budget").toEqual([]);
+}
+
+async function signedIn(browser: Browser, loginPath: string, email: string, password: string) {
+  const login = await browser.newContext();
+  const lp = await login.newPage();
+  await signIn(lp, loginPath, email, password);
+  await lp.waitForURL((u) => !u.pathname.includes("login"));
+  const state = await login.storageState();
+  await login.close();
+  return state;
+}
+
+test("perf:mobile: the patient screens interactive within 3.5 s on a Moto G-class phone over slow 4G", async ({ browser }) => {
+  const f = fixture();
+  const state = await signedIn(browser, "/patient/login", f.patient.email, f.password);
+  report("mobile", "perf:mobile", await measure(browser, state, MOBILE_SCREENS));
+});
+
+test("perf:mobile: the clinic-first staff screens within the same budgets", async ({ browser }) => {
+  const f = fixture();
+  const state = await signedIn(browser, "/login", f.clinic.solo.email, f.password);
+  report("mobile-staff", "perf:mobile (staff screens)", await measure(browser, state, STAFF_MOBILE_SCREENS));
 });
