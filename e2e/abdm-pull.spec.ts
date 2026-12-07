@@ -10,6 +10,8 @@ import en from "../src/lib/patient/pxI18n/en";
  */
 test("patient experience: pull records from a mock hospital through ABDM", async ({ page }) => {
   const f = fixture();
+  // Its own client address: the suite shares one, and sign-ins are limited per address (30 in 15 minutes).
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.42.${Math.floor(Math.random() * 200)}.${Math.floor(Math.random() * 250) + 1}` });
   await signIn(page, "/patient/login", f.patient.email, f.password);
   await page.waitForURL((u) => u.pathname === "/patient");
   await page.goto("/patient/hospital-records");

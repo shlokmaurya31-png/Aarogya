@@ -71,6 +71,8 @@ import { DEFAULT_SHARE_CATEGORIES, parseShareChoice } from "../src/lib/sharing/c
 import { viewSharedRecord } from "../src/lib/sharing/view";
 import { indexSource } from "../src/lib/rag/indexer";
 import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
+import { hiuAdapter } from "../src/lib/abdmHiu/adapter";
+import { decidePull, startPull } from "../src/lib/abdmHiu/pulls";
 import { searchDirectory } from "../src/lib/doctors/directory";
 import { bookThroughDirectory, cancelOwnDirectoryBooking } from "../src/lib/doctors/booking";
 import { daySlots, facilityAdmin, networkDoctor, verifier } from "./lib/doctorFixture";
@@ -644,6 +646,19 @@ async function main() {
     await requestMetricsRollup(hour);
     await drain();
     directoryEventIds.push(...(await prisma.domainEventOutbox.findMany({ where: { eventType: "MetricsRollupRequested", aggregateId: hour.toISOString() }, select: { eventId: true } })).map((e) => e.eventId));
+  }
+
+  // Patient experience: a patient pulls their record from another hospital through ABDM (the mock HIU): request,
+  // their consent, and the fetch by the abdm-fetcher consumer, never in the request.
+  {
+    const aRun = Date.now().toString(36);
+    const ab = await registerPatientAccount({ facilityId: a.facilityId, fullName: `ABDM patient ${aRun}`, email: `cj-abdm-${aRun}@verify.aarogya`, passwordHash: "x", sex: "F", dob: new Date("1985-05-05") });
+    const pull = await startPull(ab.userId, { abhaAddress: `cj${aRun}@sbx`, hipId: hiuAdapter().hips()[0].hipId, hiTypes: ["PRESCRIPTION"], from: "2025-01-01", to: "2026-01-01" });
+    await decidePull(ab.userId, pull.id, { decision: "APPROVE" });
+    await drain();
+    const fetched = await prisma.abdmPull.findUniqueOrThrow({ where: { id: pull.id } });
+    report("ABDM: the mock pull is fetched after consent, by the consumer", fetched.status === "FETCHED" && (await prisma.externalRecord.count({ where: { pullId: pull.id } })) >= 1);
+    directoryEventIds.push(...(await prisma.domainEventOutbox.findMany({ where: { aggregateId: pull.id }, select: { eventId: true } })).map((e) => e.eventId));
   }
 
   // Every consumer took part in the journey (the directory booking and the 5c insurance story included).
