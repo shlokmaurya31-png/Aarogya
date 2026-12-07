@@ -16,6 +16,10 @@ export function TodayBoard() {
   const hits = q.trim().length >= 3 && found.q === q.trim() ? found.hits : [];
   const setHits = (h: Hit[]) => setFound({ q: "", hits: h });
   const [np, setNp] = useState({ fullName: "", sex: "FEMALE", ageYears: "", phone: "" });
+  // The new-patient form opens by itself when a search finds no one, and by the doctor's tap; a tap never hides it
+  // while a search with no match is showing it.
+  const [newOpen, setNewOpen] = useState(false);
+  const showNew = newOpen || (q.trim().length >= 3 && found.q === q.trim() && hits.length === 0);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -33,7 +37,7 @@ export function TodayBoard() {
     try {
       const r = await api<{ label: string }>("/api/clinic/walk-ins", { body });
       setMsg({ tone: "ok", text: t("today.tokenGiven", { label: r.label }) });
-      setQ(""); setHits([]); setNp({ fullName: "", sex: "FEMALE", ageYears: "", phone: "" });
+      setQ(""); setHits([]); setNp({ fullName: "", sex: "FEMALE", ageYears: "", phone: "" }); setNewOpen(false);
       await load();
     } catch (x) { setMsg({ tone: "error", text: (x as Error).message || t("common.error") }); }
     setBusy(false);
@@ -69,9 +73,9 @@ export function TodayBoard() {
             ))}
           </ul>
         ) : null}
-        <details className="mt-3" open={q.trim().length >= 3 && hits.length === 0}>
-          <summary className="min-h-12 cursor-pointer py-3 font-medium">{t("today.newPatient")}</summary>
-          <form className="grid grid-cols-2 gap-3" onSubmit={(e) => { e.preventDefault(); void token({ fullName: np.fullName, sex: np.sex, ageYears: Number(np.ageYears), phone: np.phone }); }}>
+        <div className="mt-3">
+          <button type="button" aria-expanded={showNew} aria-controls="new-patient" onClick={() => setNewOpen(!showNew)} className="min-h-12 py-3 text-start font-medium">{t("today.newPatient")}</button>
+          {showNew ? <form id="new-patient" className="grid grid-cols-2 gap-3" onSubmit={(e) => { e.preventDefault(); void token({ fullName: np.fullName, sex: np.sex, ageYears: Number(np.ageYears), phone: np.phone }); }}>
             <Field label={t("today.fullName")} className="col-span-2"><TextIn name="fullName" required minLength={2} value={np.fullName} onChange={(e) => setNp({ ...np, fullName: e.target.value })} /></Field>
             <Field label={t("today.sex")}>
               <Pick name="sex" value={np.sex} onChange={(e) => setNp({ ...np, sex: e.target.value })}>
@@ -81,8 +85,8 @@ export function TodayBoard() {
             <Field label={t("today.age")}><TextIn name="ageYears" required inputMode="numeric" value={np.ageYears} onChange={(e) => setNp({ ...np, ageYears: e.target.value })} /></Field>
             <Field label={t("today.mobile")} className="col-span-2"><TextIn name="phone" required inputMode="tel" value={np.phone} onChange={(e) => setNp({ ...np, phone: e.target.value })} /></Field>
             <Btn type="submit" className="col-span-2" disabled={busy}>{t("today.giveToken")}</Btn>
-          </form>
-        </details>
+          </form> : null}
+        </div>
         {msg ? <div className="mt-3"><Note tone={msg.tone}>{msg.text}</Note></div> : null}
       </Panel>
 
