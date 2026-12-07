@@ -29,6 +29,10 @@ import "./lib/gateBootstrap";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/db";
 import { rollupDay } from "../src/lib/platform/metrics/rollup";
+import { registerWalkIn } from "../src/lib/clinic/queue";
+import { saveVisit, startVisit } from "../src/lib/clinic/visit";
+import { signPrescription } from "../src/lib/clinic/prescriptions";
+import { clinicCtx, clinicStaff, clinicWithDoctor, platformVerifier } from "./lib/clinicFixture";
 import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
@@ -228,6 +232,17 @@ async function main() {
     await prisma.aiInteraction.create({ data: { id: randomUUID(), organizationId: (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId, facilityId: PUNE, userId: reg.userId, personId, role: "PATIENT", mode: "PATIENT_QA", language: "en", model: "mock", embeddingModel: "mock-hash-1024", embeddingVersion: 1, outcome: "ANSWERED", retrievedChunkIds: [], citedChunkIds: [], latencyMs: 120, metadataExpiresAt: new Date(Date.now() + 365 * 86_400_000), tier: 2, provider: "mock", intent: `PATIENT_QA:${CANARY.diagnosis}`, inputTokens: 900, outputTokens: 200 } });
   }
 
+  // Clinic first: a clinic (a new tenant type) with the same canaries on a walk-in, a visit and a prescription. The
+  // console shows clinics as counts only ("<5" under five), never the clinic's patients.
+  const clinic = await clinicWithDoctor(await platformVerifier(), `Canary Clinic ${tag}`);
+  const cDoc = await clinicCtx(clinic.userId, clinic.facilityId);
+  const cDesk = await clinicCtx((await clinicStaff(clinic.facilityId)).userId, clinic.facilityId);
+  const cTok = await registerWalkIn(cDesk, { fullName: `${CANARY.name} Walkin`, sex: "FEMALE", ageYears: 44, phone: `97${CANARY.phone.slice(2)}` });
+  const cVis = await startVisit(cDoc, { tokenId: cTok.tokenId });
+  await saveVisit(cDoc, cVis.encounterId, { note: `${CANARY.allergy} reported`, diagnoses: [CANARY.diagnosis] });
+  await signPrescription(cDoc, cVis.encounterId, { lines: [{ inn: "Paracetamol", strength: "650 mg", form: "TAB", dose: "1", frequency: "SOS", days: 3, timing: "AFTER_FOOD" }] });
+  const clinicUhid = (await prisma.patient.findUniqueOrThrow({ where: { id: cTok.patientId }, select: { uhid: true } })).uhid;
+
   // ── HTTP ──
   // The email outbox (used in-process above) is refused by a production server at startup: not passed to it.
   const { base, child } = await startServer({ ADMIN_HOST: "127.0.0.1", CRON_SECRET: CANARY.secret, EMAIL_PROVIDER: "" });
@@ -306,12 +321,21 @@ async function main() {
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", personId, reason: "Gate: canary lookup by id" }) })).text());
     crawled.push(await partial.clone().text().catch(() => ""));
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ op: "incident.declare", title: "Gate canary incident", severity: "SEV3" }) })).text());
-    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1], CANARY.aadhaar, CANARY.email, ...(uhid ? [uhid] : [])];
+    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1], CANARY.aadhaar, CANARY.email, ...(uhid ? [uhid] : []), clinicUhid, `97${CANARY.phone.slice(2)}`]; // Ids are opaque (the spine lists aggregate ids by design), so a patient or visit id is not a canary.
     const leaks = needles.filter((x) => crawled.some((t) => t.includes(x)));
+    for (const x of leaks) { const t = crawled.find((c) => c.includes(x))!; const i = t.indexOf(x); console.log(`  leak context: …${t.slice(Math.max(0, i - 80), i).replace(/[0-9]/g, "#")}<NEEDLE>${t.slice(i + x.length, i + x.length + 30).replace(/[0-9]/g, "#")}…`); }
     const audited = await prisma.platformAuditLog.count({ where: { action: "patient.lookup", targetId: personId ?? undefined } });
     report("C8: no clinical canary, name, full phone or secret in any console page or API response; a lookup shows the masked phone, needs the exact number, and is audited",
       leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + EXPORTS.length + Object.keys(TEMPLATES).length * 3 + 5,
-      leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
+      leaks.length ? `LEAKED ${leaks.length}: needle #${leaks.map((x) => needles.indexOf(x)).join(", #")} in ${leaks.map((x) => { const i = crawled.findIndex((t) => t.includes(x)); return i < PAGES.length ? PAGES[i] : `response #${i}`; }).join(", ")} of ${PAGES.length} pages, ${VIEWS.length} views` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
+
+    // Clinic first: the network screen counts providers by kind (clinics included), and clinic activity as counts.
+    const network = await (await fetch(`${consoleBase}/api/console/view/network`, { headers: { cookie: sA.cookie } })).json() as { providersByKind?: { cells: { key: string; value: unknown }[] }; clinicActivity?: { cells: { key: string; value: unknown }[] } };
+    const clinicCell = network.providersByKind?.cells.find((c) => c.key === "CLINIC");
+    const cellsOk = (xs?: { cells: { value: unknown }[] }) => !!xs && xs.cells.every((c) => c.value === "<5" || (typeof c.value === "number" && (c.value === 0 || c.value >= 5)));
+    report("C8b: the console shows clinics as aggregates only: providers by kind and clinic activity, under 5 shown as <5",
+      !!clinicCell && cellsOk(network.providersByKind) && cellsOk(network.clinicActivity) && (network.clinicActivity?.cells.length ?? 0) >= 1,
+      `CLINIC ${JSON.stringify(clinicCell?.value)}; activity ${JSON.stringify(network.clinicActivity?.cells)}`);
 
     // C9 lockout
     for (let i = 0; i < 5; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: L.email, password: "wrong password here" }) });

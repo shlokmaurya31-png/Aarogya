@@ -177,6 +177,11 @@ async function main() {
     report("W2: no table outside the AI's own logs changed (no order, note, prescription, dose, status or other record row)", outside.length === 0,
       `changed: ${changed.join(", ") || "none"}${outside.length ? `; NOT ALLOWED: ${outside.join(", ")}` : ""}`);
 
+    // Clinic first: the clinic and messaging tables are fingerprinted like every other, and none is an AI write.
+    const CLINIC_TABLES = ["ClinicSettings", "ClinicRoom", "ClinicToken", "RxFavourite", "FollowUp", "ClinicDayClose", "BrandMedicine", "ClinicPhoneCode", "MessagingPreference", "FacilityMessagingConsent", "OutboundMessage", "MessageLinkToken"];
+    const unwatched = CLINIC_TABLES.filter((t) => !after.has(t) || t in ALLOWED_AI_WRITES);
+    report("W2b: the clinic and messaging tables are watched and never an AI write", unwatched.length === 0, unwatched.join(", ") || `${CLINIC_TABLES.length} tables`);
+
     // ── W3 ──
     const events = await prisma.domainEventOutbox.findMany({ where: { seq: { gt: outboxSeq } }, select: { eventType: true } });
     const foreign = [...new Set(events.map((e) => e.eventType).filter((t) => !AI_EVENTS.has(t)))];

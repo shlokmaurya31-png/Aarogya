@@ -765,7 +765,27 @@ export type AuditEventType =
   | "knowledge.ingestion.requeued"
   | "knowledge.version.reproposed"
   | "knowledge.contact.added"
-  | "knowledge.contact.removed";
+  | "knowledge.contact.removed"
+  // Clinic first (docs/CLINIC_DESIGN.md, docs/MESSAGING_DESIGN.md): ids and counts only, never clinical content.
+  | "clinic.setUp"
+  | "clinic.settingsChanged"
+  | "clinic.activeFacilitySwitched"
+  | "clinic.staffAdded"
+  | "clinic.staffRemoved"
+  | "clinic.tokenIssued"
+  | "clinic.visitFinished"
+  | "clinic.prescriptionSigned"
+  | "clinic.prescriptionPrinted"
+  | "clinic.followUpChanged"
+  | "clinic.receiptIssued"
+  | "clinic.dayClosed"
+  | "clinic.phoneCodeSent"
+  | "clinic.phoneCodeDecided"
+  | "clinic.labRequisitionPrinted"
+  | "messaging.preferenceChanged"
+  | "messaging.facilityConsentRecorded"
+  | "messaging.linkOpened"
+  | "messaging.linkRefused";
 
 export interface AuditEventContext {
   facilityId?: string;

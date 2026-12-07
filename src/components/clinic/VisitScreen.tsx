@@ -1,0 +1,126 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useClinicT } from "@/lib/clinic/i18n";
+import { api, Btn, Field, Note, Panel, TextIn } from "./ui";
+import { RxEditor } from "./RxEditor";
+import { ReceiptPanel } from "./ReceiptPanel";
+
+interface View {
+  encounterId: string; status: string;
+  patient: { id: string; name: string; sex: string; age: number | null; uhid: string; linked: boolean };
+  allergies: { id: string; substance: string; severity: string | null }[];
+  vitals: { sbp: number | null; dbp: number | null; hr: number | null; tempC: number | null; spo2: number | null } | null;
+  notes: { id: string; content: { text?: string } }[];
+  diagnoses: { id: string; diagnosis: string }[];
+  prescription: { id: string }[];
+  pastVisits: { id: string; at: string; diagnoses: string[]; medicines: { drugName: string; dose: string; frequency: string; durationDays: number | null }[] }[];
+  shared: unknown; consent: "SHARED" | "REQUESTED" | "NONE" | "NOT_LINKED"; followUpOn: string | null;
+}
+
+export function VisitScreen({ encounterId }: { encounterId: string }) {
+  const { t } = useClinicT();
+  const [v, setV] = useState<View | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+  const [vit, setVit] = useState({ bp: "", hr: "", tempC: "", spo2: "" });
+  const [note, setNote] = useState("");
+  const [dx, setDx] = useState("");
+  const [code, setCode] = useState<{ codeId: string; sentTo: string } | null>(null);
+  const [codeIn, setCodeIn] = useState("");
+  const [fuDays, setFuDays] = useState("");
+  const [finished, setFinished] = useState(false);
+
+  const load = useCallback(() => api<View>(`/api/clinic/visits/${encounterId}`).then((x) => { setV(x); setFinished(x.status === "DISCHARGED" || x.status === "CLOSED"); }).catch((x) => setErr((x as Error).message)), [encounterId]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function run(fn: () => Promise<unknown>, okText?: string) {
+    setErr(null); setOk(null);
+    try { await fn(); if (okText) setOk(okText); await load(); } catch (x) { setErr((x as Error).message || t("common.error")); }
+  }
+
+  async function saveClinical() {
+    const [sbp, dbp] = vit.bp.split("/").map((n) => Number(n.trim()));
+    const vitals = {
+      ...(sbp && dbp ? { sbp, dbp } : {}), ...(vit.hr ? { hr: Number(vit.hr) } : {}), ...(vit.tempC ? { tempC: Number(vit.tempC) } : {}), ...(vit.spo2 ? { spo2: Number(vit.spo2) } : {}),
+    };
+    await run(() => api(`/api/clinic/visits/${encounterId}`, {
+      method: "PATCH",
+      body: { ...(Object.keys(vitals).length ? { vitals } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(dx.trim() ? { diagnoses: dx.split(";").map((d) => d.trim()).filter(Boolean) } : {}) },
+    }).then(() => { setNote(""); setDx(""); setVit({ bp: "", hr: "", tempC: "", spo2: "" }); }), t("visit.saved"));
+  }
+
+  if (!v) return err ? <Note tone="error">{err}</Note> : <p>{t("common.loading")}</p>;
+  const lastV = v.vitals;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Link href="/clinic" className="min-h-10 self-start py-2 text-[14px] underline">{t("common.back")}</Link>
+      <Panel>
+        <h1 className="text-[20px] font-semibold" data-testid="visit-patient">{v.patient.name}</h1>
+        <p className="text-text-secondary">{v.patient.age ?? "?"} · {v.patient.sex} · {v.patient.uhid}</p>
+        <p className="mt-2 text-[14px]"><strong>{t("visit.allergies")}:</strong> {v.allergies.length ? v.allergies.map((a) => a.substance).join(", ") : t("visit.noAllergies")}</p>
+      </Panel>
+
+      <Panel title={t("visit.shared")}>
+        {v.consent === "SHARED" ? <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-[13px]" data-testid="shared-record">{JSON.stringify(v.shared, null, 1).slice(0, 4000)}</pre>
+          : <p className="text-text-secondary" data-testid="no-share">{v.consent === "NOT_LINKED" ? t("visit.notLinked") : t("visit.noShare")}</p>}
+        {v.consent === "REQUESTED" ? <p className="mt-2 text-[14px]">{t("visit.requested")}</p> : null}
+        {v.consent === "NONE" || v.consent === "REQUESTED" ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {v.consent === "NONE" ? <Btn tone="plain" onClick={() => void run(() => api("/api/clinic/consent/ask", { body: { patientId: v.patient.id } }))}>{t("visit.askApp")}</Btn> : null}
+            <Btn tone="plain" onClick={() => void run(async () => { const r = await api<{ code: { codeId: string; sentTo: string } | null }>("/api/clinic/consent/ask", { body: { patientId: v.patient.id, byCode: true } }); setCode(r.code); })}>{t("visit.sendCode")}</Btn>
+          </div>
+        ) : null}
+        {code ? (
+          <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => api("/api/clinic/consent/code", { body: { codeId: code.codeId, code: codeIn } }).then(() => setCode(null))); }}>
+            <Field label={`${t("visit.enterCode")} (${code.sentTo})`}><TextIn name="consentCode" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={codeIn} onChange={(e) => setCodeIn(e.target.value)} /></Field>
+            <Btn type="submit">{t("visit.confirm")}</Btn>
+          </form>
+        ) : null}
+      </Panel>
+
+      {v.pastVisits.length ? (
+        <Panel title={t("visit.past")}>
+          <ul className="flex flex-col gap-2 text-[14px]">
+            {v.pastVisits.map((p) => (
+              <li key={p.id}><strong>{new Date(p.at).toLocaleDateString()}</strong> · {p.diagnoses.join(", ")}<br />{p.medicines.map((m) => `${m.drugName} ${m.dose} ${m.frequency}${m.durationDays ? ` × ${m.durationDays}` : ""}`).join("; ")}</li>
+            ))}
+          </ul>
+        </Panel>
+      ) : null}
+
+      {!finished ? (
+        <Panel title={t("visit.vitals")}>
+          {lastV ? <p className="mb-2 text-[13px] text-text-secondary">{[lastV.sbp && `${lastV.sbp}/${lastV.dbp}`, lastV.hr && `♥ ${lastV.hr}`, lastV.tempC && `${lastV.tempC}°C`, lastV.spo2 && `SpO₂ ${lastV.spo2}%`].filter(Boolean).join(" · ")}</p> : null}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Field label={t("visit.bp")}><TextIn name="bp" placeholder="120/80" inputMode="numeric" value={vit.bp} onChange={(e) => setVit({ ...vit, bp: e.target.value })} /></Field>
+            <Field label={t("visit.pulse")}><TextIn name="hr" inputMode="numeric" value={vit.hr} onChange={(e) => setVit({ ...vit, hr: e.target.value })} /></Field>
+            <Field label={t("visit.temp")}><TextIn name="tempC" inputMode="decimal" value={vit.tempC} onChange={(e) => setVit({ ...vit, tempC: e.target.value })} /></Field>
+            <Field label={t("visit.spo2")}><TextIn name="spo2" inputMode="numeric" value={vit.spo2} onChange={(e) => setVit({ ...vit, spo2: e.target.value })} /></Field>
+          </div>
+          <div className="mt-3 flex flex-col gap-3">
+            <Field label={t("visit.note")}><textarea name="note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="w-full rounded-lg border border-hairline bg-card p-3 text-[16px]" /></Field>
+            <Field label={t("visit.diagnosis")} hint={v.diagnoses.map((d) => d.diagnosis).join("; ")}><TextIn name="diagnosis" value={dx} onChange={(e) => setDx(e.target.value)} /></Field>
+            <Btn tone="plain" onClick={() => void saveClinical()}>{t("visit.save")}</Btn>
+          </div>
+        </Panel>
+      ) : null}
+
+      <RxEditor encounterId={encounterId} signed={v.prescription.length > 0} finished={finished} onSigned={() => void load()} />
+
+      {!finished ? (
+        <Panel>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => api(`/api/clinic/visits/${encounterId}/finish`, { body: fuDays ? { followUpInDays: Number(fuDays) } : {} }), t("visit.finished")); }}>
+            <Field label={t("visit.followUp")}><TextIn name="followUpDays" inputMode="numeric" value={fuDays} onChange={(e) => setFuDays(e.target.value)} className="w-28" /></Field>
+            <Btn type="submit">{t("visit.finish")}</Btn>
+          </form>
+        </Panel>
+      ) : <Note tone="ok">{t("visit.finished")}{v.followUpOn ? ` · ${t("fu.title")}: ${v.followUpOn}` : ""}</Note>}
+
+      <ReceiptPanel encounterId={encounterId} patientId={v.patient.id} linked={v.patient.linked} />
+      {err ? <Note tone="error">{err}</Note> : null}
+      {ok ? <Note tone="ok">{ok}</Note> : null}
+    </div>
+  );
+}

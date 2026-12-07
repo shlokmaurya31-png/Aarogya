@@ -57,6 +57,9 @@ export async function queuePersonNotificationTx(tx: Prisma.TransactionClient, in
   return n.id;
 }
 
+/** Kinds shown in the app only: never emailed or texted from here (messaging opt-ins decide that). */
+export const APP_ONLY_KINDS: readonly PersonNotificationKind[] = ["PRESCRIPTION_READY"];
+
 /** Sends a PENDING notification: the account's email, else a verified phone; records the outcome with its event. */
 export async function deliverPersonNotification(notificationId: string): Promise<"SENT" | "NO_CHANNEL" | "FAILED" | null> {
   const n = await prisma.personNotification.findUnique({ where: { id: notificationId } });
@@ -65,7 +68,10 @@ export async function deliverPersonNotification(notificationId: string): Promise
   const phone = await prisma.personContact.findFirst({ where: { personId: n.personId, kind: "PHONE", status: "ACTIVE", verifiedAt: { not: null } }, orderBy: { verifiedAt: "desc" }, select: { value: true } });
   let to: "SENT" | "NO_CHANNEL" | "FAILED" = "NO_CHANNEL";
   let channel: "EMAIL" | "SMS" | undefined;
-  if (owner?.user.email) {
+  // Clinic first: an in-app notice only. WhatsApp and SMS go by the person's opt-in (src/lib/messaging), never here.
+  if (APP_ONLY_KINDS.includes(n.kind)) {
+    to = "SENT";
+  } else if (owner?.user.email) {
     channel = "EMAIL";
     to = (await sendEmail({ to: owner.user.email, subject: n.title, text: n.body }).catch(() => ({ delivered: false }))).delivered ? "SENT" : "FAILED";
   } else if (phone) {

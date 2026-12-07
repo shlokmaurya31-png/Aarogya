@@ -180,6 +180,19 @@ export const AGGREGATE_TYPES = [
   "CASHLESS_ELIGIBILITY",
   // RAG Phase 2 — a knowledge document (SOP, policy, formulary) and its versions.
   "KNOWLEDGE_DOCUMENT",
+  // Clinic first (docs/CLINIC_DESIGN.md, docs/MESSAGING_DESIGN.md).
+  "CLINIC",
+  "CLINIC_TOKEN",
+  "CLINIC_VISIT",
+  "RX_FAVOURITE",
+  "FOLLOW_UP",
+  "CLINIC_RECEIPT",
+  "CLINIC_DAY_CLOSE",
+  "CLINIC_PHONE_CODE",
+  "MESSAGING_PREFERENCE",
+  "FACILITY_MESSAGING_CONSENT",
+  "OUTBOUND_MESSAGE",
+  "MESSAGE_LINK_TOKEN",
 ] as const;
 export type AggregateType = (typeof AGGREGATE_TYPES)[number];
 

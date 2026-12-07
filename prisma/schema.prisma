@@ -169,6 +169,9 @@ model UserSession {
   viaWardDevice Boolean  @default(false)
   /// Security wave 2: the session-signing key version its cookie was signed with (npm run keys:rotate:check).
   keyVersion    Int      @default(0)
+  /// Clinic first: the facility this session works in, chosen with the switcher from the login's ACTIVE memberships
+  /// and checked against them on every request (docs/PROVIDER_MODEL_DESIGN.md §4). Null: the home facility.
+  activeFacilityId String?
 
   @@index([userId, revokedAt])
 }
@@ -1052,6 +1055,9 @@ model Facility {
   offlinePackHours Int               @default(4)
   /// RAG Phase 8b, decision 2d: AI turned off for this facility (no row: on).
   aiSwitch         FacilityAiSwitch?
+  /// Clinic first (docs/PROVIDER_MODEL_DESIGN.md §2): what kind of provider this facility is. Null: a facility made
+  /// before kinds existed (the Hospital OS's), read as HOSPITAL (src/lib/providers/kind.ts); never guessed.
+  kind             FacilityKind?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @default(now()) @updatedAt
   suspendedAt      DateTime?
@@ -11900,6 +11906,8 @@ enum PersonNotificationKind {
   BILL_READY
   /// Flagship 3b: the facility's time zone changed under a booked visit (check its time in the app).
   APPOINTMENT_TIME_ZONE_CHANGED
+  /// Clinic first: a new prescription from a clinic visit (in the app only; WhatsApp/SMS go by opt-in, messaging).
+  PRESCRIPTION_READY
 }
 
 enum PersonNotificationStatus {
@@ -14123,4 +14131,288 @@ model MfaResetRequest {
 
   @@index([facilityId, status])
   @@index([targetUserId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Clinic first (docs/PROVIDER_MODEL_DESIGN.md, docs/CLINIC_DESIGN.md, docs/MESSAGING_DESIGN.md).
+// Facility-owned rows carry facilityId; person-owned rows carry personId (PERSON_SCOPED_MODELS). Ids only, no
+// relations, as the recent tables. Row-level security on every table (the migration).
+// ─────────────────────────────────────────────────────────────────────────
+
+enum FacilityKind {
+  HOSPITAL
+  CLINIC
+  LAB
+  COLLECTION_CENTRE
+}
+
+enum ClinicPaperSize {
+  A5
+  A4
+}
+
+/// One per CLINIC facility: its letterhead, token prefix, paper size and whether the small pharmacy is on.
+model ClinicSettings {
+  facilityId       String          @id
+  /// { name, addressLines[], phone?, registrationLines[] }: printed on prescriptions, requisitions and receipts.
+  letterhead       Json
+  tokenPrefix      String          @default("A")
+  paperSize        ClinicPaperSize @default(A5)
+  pharmacyEnabled  Boolean         @default(false)
+  maxDoctors       Int             @default(10)
+  setupCompletedAt DateTime?
+  createdByUserId  String
+  version          Int             @default(1)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @default(now()) @updatedAt
+}
+
+model ClinicRoom {
+  id         String   @id @default(cuid())
+  facilityId String
+  name       String
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@unique([facilityId, name])
+}
+
+enum ClinicTokenSource {
+  WALK_IN
+  APPOINTMENT
+}
+
+/// A clinic's token for the day (A-07): one number per clinic per India day, never twice.
+model ClinicToken {
+  id           String            @id @default(cuid())
+  facilityId   String
+  /// The India day, YYYY-MM-DD.
+  day          String
+  number       Int
+  label        String
+  queueEntryId String            @unique
+  patientId    String
+  source       ClinicTokenSource
+  roomId       String?
+  createdAt    DateTime          @default(now())
+
+  @@unique([facilityId, day, number])
+  @@index([facilityId, day])
+}
+
+/// A doctor's favourite prescription at one clinic: structured lines (docs/CLINIC_DESIGN.md §4). No patient data.
+model RxFavourite {
+  id         String    @id @default(cuid())
+  facilityId String
+  staffId    String
+  label      String
+  items      Json
+  useCount   Int       @default(0)
+  lastUsedAt DateTime?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+
+  @@index([facilityId, staffId])
+}
+
+enum FollowUpStatus {
+  DUE
+  DONE
+  CANCELLED
+}
+
+model FollowUp {
+  id               String         @id @default(cuid())
+  facilityId       String
+  patientId        String
+  encounterId      String
+  /// The India day of the follow-up, YYYY-MM-DD.
+  dueOn            String
+  status           FollowUpStatus @default(DUE)
+  reminderQueuedAt DateTime?
+  createdByUserId  String
+  version          Int            @default(1)
+  createdAt        DateTime       @default(now())
+
+  @@index([facilityId, dueOn, status])
+  @@index([status, dueOn])
+  @@index([encounterId])
+}
+
+/// "Close the day": the day's receipts are totalled and locked (a correction is a new receipt).
+model ClinicDayClose {
+  id             String   @id @default(cuid())
+  facilityId     String
+  day            String
+  closedByUserId String
+  /// Counts and sums by payment method, in paise. No patient data.
+  totals         Json
+  createdAt      DateTime @default(now())
+
+  @@unique([facilityId, day])
+}
+
+enum BrandReviewStatus {
+  PENDING_PHARMACIST_REVIEW
+  REVIEWED
+}
+
+/// Platform reference: a common brand mapped to its INN (pending pharmacist review). The INN prints first.
+model BrandMedicine {
+  id           String            @id @default(cuid())
+  brand        String
+  /// normalizeMedicineName(brand).
+  brandKey     String
+  innName      String
+  strength     String?
+  form         String?
+  reviewStatus BrandReviewStatus @default(PENDING_PHARMACIST_REVIEW)
+  createdAt    DateTime          @default(now())
+
+  @@unique([brandKey, innName])
+  @@index([brandKey])
+}
+
+enum ClinicPhoneCodePurpose {
+  RECORD_ACCESS
+  MESSAGING_OPT_IN
+}
+
+enum ClinicPhoneCodeStatus {
+  SENT
+  CONFIRMED
+  EXPIRED
+  VOID
+}
+
+/// A one-time code sent to the patient's own verified phone at the desk: the patient reads it out to approve the
+/// clinic's access request, or to opt in to messages. Only its HMAC is kept; 5 wrong tries void it.
+model ClinicPhoneCode {
+  id                String                 @id @default(cuid())
+  facilityId        String
+  patientId         String
+  purpose           ClinicPhoneCodePurpose
+  codeHash          String
+  attempts          Int                    @default(0)
+  status            ClinicPhoneCodeStatus  @default(SENT)
+  accessRequestId   String?                @unique
+  /// MESSAGING_OPT_IN: the channels the patient named.
+  channels          MessagingChannel[]     @default([])
+  requestedByUserId String
+  expiresAt         DateTime
+  createdAt         DateTime               @default(now())
+  decidedAt         DateTime?
+
+  @@index([facilityId, patientId])
+}
+
+enum MessagingChannel {
+  WHATSAPP
+  SMS
+}
+
+enum MessagingOptStatus {
+  OPTED_IN
+  OPTED_OUT
+}
+
+enum MessagingOptSource {
+  APP
+  CLINIC_DESK
+  LAB_DESK
+}
+
+/// The person's choice per channel (docs/MESSAGING_DESIGN.md §3). Person-scoped.
+model MessagingPreference {
+  id               String             @id @default(cuid())
+  personId         String
+  channel          MessagingChannel
+  status           MessagingOptStatus
+  /// The verified PersonContact (a phone) messages go to.
+  contactId        String?
+  source           MessagingOptSource
+  recordedByUserId String?
+  showSenderName   Boolean            @default(false)
+  version          Int                @default(1)
+  recordedAt       DateTime           @default(now())
+
+  @@unique([personId, channel])
+}
+
+/// A desk-recorded opt-in for a facility's patient with no Aarogya account (the phone verified by a code first).
+model FacilityMessagingConsent {
+  id               String             @id @default(cuid())
+  facilityId       String
+  patientId        String
+  channel          MessagingChannel
+  status           MessagingOptStatus
+  phoneVerifiedAt  DateTime
+  recordedByUserId String
+  version          Int                @default(1)
+  recordedAt       DateTime           @default(now())
+
+  @@unique([facilityId, patientId, channel])
+}
+
+/// Who owns an OutboundMessage row (MIXED_OWNER_MODELS): a Person, a facility's patient with no account, or a staff login.
+enum OutboundMessageOwner {
+  PERSON
+  FACILITY_PATIENT
+  STAFF
+}
+
+enum OutboundMessageStatus {
+  QUEUED
+  SENT
+  FAILED
+  FELL_BACK
+  SKIPPED
+}
+
+/// A message to send (or sent) by WhatsApp or SMS: the template and its references, never its text. The
+/// message-sender consumer resolves the phone and mints any link token when it sends (after the commit).
+model OutboundMessage {
+  id              String                @id @default(cuid())
+  ownerType       OutboundMessageOwner
+  /// The person it's for (person-scoped), or a facility's patient with no account (facilityId + patientId).
+  personId        String?
+  facilityId      String?
+  patientId       String?
+  /// A doctor (a staff login) for doctor-facing templates.
+  recipientUserId String?
+  channel         MessagingChannel
+  template        String
+  templateVersion Int
+  language        String
+  /// Closed references only: a clinical document id for a token link, a status code, a time. No text.
+  refs            Json                  @default("{}")
+  status          OutboundMessageStatus @default(QUEUED)
+  statusReason    String?
+  maskedTo        String?
+  attempts        Int                   @default(0)
+  createdAt       DateTime              @default(now())
+  sentAt          DateTime?
+
+  @@index([status, createdAt])
+  @@index([personId])
+  @@index([facilityId, patientId])
+}
+
+/// A short-lived link in a message: it opens one prescription document only (docs/MESSAGING_DESIGN.md §5).
+model MessageLinkToken {
+  id                 String    @id @default(cuid())
+  tokenHash          String    @unique
+  messageId          String
+  facilityId         String
+  patientId          String
+  personId           String?
+  clinicalDocumentId String
+  expiresAt          DateTime
+  opens              Int       @default(0)
+  maxOpens           Int       @default(3)
+  revokedAt          DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([personId])
+  @@index([facilityId, patientId])
 }

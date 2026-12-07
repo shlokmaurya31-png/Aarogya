@@ -254,6 +254,19 @@ async function mergePersonsTx(tx: Tx, req: { id: string; personId: string; sourc
   await tx.insuranceCard.updateMany({ where: { personId: from }, data: { personId: to } });
   await tx.cardShare.updateMany({ where: { personId: from }, data: { personId: to } });
   await tx.preArrivalCheckIn.updateMany({ where: { personId: from }, data: { personId: to } });
+  // Clinic first: messaging choices. Where both persons chose for a channel, opting out wins (never silently opt in);
+  // the merged-away row is then removed, as the channel holds one choice per person. Messages and link tokens follow.
+  for (const m of await tx.messagingPreference.findMany({ where: { personId: from } })) {
+    const mine = await tx.messagingPreference.findUnique({ where: { personId_channel: { personId: to, channel: m.channel } } });
+    if (!mine) continue;
+    if (m.status === "OPTED_OUT" && mine.status === "OPTED_IN") {
+      await tx.messagingPreference.update({ where: { id: mine.id }, data: { status: "OPTED_OUT", recordedAt: new Date(), version: { increment: 1 } } });
+    }
+    await tx.messagingPreference.delete({ where: { id: m.id } });
+  }
+  await tx.messagingPreference.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.outboundMessage.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.messageLinkToken.updateMany({ where: { personId: from }, data: { personId: to } });
   // Choices: the same choice carries; two different choices both lapse, so the
   // person is asked again (never silently pick one).
   const now = new Date();

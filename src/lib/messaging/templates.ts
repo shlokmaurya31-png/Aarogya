@@ -1,0 +1,141 @@
+import type { LanguageCode } from "@/lib/i18nShell";
+
+/**
+ * Messaging (docs/MESSAGING_DESIGN.md §4) — THE closed catalogue of WhatsApp and SMS texts. Nothing else is ever sent
+ * on these channels: no staff free text. Each template has a version, its text in the 11 app languages (machine
+ * translations, PENDING NATIVE REVIEW: `review` says so), and the only variables it may carry, each of a closed kind
+ * (a link to Aarogya, a 6-digit code, a time). No variable can carry a medicine, test, value, diagnosis, specialty or
+ * facility type: the unit test refuses one that could. The sender's name is a prefix the patient opts into.
+ */
+export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED";
+export type VarKind = "link" | "code";
+export interface TemplateDef {
+  version: number;
+  vars: Partial<Record<"link" | "code", VarKind>>;
+  /** Token links open prescriptions only; every other link needs sign-in. */
+  link: "TOKEN" | "SIGN_IN" | null;
+  review: "PENDING_NATIVE_REVIEW";
+  text: Record<LanguageCode, string>;
+}
+
+export const TEMPLATES: Record<TemplateId, TemplateDef> = {
+  RX_READY: {
+    version: 1, vars: { link: "link" }, link: "TOKEN", review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "You have a new prescription. Open: {link}",
+      hi: "आपका नया पर्चा आया है। खोलें: {link}",
+      bn: "আপনার একটি নতুন প্রেসক্রিপশন এসেছে। খুলুন: {link}",
+      mr: "तुमचे नवीन प्रिस्क्रिप्शन आले आहे. उघडा: {link}",
+      te: "మీకు కొత్త ప్రిస్క్రిప్షన్ వచ్చింది. తెరవండి: {link}",
+      ta: "உங்களுக்கு புதிய மருந்துச் சீட்டு வந்துள்ளது. திறக்க: {link}",
+      gu: "તમારું નવું પ્રિસ્ક્રિપ્શન આવ્યું છે. ખોલો: {link}",
+      ur: "آپ کا نیا نسخہ آ گیا ہے۔ کھولیں: {link}",
+      kn: "ನಿಮಗೆ ಹೊಸ ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್ ಬಂದಿದೆ. ತೆರೆಯಿರಿ: {link}",
+      or: "ଆପଣଙ୍କର ଏକ ନୂଆ ପ୍ରେସକ୍ରିପସନ୍ ଆସିଛି। ଖୋଲନ୍ତୁ: {link}",
+      ml: "നിങ്ങൾക്ക് പുതിയ കുറിപ്പടി ലഭിച്ചു. തുറക്കുക: {link}",
+    },
+  },
+  FOLLOW_UP_TOMORROW: {
+    version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "Reminder: you have a follow-up visit tomorrow. {link}",
+      hi: "याद दिलाना: कल आपकी फ़ॉलो-अप विज़िट है। {link}",
+      bn: "মনে করিয়ে দেওয়া: আগামীকাল আপনার ফলো-আপ ভিজিট আছে। {link}",
+      mr: "आठवण: उद्या तुमची फॉलो-अप भेट आहे. {link}",
+      te: "గుర్తుచేత: రేపు మీ ఫాలో-అప్ సందర్శన ఉంది. {link}",
+      ta: "நினைவூட்டல்: நாளை உங்களுக்கு மறுபரிசோதனை வருகை உள்ளது. {link}",
+      gu: "યાદ અપાવવું: આવતીકાલે તમારી ફોલો-અપ મુલાકાત છે. {link}",
+      ur: "یاد دہانی: کل آپ کی فالو اپ ملاقات ہے۔ {link}",
+      kn: "ಜ್ಞಾಪನೆ: ನಾಳೆ ನಿಮ್ಮ ಫಾಲೋ-ಅಪ್ ಭೇಟಿ ಇದೆ. {link}",
+      or: "ସ୍ମାରକ: କାଲି ଆପଣଙ୍କର ଫଲୋ-ଅପ୍ ସାକ୍ଷାତ ଅଛି। {link}",
+      ml: "ഓർമ്മപ്പെടുത്തൽ: നാളെ നിങ്ങളുടെ ഫോളോ-അപ്പ് സന്ദർശനമുണ്ട്. {link}",
+    },
+  },
+  ACCESS_REQUEST_WAITING: {
+    version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "Someone asked to see your record. Open Aarogya to decide: {link}",
+      hi: "किसी ने आपका रिकॉर्ड देखने की अनुमति माँगी है। फ़ैसला करने के लिए Aarogya खोलें: {link}",
+      bn: "কেউ আপনার রেকর্ড দেখার অনুমতি চেয়েছেন। সিদ্ধান্ত নিতে Aarogya খুলুন: {link}",
+      mr: "कोणीतरी तुमचे रेकॉर्ड पाहण्याची परवानगी मागितली आहे. निर्णय घेण्यासाठी Aarogya उघडा: {link}",
+      te: "ఎవరో మీ రికార్డును చూడటానికి అనుమతి అడిగారు. నిర్ణయించడానికి Aarogya తెరవండి: {link}",
+      ta: "ஒருவர் உங்கள் பதிவைப் பார்க்க அனுமதி கேட்டுள்ளார். முடிவு செய்ய Aarogya-வைத் திறக்கவும்: {link}",
+      gu: "કોઈએ તમારો રેકોર્ડ જોવાની પરવાનગી માંગી છે. નિર્ણય લેવા Aarogya ખોલો: {link}",
+      ur: "کسی نے آپ کا ریکارڈ دیکھنے کی اجازت مانگی ہے۔ فیصلہ کرنے کے لیے Aarogya کھولیں: {link}",
+      kn: "ಯಾರೋ ನಿಮ್ಮ ದಾಖಲೆಯನ್ನು ನೋಡಲು ಅನುಮತಿ ಕೇಳಿದ್ದಾರೆ. ನಿರ್ಧರಿಸಲು Aarogya ತೆರೆಯಿರಿ: {link}",
+      or: "କେହି ଆପଣଙ୍କ ରେକର୍ଡ ଦେଖିବାକୁ ଅନୁମତି ମାଗିଛନ୍ତି। ନିଷ୍ପତ୍ତି ନେବାକୁ Aarogya ଖୋଲନ୍ତୁ: {link}",
+      ml: "ആരോ നിങ്ങളുടെ രേഖ കാണാൻ അനുമതി ചോദിച്ചു. തീരുമാനിക്കാൻ Aarogya തുറക്കുക: {link}",
+    },
+  },
+  CONSENT_CODE: {
+    version: 1, vars: { code: "code" }, link: null, review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "Your Aarogya code is {code}. Tell it only to the clinic you are at, in person. It expires in 10 minutes.",
+      hi: "आपका Aarogya कोड {code} है। इसे केवल उसी क्लिनिक को, आमने-सामने बताएँ जहाँ आप हैं। यह 10 मिनट में समाप्त हो जाएगा।",
+      bn: "আপনার Aarogya কোড {code}। এটি শুধু যে ক্লিনিকে আছেন সেখানে, সামনাসামনি বলুন। এটি 10 মিনিটে শেষ হয়ে যাবে।",
+      mr: "तुमचा Aarogya कोड {code} आहे. तो फक्त तुम्ही जिथे आहात त्या क्लिनिकला, समोरासमोर सांगा. तो 10 मिनिटांत संपेल.",
+      te: "మీ Aarogya కోడ్ {code}. దీన్ని మీరు ఉన్న క్లినిక్‌కు మాత్రమే, ఎదురుగా చెప్పండి. ఇది 10 నిమిషాల్లో ముగుస్తుంది.",
+      ta: "உங்கள் Aarogya குறியீடு {code}. நீங்கள் இருக்கும் கிளினிக்கிடம் மட்டும், நேரில் சொல்லுங்கள். இது 10 நிமிடங்களில் காலாவதியாகும்.",
+      gu: "તમારો Aarogya કોડ {code} છે. તે ફક્ત તમે જ્યાં છો તે ક્લિનિકને, રૂબરૂ જણાવો. તે 10 મિનિટમાં સમાપ્ત થશે.",
+      ur: "آپ کا Aarogya کوڈ {code} ہے۔ اسے صرف اسی کلینک کو، آمنے سامنے بتائیں جہاں آپ ہیں۔ یہ 10 منٹ میں ختم ہو جائے گا۔",
+      kn: "ನಿಮ್ಮ Aarogya ಕೋಡ್ {code}. ಇದನ್ನು ನೀವು ಇರುವ ಕ್ಲಿನಿಕ್‌ಗೆ ಮಾತ್ರ, ಮುಖಾಮುಖಿಯಾಗಿ ಹೇಳಿ. ಇದು 10 ನಿಮಿಷಗಳಲ್ಲಿ ಮುಕ್ತಾಯವಾಗುತ್ತದೆ.",
+      or: "ଆପଣଙ୍କ Aarogya କୋଡ୍ {code}। ଏହାକୁ କେବଳ ଆପଣ ଥିବା କ୍ଲିନିକକୁ, ସାମ୍ନାସାମ୍ନି କୁହନ୍ତୁ। ଏହା 10 ମିନିଟରେ ସମାପ୍ତ ହେବ।",
+      ml: "നിങ്ങളുടെ Aarogya കോഡ് {code} ആണ്. നിങ്ങൾ ഉള്ള ക്ലിനിക്കിനോട് മാത്രം, നേരിട്ട് പറയുക. ഇത് 10 മിനിറ്റിൽ കാലഹരണപ്പെടും.",
+    },
+  },
+  OPT_IN_CONFIRMED: {
+    version: 1, vars: {}, link: null, review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "You'll get Aarogya messages on this number. Reply STOP to end.",
+      hi: "अब आपको इस नंबर पर Aarogya के संदेश मिलेंगे। बंद करने के लिए STOP लिखकर भेजें।",
+      bn: "এখন থেকে এই নম্বরে Aarogya-র বার্তা পাবেন। বন্ধ করতে STOP লিখে পাঠান।",
+      mr: "आता तुम्हाला या नंबरवर Aarogya चे संदेश मिळतील. बंद करण्यासाठी STOP पाठवा.",
+      te: "ఇకపై ఈ నంబర్‌కు Aarogya సందేశాలు వస్తాయి. ఆపడానికి STOP అని పంపండి.",
+      ta: "இனி இந்த எண்ணுக்கு Aarogya செய்திகள் வரும். நிறுத்த STOP என அனுப்பவும்.",
+      gu: "હવે તમને આ નંબર પર Aarogya ના સંદેશા મળશે. બંધ કરવા STOP મોકલો.",
+      ur: "اب آپ کو اس نمبر پر Aarogya کے پیغامات ملیں گے۔ بند کرنے کے لیے STOP بھیجیں۔",
+      kn: "ಇನ್ನು ಮುಂದೆ ಈ ಸಂಖ್ಯೆಗೆ Aarogya ಸಂದೇಶಗಳು ಬರುತ್ತವೆ. ನಿಲ್ಲಿಸಲು STOP ಕಳುಹಿಸಿ.",
+      or: "ବର୍ତ୍ତମାନ ଆପଣ ଏହି ନମ୍ବରରେ Aarogya ବାର୍ତ୍ତା ପାଇବେ। ବନ୍ଦ କରିବାକୁ STOP ପଠାନ୍ତୁ।",
+      ml: "ഇനി ഈ നമ്പറിൽ Aarogya സന്ദേശങ്ങൾ ലഭിക്കും. നിർത്താൻ STOP അയയ്ക്കുക.",
+    },
+  },
+};
+
+export const TEMPLATE_IDS = Object.keys(TEMPLATES) as TemplateId[];
+const LANGS: readonly LanguageCode[] = ["en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "or", "ml"];
+
+export function messagingLanguage(lang: string | null | undefined): LanguageCode {
+  return (LANGS as readonly string[]).includes(lang ?? "") ? (lang as LanguageCode) : "en";
+}
+
+/** Only Aarogya's own pages, by path; a code is 6 digits. Anything else is refused, never sent. */
+function checkVar(kind: VarKind, value: string, base: string): boolean {
+  if (kind === "code") return /^\d{6}$/.test(value);
+  return value.startsWith(`${base}/`) && /^[A-Za-z0-9:/._~?=&-]{1,200}$/.test(value);
+}
+
+export class TemplateRefused extends Error {}
+
+/**
+ * The text to send. `sender` (the clinic's name) is shown only when the patient chose "show the sender's name":
+ * a prefix, the same in every language.
+ */
+export function renderTemplate(id: TemplateId, vars: Partial<Record<"link" | "code", string>>, lang: string, opts: { base: string; sender?: string | null }): string {
+  const t = TEMPLATES[id];
+  if (!t) throw new TemplateRefused("unknown template");
+  for (const k of Object.keys(vars)) if (!(k in t.vars)) throw new TemplateRefused(`variable ${k} is not allowed in ${id}`);
+  let text = t.text[messagingLanguage(lang)];
+  for (const [k, kind] of Object.entries(t.vars) as ["link" | "code", VarKind][]) {
+    const v = vars[k];
+    if (v === undefined || !checkVar(kind, v, opts.base)) throw new TemplateRefused(`variable ${k} missing or not a ${kind}`);
+    text = text.replace(`{${k}}`, v);
+  }
+  const sender = opts.sender?.replace(/[^\p{L}\p{N} .&'-]/gu, "").trim().slice(0, 40);
+  return sender ? `${sender}: ${text}` : text;
+}
+
+/** For logs and screens: the last 4 digits only. */
+export function maskPhone(phone: string | null | undefined): string {
+  const d = (phone ?? "").replace(/\D/g, "");
+  return d.length >= 4 ? `******${d.slice(-4)}` : "****";
+}

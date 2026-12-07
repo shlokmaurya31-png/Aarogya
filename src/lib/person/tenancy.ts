@@ -43,6 +43,8 @@ export const PERSON_SCOPED_MODELS = [
   // Week 5c — a member's insurance cards, and a card shared with one facility for one visit.
   "InsuranceCard",
   "CardShare",
+  // Clinic first — the person's choice of message channels (WhatsApp, SMS).
+  "MessagingPreference",
 ] as const;
 
 /** Facility-owned models that reference a Person. */
@@ -58,6 +60,8 @@ export const FACILITY_MODELS_WITH_PERSON = [
   "RecordConflict",
   // Week 5c: a pre-arrival check-in is the facility's (its visit), made by the Person.
   "PreArrivalCheckIn",
+  // Clinic first: a message link opens one of the facility's prescription documents; the Person it was sent to.
+  "MessageLinkToken",
 ] as const;
 
 /**
@@ -71,4 +75,6 @@ export const MIXED_OWNER_MODELS = [
   "RagChunk",
   "RagEmbedding",
   "AiInteraction",
+  // Clinic first: an outbound message is a Person's, a facility patient's (no account) or a staff login's (ownerType).
+  "OutboundMessage",
 ] as const;
