@@ -11,6 +11,7 @@ const SWEPT: Record<string, string> = {
   hospital: "scripts/verify-postgres-tenancy-sweep.ts (every hospital route, every role, two facilities and a third organisation)",
   patient: "scripts/verify-postgres-patient-route-sweep.ts (every patient route, another person's objects)",
   account: "scripts/verify-postgres-patient-route-sweep.ts (the signed-in account's own phones, sessions and factors)",
+  lab: "scripts/verify-postgres-lab-tenancy.ts (every lab route, every lab role, two labs, a clinic doctor and a hospital doctor)",
   clinic: "scripts/verify-postgres-clinic-tenancy.ts (every clinic route, every clinic role, two clinics, a solo doctor at both, a hospital and a lab)",
 };
 const OTHERWISE: Record<string, string> = {
@@ -39,7 +40,7 @@ describe("every API route family is under an authorisation sweep or listed with 
     expect(families.filter((f) => !SWEPT[f] && !OTHERWISE[f])).toEqual([]);
   });
   it("the sweeps it names exist and walk the file system (a new route is swept without being added)", () => {
-    for (const g of ["scripts/verify-postgres-tenancy-sweep.ts", "scripts/verify-postgres-patient-route-sweep.ts", "scripts/verify-postgres-clinic-tenancy.ts"]) {
+    for (const g of ["scripts/verify-postgres-tenancy-sweep.ts", "scripts/verify-postgres-patient-route-sweep.ts", "scripts/verify-postgres-clinic-tenancy.ts", "scripts/verify-postgres-lab-tenancy.ts"]) {
       expect(readFileSync(path.join(ROOT, g), "utf8")).toMatch(/readdirSync/);
     }
   });

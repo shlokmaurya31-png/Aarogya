@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLanguageStore } from "@/store/useLanguageStore";
 import type { LanguageCode } from "@/lib/i18nShell";
 import en, { type PxKey } from "./en";
@@ -26,7 +26,9 @@ export function usePxT() {
     if (language !== "en" && !loaded[language]) LOADERS[language]?.().then((m) => { if (live) setLoaded((x) => ({ ...x, [language]: m.default })); }).catch(() => undefined);
     return () => { live = false; };
   }, [language, loaded]);
-  const dict = language === "en" || !loaded[language] ? { lang: "en" as LanguageCode, d: en } : { lang: language, d: loaded[language]! };
-  const t = (key: PxKey, vars?: Record<string, string | number>) => fill(dict.d[key] ?? en[key], vars);
-  return { t, lang: dict.lang, dir: dict.lang === "ur" ? ("rtl" as const) : ("ltr" as const) };
+  const lang: LanguageCode = language === "en" || !loaded[language] ? "en" : language;
+  const d = lang === "en" ? en : loaded[lang]!;
+  // Stable while the language is: a screen may use t inside an effect's dependencies without re-running it each render.
+  const t = useCallback((key: PxKey, vars?: Record<string, string | number>) => fill(d[key] ?? en[key], vars), [d]);
+  return { t, lang, dir: lang === "ur" ? ("rtl" as const) : ("ltr" as const) };
 }

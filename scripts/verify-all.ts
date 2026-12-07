@@ -202,6 +202,9 @@ const ORDER = [
   "verify-postgres-message-links",
   // Patient experience: prescriptions, the home, reminders and ABDM pulls.
   "verify-postgres-patient-experience",
+  // Labs: orders in, the bench, release and critical alerts, home collection; the route boundary (HTTP).
+  "verify-postgres-lab-core",
+  "verify-postgres-lab-tenancy",
   // §7: the core-journey replay test, extended at each spine step.
   "verify-postgres-core-journey",
   // Batch 4: bounded retries; runs after the tenancy sweep (checks its fixtures)

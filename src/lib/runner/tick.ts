@@ -19,6 +19,7 @@ import { sweepAccessRequestExpiry } from "@/lib/sharing/requests";
 import { sweepAccessSummaries } from "@/lib/person/notifications";
 import { sweepFollowUpReminders } from "@/lib/clinic/followUps";
 import { sweepReminders } from "@/lib/reminders/reminders";
+import { purgeCollectionAddresses } from "@/lib/lab/results";
 import { sweepNextSlots } from "@/lib/doctors/slots";
 import { purgeVerificationDocuments } from "@/lib/doctors/verification";
 import { sweepComingOfAge } from "@/lib/household/comingOfAge";
@@ -90,6 +91,8 @@ export interface RunTickResult {
   households: { noticed: number; cameOfAge: number };
   clinics: { followUpReminders: number };
   reminders: { sent: number; ended: number };
+  /** Labs: home-collection addresses deleted 30 days after collection. */
+  labs: { addressesPurged: number };
   insurance: { cardSharesEnded: number; checkInsLapsed: number; checkInNotices: number };
   /** Flagship 2, step 5: ward devices' dose leases past their expiry. Flagship 4b: CRITICAL conflicts open 15 minutes, escalated to the pharmacists. */
   offline: { leasesExpired: number; conflictsEscalated: number };
@@ -176,6 +179,7 @@ async function runTickSteps(opts: RunTickOptions = {}): Promise<RunTickResult> {
   const clinics = Date.now() - started < budgetMs ? { followUpReminders: (await sweepFollowUpReminders({ now: opts.now })).queued } : { followUpReminders: 0 };
   // Patient experience: medicine reminders the person turned on (one per dose time, never in quiet hours).
   const reminders = Date.now() - started < budgetMs ? await sweepReminders({ now: opts.now }) : { sent: 0, ended: 0 };
+  const labs = { addressesPurged: Date.now() - started < budgetMs ? (await purgeCollectionAddresses({ now: opts.now })).purged : 0 };
   // Week 5c: card shares past their expiry, check-ins nobody arrived for, and "check-in is open" notices.
   const insurance = Date.now() - started < budgetMs
     ? { cardSharesEnded: (await sweepExpiredCardShares(opts.now)).ended, checkInsLapsed: (await sweepStaleCheckIns(opts.now)).lapsed, checkInNotices: (await sweepCheckInOpen(opts.now)).queued }
@@ -214,6 +218,7 @@ async function runTickSteps(opts: RunTickOptions = {}): Promise<RunTickResult> {
     households,
     clinics,
     reminders,
+    labs,
     insurance,
     offline,
     knowledge,

@@ -14,6 +14,7 @@ const d: Record<PxKey, string> = {
   "link.prescriptions": "પ્રિસ્ક્રિપ્શન",
   "link.reminders": "દવા રિમાઇન્ડર",
   "link.hospital": "બીજી હોસ્પિટલોના રેકોર્ડ",
+  "link.labs": "લેબ તપાસ બુક કરો",
   "link.messages": "WhatsApp અને SMS",
   "rx.title": "પ્રિસ્ક્રિપ્શન",
   "rx.whose": "કોના પ્રિસ્ક્રિપ્શન",

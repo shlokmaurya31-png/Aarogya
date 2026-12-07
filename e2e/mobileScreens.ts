@@ -12,6 +12,8 @@ export const MOBILE_SCREENS: { name: string; path: string }[] = [
   { name: "prescriptions", path: "/patient/prescriptions" },
   { name: "reminders", path: "/patient/reminders" },
   { name: "hospital records", path: "/patient/hospital-records" },
+  // Labs: the patient's booking screen (the lab's own screens are checked in lab.spec).
+  { name: "lab booking", path: "/patient/labs" },
 ];
 
 /** The screen has drawn its heading and finished loading its data. */

@@ -1,0 +1,189 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { fixture, signIn } from "./fixture";
+import { hospitalStep } from "./steps";
+import hi from "../src/lib/lab/i18n/hi";
+
+/**
+ * Labs — the browser journeys (docs/LAB_DESIGN.md §11):
+ *   1. a doctor sets up a lab (timed), adds a technician; a clinic doctor orders a test from that lab and prints the
+ *      requisition; the patient books a home collection for it; the lab accepts, the phlebotomist collects at home,
+ *      the bench receives and enters a critical value, the pathologist verifies and releases and records the call;
+ *      the report lands with the patient (their reports, "new for you") and with the doctor (the visit's results,
+ *      marked critical, and the critical alert on their Today board);
+ *   2. in Hindi, a patient books a lab test for their parent (as their proxy, with BOOK), and receives the report
+ *      (the booking shows it ready; the parent's record shows the result);
+ *   3. the lab screens and the booking screen pass axe, in English and Urdu (right to left).
+ */
+const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const SETUP_BUDGET_MS = 10 * 60_000;
+const setLanguage = (page: Page, code: string) => page.evaluate((c) => localStorage.setItem("aarogya-language", JSON.stringify({ state: { language: c }, version: 0 })), code);
+
+async function as(browser: Browser, email: string, url: string, password: string) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await signIn(page, "/login", email, password);
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.goto(url);
+  return page;
+}
+
+test("labs: a doctor's order, collected at home, a critical value, to the patient and the doctor with an alert", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const f = fixture();
+  const labName = `Sehgal Diagnostics ${f.tag}`;
+
+  // 1. The pathologist sets up the lab, timed.
+  const pathologist = hospitalStep<{ email: string }>("lab-doctor");
+  const t0 = Date.now();
+  const path = await as(browser, pathologist.email, "/lab/setup", f.password);
+  await path.getByLabel("Lab name").fill(labName);
+  await path.getByLabel("Address").fill("22 Hauz Khas Village");
+  await path.getByLabel("Pincode", { exact: true }).fill("110016");
+  await path.getByLabel(/Pincodes you collect from/).fill("110016, 110017");
+  await path.getByRole("button", { name: "Set up the lab" }).click();
+  await path.waitForURL((u) => u.pathname === "/lab");
+  await expect(path.getByRole("heading", { name: "Waiting for you" })).toBeVisible();
+  const setupMs = Date.now() - t0;
+  test.info().annotations.push({ type: "timed", description: `lab set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})` });
+  expect(setupMs).toBeLessThan(SETUP_BUDGET_MS);
+  const tech = hospitalStep<{ email: string }>("lab-tech", pathologist.email);
+
+  // 2. The clinic doctor orders FBS from this lab during a visit, and prints the requisition.
+  const { encounterId } = hospitalStep<{ encounterId: string }>("lab-visit");
+  const doc = await as(browser, f.clinic.doctor.email, `/clinic/visit/${encounterId}`, f.password);
+  const order = doc.getByTestId("lab-order");
+  await order.getByTestId("lab-pick").selectOption({ label: `${labName}, New Delhi` });
+  await order.locator("label", { hasText: "Glucose, fasting" }).getByTestId("lab-test").check();
+  await order.getByTestId("lab-send").click();
+  await expect(order.getByText("Sent to the lab.")).toBeVisible();
+  await expect(order.getByTestId("lab-req-status")).toHaveText("Waiting for the lab");
+  const [print] = await Promise.all([doc.waitForEvent("popup"), order.getByRole("button", { name: "Print the requisition" }).click()]);
+  await print.waitForLoadState();
+  await print.close();
+
+  // 3. The patient books a home collection for the doctor's order.
+  const pat = await as(browser, f.patient.email, "/patient/labs", f.password);
+  await pat.getByTestId("doctor-order").filter({ hasText: labName }).getByTestId("book-order").click();
+  await pat.getByTestId("book-pincode").fill("110016");
+  await pat.getByTestId("book-home").check();
+  await pat.getByTestId("book-address").fill(`Flat 3, Green Park Extension ${f.tag}, New Delhi`);
+  await pat.getByTestId("book-submit").click();
+  await expect(pat.getByText("Booked. The lab will confirm.")).toBeVisible();
+
+  // 4. The lab accepts; the phlebotomist collects at home (today's visits), the bench receives and enters.
+  const lab = await as(browser, tech.email, "/lab", f.password);
+  const row = lab.getByTestId("lab-booking").filter({ hasText: "Glucose, fasting" });
+  await expect(row).toContainText("Dr. Clinic");
+  await row.getByRole("button", { name: "Accept" }).click();
+  await lab.waitForURL(/\/lab\/accession\//);
+  const accessionUrl = lab.url();
+  const booking = hospitalStep<{ bookingId: string }>("lab-latest-booking", f.patient.email);
+  hospitalStep("lab-slot-today", booking.bookingId);
+  await lab.goto("/lab/visits");
+  const visit = lab.getByTestId("home-visit").filter({ hasText: "Green Park Extension" });
+  await expect(visit).toBeVisible();
+  await visit.getByTestId("visit-collected").click();
+  await expect(lab.getByTestId("home-visit")).toHaveCount(0);
+  await lab.goto(accessionUrl);
+  await lab.getByTestId("acc-received").click();
+  await lab.getByTestId("acc-value").first().fill("452");
+  await lab.getByTestId("acc-save").click();
+  await expect(lab.getByText("452")).toBeVisible();
+  await expect(lab.getByTestId("acc-release")).toHaveCount(0); // the technician can't release
+
+  // 5. The pathologist verifies and releases; the value is critical; the call is recorded.
+  await path.goto(accessionUrl);
+  await path.getByTestId("acc-release").click();
+  await expect(path.getByText("Report released.")).toBeVisible();
+  await expect(path.getByTestId("acc-critical")).toBeVisible();
+  const [report] = await Promise.all([path.waitForEvent("popup"), path.getByTestId("acc-print").click()]);
+  await report.waitForLoadState();
+  await report.close();
+  await path.getByTestId("acc-call-doctor").click();
+  await expect(path.getByText("Call recorded.")).toBeVisible();
+  hospitalStep("drain");
+
+  // 6. It lands with the doctor: the critical alert on the Today board, and the visit's result marked critical.
+  await doc.goto("/clinic");
+  await expect(doc.getByTestId("lab-alerts")).toBeVisible();
+  await doc.getByTestId("lab-alert").first().click();
+  await doc.waitForURL(new RegExp(`/clinic/visit/${encounterId}`));
+  await expect(doc.getByTestId("lab-critical-result")).toContainText("452");
+  await expect(doc.getByTestId("lab-req-status")).toHaveText("Report ready");
+
+  // …and with the patient: the booking shows it ready, the report is in their reports, and it's new for them.
+  await pat.goto("/patient/labs");
+  await expect(pat.getByTestId("my-lab-booking").first().getByTestId("booking-status")).toHaveText("Report ready");
+  await pat.goto("/patient/reports");
+  await expect(pat.getByText(labName).first()).toBeVisible();
+  await pat.goto("/patient");
+  await expect(pat.getByTestId("new-card").filter({ hasText: "Your lab report is ready" }).first()).toBeVisible();
+});
+
+test("labs: in Hindi, a patient books a lab test for their parent and receives the report", async ({ page }) => {
+  test.setTimeout(180_000);
+  const f = fixture();
+  const parent = hospitalStep<{ name: string; personId: string }>("px-parent");
+  const lab = hospitalStep<{ name: string }>("lab-ensure");
+  await signIn(page, "/patient/login", f.patient.email, f.password);
+  await page.waitForURL((u) => u.pathname === "/patient");
+  await setLanguage(page, "hi");
+  await page.goto("/patient/labs");
+  await expect(page.getByRole("heading", { name: hi["book.title"] })).toBeVisible();
+  await page.getByTestId("book-for").selectOption({ label: parent.name });
+  await page.getByTestId("book-lab").selectOption({ label: `${lab.name}, New Delhi` });
+  await page.locator("label", { hasText: "Haemoglobin" }).getByTestId("book-test").check();
+  await expect(page.getByText(hi["book.total"].split("{amount}")[0].trim(), { exact: false })).toBeVisible();
+  await page.getByTestId("book-submit").click();
+  await expect(page.getByText(hi["book.done"])).toBeVisible();
+  await expect(page.getByTestId("my-lab-booking").first().getByTestId("booking-status")).toHaveText(hi["status.REQUESTED"]);
+
+  // The lab runs it (its own journey is the one above), and the report reaches the parent's record.
+  const b = hospitalStep<{ bookingId: string }>("lab-latest-booking", parent.personId);
+  hospitalStep("lab-bench", b.bookingId);
+  await page.reload();
+  await expect(page.getByTestId("my-lab-booking").first().getByTestId("booking-status")).toHaveText(hi["status.REPORTED"]);
+  const rec = await page.request.get(`/api/patient/members/${parent.personId}/record`);
+  expect(rec.status()).toBe(200);
+  expect(await rec.text()).toContain("12.4");
+});
+
+test("labs: the lab and booking screens pass WCAG 2.2 AA (axe), English and Urdu (right to left)", async ({ browser }) => {
+  const f = fixture();
+  const pathologist = hospitalStep<{ email: string }>("lab-doctor");
+  const page = await as(browser, pathologist.email, "/lab/setup", f.password);
+  for (const lang of ["en", "ur"]) {
+    await setLanguage(page, lang);
+    await page.goto("/lab/setup");
+    await expect(page.locator("main#main h1")).toBeVisible();
+    if (lang === "ur") await expect(page.locator("main#main")).toHaveAttribute("dir", "rtl");
+    const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(r.violations.map((v) => `/lab/setup ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
+  }
+  await setLanguage(page, "en");
+  await page.goto("/lab/setup");
+  await page.getByLabel("Lab name").fill(`Axe Lab ${f.tag}`);
+  await page.getByLabel("Address").fill("1 Test Road");
+  await page.getByLabel("Pincode", { exact: true }).fill("110016");
+  await page.getByRole("button", { name: "Set up the lab" }).click();
+  await page.waitForURL((u) => u.pathname === "/lab");
+  for (const lang of ["en", "ur"]) {
+    await setLanguage(page, lang);
+    for (const url of ["/lab", "/lab/visits", "/lab/settings", "/lab/dashboard"]) {
+      await page.goto(url);
+      await page.waitForLoadState("networkidle");
+      if (lang === "ur") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+      expect(r.violations.map((v) => `${url} ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
+    }
+  }
+  const pat = await as(browser, f.patient.email, "/patient/labs", f.password);
+  for (const lang of ["en", "ur"]) {
+    await setLanguage(pat, lang);
+    await pat.goto("/patient/labs");
+    await expect(pat.locator("main#main h1").first()).toBeVisible();
+    const r = await new AxeBuilder({ page: pat }).withTags(WCAG_22_AA).analyze();
+    expect(r.violations.map((v) => `/patient/labs ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
+  }
+});

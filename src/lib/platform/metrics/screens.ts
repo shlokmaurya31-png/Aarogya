@@ -62,6 +62,8 @@ export async function doctorsData(r: Range, f: Filters) {
     providersByKind: await breakdown("providers.byKind", "kind", r),
     clinicsByState: await clinicsByState(r),
     clinicActivity: await breakdown("clinics.activity", "kind", r),
+    // Labs: the same, as counts only.
+    labActivity: await breakdown("labs.activity", "kind", r),
   };
 }
 

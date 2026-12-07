@@ -283,6 +283,9 @@ async function mergePersonsTx(tx: Tx, req: { id: string; personId: string; sourc
   await tx.reminderPlan.updateMany({ where: { personId: from }, data: { personId: to } });
   await tx.reminderPlan.updateMany({ where: { recipientPersonId: from }, data: { recipientPersonId: to } });
   await tx.personNoticeSeen.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.labBooking.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.labBooking.updateMany({ where: { bookedByPersonId: from }, data: { bookedByPersonId: to } });
+  await tx.labRequisition.updateMany({ where: { personId: from }, data: { personId: to } });
   // Choices: the same choice carries; two different choices both lapse, so the
   // person is asked again (never silently pick one).
   const now = new Date();

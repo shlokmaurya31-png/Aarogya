@@ -42,6 +42,7 @@ async function main() {
     // Week 5c: this run's card key, and the Pune facility's test-mode gateway secrets; order
     // creation is stubbed (no Razorpay test account here), the payment arrives as a signed webhook.
     INSURANCE_CARD_KEY_VERSION: "1", INSURANCE_CARD_KEY_1: randomBytes(32).toString("base64"),
+    LAB_ADDRESS_KEY_VERSION: "1", LAB_ADDRESS_KEY_1: randomBytes(32).toString("base64"),
     RAZORPAY_KEY_SECRET__E2E_SMOKE: randomBytes(18).toString("hex"), RAZORPAY_WEBHOOK_SECRET__E2E_SMOKE: randomBytes(18).toString("hex"),
     HOSPITAL_GATEWAY_STUB: "1",
   });

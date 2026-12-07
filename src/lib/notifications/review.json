@@ -2160,6 +2160,366 @@
     "reviewer": null
   },
   {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "hi",
+    "en": "Your lab report is ready",
+    "text": "आपकी लैब रिपोर्ट तैयार है",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "mr",
+    "en": "Your lab report is ready",
+    "text": "तुमचा लॅब अहवाल तयार आहे",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "ta",
+    "en": "Your lab report is ready",
+    "text": "உங்கள் ஆய்வக அறிக்கை தயார்",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "bn",
+    "en": "Your lab report is ready",
+    "text": "আপনার ল্যাব রিপোর্ট তৈরি",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "gu",
+    "en": "Your lab report is ready",
+    "text": "તમારો લેબ રિપોર્ટ તૈયાર છે",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "te",
+    "en": "Your lab report is ready",
+    "text": "మీ ల్యాబ్ నివేదిక సిద్ధంగా ఉంది",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "kn",
+    "en": "Your lab report is ready",
+    "text": "ನಿಮ್ಮ ಲ್ಯಾಬ್ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "ml",
+    "en": "Your lab report is ready",
+    "text": "നിങ്ങളുടെ ലാബ് റിപ്പോർട്ട് തയ്യാറാണ്",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "or",
+    "en": "Your lab report is ready",
+    "text": "ଆପଣଙ୍କ ଲ୍ୟାବ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.title",
+    "language": "ur",
+    "en": "Your lab report is ready",
+    "text": "آپ کی لیب رپورٹ تیار ہے",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "hi",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "पैथोलॉजिस्ट ने आपके नतीजों की पुष्टि कर दी है। देखने के लिए Aarogya में अपनी रिपोर्ट खोलें।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "mr",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "पॅथॉलॉजिस्टने तुमचे निकाल तपासले आहेत. पाहण्यासाठी Aarogya मध्ये तुमचे अहवाल उघडा.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "ta",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "நோயியல் நிபுணர் உங்கள் முடிவுகளைச் சரிபார்த்துவிட்டார். பார்க்க Aarogya-வில் உங்கள் அறிக்கைகளைத் திறக்கவும்.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "bn",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "প্যাথোলজিস্ট আপনার ফলাফল যাচাই করেছেন। দেখতে Aarogya-তে আপনার রিপোর্ট খুলুন।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "gu",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "પેથોલોજિસ્ટે તમારાં પરિણામો ચકાસ્યાં છે. જોવા Aarogya માં તમારા રિપોર્ટ ખોલો.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "te",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "పాథాలజిస్ట్ మీ ఫలితాలను ధృవీకరించారు. చూడటానికి Aarogyaలో మీ నివేదికలు తెరవండి.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "kn",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "ರೋಗಶಾಸ್ತ್ರಜ್ಞರು ನಿಮ್ಮ ಫಲಿತಾಂಶಗಳನ್ನು ಪರಿಶೀಲಿಸಿದ್ದಾರೆ. ನೋಡಲು Aarogya ನಲ್ಲಿ ನಿಮ್ಮ ವರದಿಗಳನ್ನು ತೆರೆಯಿರಿ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "ml",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "പാത്തോളജിസ്റ്റ് നിങ്ങളുടെ ഫലങ്ങൾ പരിശോധിച്ചു. കാണാൻ Aarogya-ൽ നിങ്ങളുടെ റിപ്പോർട്ടുകൾ തുറക്കുക.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "or",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "ପାଥୋଲୋଜିଷ୍ଟ ଆପଣଙ୍କ ଫଳାଫଳ ଯାଞ୍ଚ କରିଛନ୍ତି। ଦେଖିବାକୁ Aarogya ରେ ଆପଣଙ୍କ ରିପୋର୍ଟ ଖୋଲନ୍ତୁ।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_READY.body",
+    "language": "ur",
+    "en": "A pathologist has verified your results. Open your reports in Aarogya to see them.",
+    "text": "پیتھالوجسٹ نے آپ کے نتائج کی تصدیق کر دی ہے۔ دیکھنے کے لیے Aarogya میں اپنی رپورٹیں کھولیں۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "hi",
+    "en": "Please see a doctor today",
+    "text": "कृपया आज ही डॉक्टर को दिखाएँ",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "mr",
+    "en": "Please see a doctor today",
+    "text": "कृपया आजच डॉक्टरांना भेटा",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "ta",
+    "en": "Please see a doctor today",
+    "text": "தயவுசெய்து இன்றே மருத்துவரைப் பாருங்கள்",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "bn",
+    "en": "Please see a doctor today",
+    "text": "অনুগ্রহ করে আজই একজন ডাক্তার দেখান",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "gu",
+    "en": "Please see a doctor today",
+    "text": "કૃપા કરી આજે જ ડૉક્ટરને બતાવો",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "te",
+    "en": "Please see a doctor today",
+    "text": "దయచేసి ఈరోజే డాక్టర్‌ను కలవండి",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "kn",
+    "en": "Please see a doctor today",
+    "text": "ದಯವಿಟ್ಟು ಇಂದೇ ವೈದ್ಯರನ್ನು ಭೇಟಿಯಾಗಿ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "ml",
+    "en": "Please see a doctor today",
+    "text": "ദയവായി ഇന്നുതന്നെ ഒരു ഡോക്ടറെ കാണുക",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "or",
+    "en": "Please see a doctor today",
+    "text": "ଦୟାକରି ଆଜି ହିଁ ଡାକ୍ତର ଦେଖାନ୍ତୁ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.title",
+    "language": "ur",
+    "en": "Please see a doctor today",
+    "text": "براہ کرم آج ہی ڈاکٹر کو دکھائیں",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "hi",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "आपका एक लैब नतीजा आज ही डॉक्टर को दिखाना ज़रूरी है। लैब आपको फ़ोन भी करेगी। Aarogya में अपनी रिपोर्ट खोलें।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "mr",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "तुमचा एक लॅब निकाल आज डॉक्टरांनी पाहणे आवश्यक आहे. लॅब तुम्हाला फोनही करेल. Aarogya मध्ये तुमचा अहवाल उघडा.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "ta",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "உங்கள் ஆய்வக முடிவுகளில் ஒன்றை இன்றே மருத்துவர் பார்க்க வேண்டும். ஆய்வகமும் உங்களை அழைக்கும். Aarogya-வில் உங்கள் அறிக்கையைத் திறக்கவும்.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "bn",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "আপনার একটি ল্যাব ফলাফল আজই একজন ডাক্তারকে দেখানো দরকার। ল্যাবও আপনাকে ফোন করবে। Aarogya-তে আপনার রিপোর্ট খুলুন।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "gu",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "તમારું એક લેબ પરિણામ આજે જ ડૉક્ટરને બતાવવું જરૂરી છે. લેબ તમને ફોન પણ કરશે. Aarogya માં તમારો રિપોર્ટ ખોલો.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "te",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "మీ ల్యాబ్ ఫలితాల్లో ఒకదాన్ని ఈరోజే డాక్టర్ చూడాలి. ల్యాబ్ మీకు ఫోన్ కూడా చేస్తుంది. Aarogyaలో మీ నివేదిక తెరవండి.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "kn",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "ನಿಮ್ಮ ಒಂದು ಲ್ಯಾಬ್ ಫಲಿತಾಂಶವನ್ನು ಇಂದೇ ವೈದ್ಯರು ನೋಡಬೇಕು. ಲ್ಯಾಬ್ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. Aarogya ನಲ್ಲಿ ನಿಮ್ಮ ವರದಿ ತೆರೆಯಿರಿ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "ml",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "നിങ്ങളുടെ ഒരു ലാബ് ഫലം ഇന്നുതന്നെ ഒരു ഡോക്ടർ കാണണം. ലാബ് നിങ്ങളെ വിളിക്കുകയും ചെയ്യും. Aarogya-ൽ നിങ്ങളുടെ റിപ്പോർട്ട് തുറക്കുക.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "or",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "ଆପଣଙ୍କ ଏକ ଲ୍ୟାବ ଫଳାଫଳ ଆଜି ହିଁ ଡାକ୍ତର ଦେଖିବା ଦରକାର। ଲ୍ୟାବ ଆପଣଙ୍କୁ ଫୋନ୍ ମଧ୍ୟ କରିବ। Aarogya ରେ ଆପଣଙ୍କ ରିପୋର୍ଟ ଖୋଲନ୍ତୁ।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CRITICAL.body",
+    "language": "ur",
+    "en": "One of your lab results needs a doctor's attention today. The lab will also call you. Open your report in Aarogya.",
+    "text": "آپ کا ایک لیب نتیجہ آج ہی ڈاکٹر کو دکھانا ضروری ہے۔ لیب آپ کو فون بھی کرے گی۔ Aarogya میں اپنی رپورٹ کھولیں۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
     "key": "code.WORK_PHONE",
     "language": "hi",
     "en": "Aarogya: your code to verify this phone on your work login is {code}. It expires in {minutes} minutes. Don't share it.",

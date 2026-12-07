@@ -22,6 +22,13 @@
  *   px-parent                  Patient experience: a parent (their own login) who gave the fixture patient VIEW on prescriptions
  *                              and labs, with a clinic prescription (Metformin, twice a day)
  *   px-sweep <HH:MM>           Patient experience: the reminder sweep at that India time today
+ *   lab-doctor                 Labs: a verified doctor with no lab yet (sets one up in the browser)
+ *   lab-tech <pathologist>     Labs: a technician at that pathologist's lab
+ *   lab-visit                  Labs: the fixture patient's visit at the fixture clinic doctor's clinic
+ *   lab-slot-today <booking>   Labs: the booking's slot moved to now
+ *   lab-latest-booking <person> Labs: a person's latest booking
+ *   lab-ensure                 Labs: a lab set up through the service (the family journey's)
+ *   lab-bench <booking>        Labs: the lab accepts, collects, enters and releases a booking
  *   drain                      the outbox dispatched (consumers run now, as the worker would within a tick)
  */
 import "./e2eGuard";
@@ -36,6 +43,11 @@ import { sweepReminders, TZ } from "../../src/lib/reminders/reminders";
 import { appNow } from "../../src/lib/time/clock";
 import { dayKey, zonedInstant } from "../../src/lib/time/zone";
 import { clinicCtx, clinicDoctor, platformVerifier, setupBody } from "./clinicFixture";
+import { labCtx } from "./labFixture";
+import { setUpLab } from "../../src/lib/lab/setup";
+import { acceptBooking } from "../../src/lib/lab/orders";
+import { accessionView, enterLabResults, markCollected, receiveSamples, releaseAccession } from "../../src/lib/lab/results";
+import { ensurePrimaryMembership } from "../../prisma/seedData/staffMembership";
 import { registerAllConsumers } from "../../src/lib/runner/consumers";
 import { dispatchPendingDomainEvents } from "../../src/lib/events/dispatcher";
 import { readFileSync } from "node:fs";
@@ -99,6 +111,71 @@ async function main() {
       const vis = await startVisit(ctx, { tokenId: tok.tokenId });
       await signPrescription(ctx, vis.encounterId, { lines: [{ inn: "Metformin", strength: "500 mg", form: "TAB", dose: "1", frequency: "BD", days: 30, timing: "AFTER_FOOD" }] });
       return out({ name, personId: parentPersonId });
+    }
+    case "lab-doctor": {
+      // Labs: a verified doctor (the pathologist to be) with the run's password and no lab yet: sets one up in the browser.
+      const d = await clinicDoctor(await platformVerifier(), { name: `Dr. Path ${run}`, passwordHash: (await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { passwordHash: true } })).passwordHash });
+      return out({ email: d.email });
+    }
+    case "lab-tech": {
+      // Labs: a technician (also the phlebotomist) at the lab this pathologist set up, with the run's password.
+      const path = await prisma.user.findUniqueOrThrow({ where: { email: arg }, select: { id: true, passwordHash: true } });
+      const labId = (await prisma.facilityMembership.findFirstOrThrow({ where: { userId: path.id, isAdmin: true, facility: { kind: "LAB" } }, select: { facilityId: true } })).facilityId;
+      const user = await prisma.user.create({ data: { email: `e2e-labtech-${run}@verify.aarogya`, passwordHash: path.passwordHash, role: "LAB_TECHNICIAN", displayName: `Lab Tech ${run}` } });
+      await prisma.hospitalStaffProfile.create({ data: { userId: user.id, displayRole: "Technician" } });
+      await ensurePrimaryMembership(prisma, user.id, labId);
+      return out({ email: user.email, labFacilityId: labId });
+    }
+    case "lab-visit": {
+      // Labs: the fixture patient at the fixture clinic doctor's clinic (their linked record there), a visit started.
+      const user = await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { id: true } });
+      const personId = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: user.id } })).personId;
+      const d = await prisma.user.findUniqueOrThrow({ where: { email: f.clinic.doctor.email }, select: { id: true } });
+      // The clinic journey (clinic.spec) sets up this doctor's clinic; run alone, set one up here.
+      const clinicId = (await prisma.facilityMembership.findFirst({ where: { userId: d.id, isAdmin: true, facility: { kind: "CLINIC" } }, orderBy: { createdAt: "asc" }, select: { facilityId: true } }))?.facilityId
+        ?? (await setUpClinic(d.id, setupBody(`Lab Order Clinic ${run}`))).facilityId;
+      const ctx = await clinicCtx(d.id, clinicId);
+      let link = await prisma.personPatientLink.findFirst({ where: { personId, facilityId: clinicId, status: "ACTIVE" }, select: { patientId: true } });
+      if (!link) {
+        const tok0 = await registerWalkIn(ctx, { fullName: `Lab Patient ${run}`, sex: "FEMALE", ageYears: 52, phone: "9822200088" });
+        await linkAccountForGate(prisma, user.id, tok0.patientId);
+        link = { patientId: tok0.patientId };
+      }
+      const tok = await registerWalkIn(ctx, { patientId: link.patientId });
+      const vis = await startVisit(ctx, { tokenId: tok.tokenId });
+      return out({ encounterId: vis.encounterId });
+    }
+    case "lab-slot-today": {
+      // The booking's slot is tomorrow (the booking window): move it to now, so it's on the phlebotomist's day.
+      await prisma.labBooking.update({ where: { id: arg }, data: { slotStart: new Date() } });
+      return out({ moved: true });
+    }
+    case "lab-latest-booking": {
+      // By person id, or by the login's email (its person).
+      const personId = arg?.includes("@") ? (await prisma.personAccount.findFirstOrThrow({ where: { user: { email: arg } }, select: { personId: true } })).personId : arg;
+      const b = await prisma.labBooking.findFirstOrThrow({ where: { personId }, orderBy: { createdAt: "desc" }, select: { id: true } });
+      return out({ bookingId: b.id });
+    }
+    case "lab-ensure": {
+      // Labs: a lab to book at (the family journey's), set up through the real service; its name returned.
+      const name = `Family Lab ${run}`;
+      const d = await clinicDoctor(await platformVerifier(), { name: `Dr. Family Path ${run}` });
+      await setUpLab(d.userId, { name, addressLines: ["4 Hauz Khas Market"], city: "New Delhi", pincode: "110016", homePincodes: ["110016"] });
+      return out({ name });
+    }
+    case "lab-bench": {
+      // Labs: the lab runs a booking through the bench (its own journey is lab.spec): accept, collect, receive, enter
+      // the value given for every test, and the pathologist releases.
+      const b = await prisma.labBooking.findUniqueOrThrow({ where: { id: arg } });
+      const admin = (await prisma.facilityMembership.findFirstOrThrow({ where: { facilityId: b.labFacilityId, isAdmin: true }, select: { userId: true } })).userId;
+      const ctx = await labCtx(admin, b.labFacilityId);
+      const acc = await acceptBooking(ctx, b.id);
+      await markCollected(ctx, acc.accessionId);
+      await receiveSamples(ctx, acc.accessionId);
+      const view = await accessionView(ctx, acc.accessionId);
+      await enterLabResults(ctx, acc.accessionId, { values: view.tests.map((x) => ({ orderId: x.orderId, value: "12.4" })) });
+      await releaseAccession(ctx, acc.accessionId);
+      return out({ accessionId: acc.accessionId });
     }
     case "px-sweep": {
       const [h, m] = (arg ?? "09:05").split(":").map(Number);

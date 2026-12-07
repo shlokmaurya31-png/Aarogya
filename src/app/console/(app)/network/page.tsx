@@ -29,6 +29,7 @@ export default async function Network({ searchParams }: { searchParams: Promise<
         <Card title="Providers by kind"><Breakdown caption="Providers by kind" dim="Kind" data={d.providersByKind} /></Card>
         <Card title="Clinics by state"><Breakdown caption="Clinics by state" dim="State" data={d.clinicsByState} /></Card>
         <Card title="Clinic activity in range (visits, prescriptions, receipts, messages)"><Breakdown caption="Clinic activity" dim="Activity" data={d.clinicActivity} /></Card>
+        <Card title="Lab activity in range (orders by source, reports, critical values, home collections)"><Breakdown caption="Lab activity" dim="Activity" data={d.labActivity} /></Card>
         <Card title="Top gaps: searches that found nobody (specialty · language)"><Breakdown caption="Top directory gaps" dim="Specialty · language" data={d.topGaps} /></Card>
         <Card title="No-result searches by specialty"><Breakdown caption="No-result by specialty" dim="Specialty" data={d.noResultBySpecialty} /></Card>
         <Card title="No-result searches by city"><Breakdown caption="No-result by city" dim="City" data={d.noResultByCity} /></Card>

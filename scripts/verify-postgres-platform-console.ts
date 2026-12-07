@@ -29,6 +29,10 @@ import "./lib/gateBootstrap";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/db";
 import { rollupDay } from "../src/lib/platform/metrics/rollup";
+import { labCatalogue } from "../src/lib/lab/setup";
+import { orderLabTests, acceptRequisition } from "../src/lib/lab/orders";
+import { accessionView, enterLabResults, markCollected, receiveSamples, releaseAccession } from "../src/lib/lab/results";
+import { labCtx, labStaff, labWithPathologist } from "./lib/labFixture";
 import { registerWalkIn } from "../src/lib/clinic/queue";
 import { saveVisit, startVisit } from "../src/lib/clinic/visit";
 import { signPrescription } from "../src/lib/clinic/prescriptions";
@@ -242,6 +246,18 @@ async function main() {
   await saveVisit(cDoc, cVis.encounterId, { note: `${CANARY.allergy} reported`, diagnoses: [CANARY.diagnosis] });
   await signPrescription(cDoc, cVis.encounterId, { lines: [{ inn: "Paracetamol", strength: "650 mg", form: "TAB", dose: "1", frequency: "SOS", days: 3, timing: "AFTER_FOOD" }] });
   const clinicUhid = (await prisma.patient.findUniqueOrThrow({ where: { id: cTok.patientId }, select: { uhid: true } })).uhid;
+  // Labs: the clinic's canary patient is also ordered tests at a lab, accepted (the lab's own record, the same canary
+  // name), entered with a critical value and released. The console shows labs as counts only.
+  const canaryLab = await labWithPathologist(await platformVerifier(), `Canary Lab ${tag}`);
+  const labTech = await labCtx((await labStaff(canaryLab.facilityId)).userId, canaryLab.facilityId);
+  const labTests = (await labCatalogue(canaryLab.facilityId)).tests;
+  const canaryReq = await orderLabTests(cDoc, cVis.encounterId, { labFacilityId: canaryLab.facilityId, catalogTestIds: [labTests.find((t) => t.code.endsWith("-FBS"))!.id] });
+  const canaryAcc = await acceptRequisition(labTech, canaryReq.id);
+  await markCollected(labTech, canaryAcc.accessionId);
+  await receiveSamples(labTech, canaryAcc.accessionId);
+  await enterLabResults(labTech, canaryAcc.accessionId, { values: (await accessionView(labTech, canaryAcc.accessionId)).tests.map((t) => ({ orderId: t.orderId, value: "451" })) });
+  await releaseAccession(await labCtx(canaryLab.userId, canaryLab.facilityId), canaryAcc.accessionId);
+  const labUhid = (await prisma.patient.findUniqueOrThrow({ where: { id: (await prisma.labAccession.findUniqueOrThrow({ where: { id: canaryAcc.accessionId } })).patientId }, select: { uhid: true } })).uhid;
 
   // ── HTTP ──
   // The email outbox (used in-process above) is refused by a production server at startup: not passed to it.
@@ -321,7 +337,7 @@ async function main() {
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", personId, reason: "Gate: canary lookup by id" }) })).text());
     crawled.push(await partial.clone().text().catch(() => ""));
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ op: "incident.declare", title: "Gate canary incident", severity: "SEV3" }) })).text());
-    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1], CANARY.aadhaar, CANARY.email, ...(uhid ? [uhid] : []), clinicUhid, `97${CANARY.phone.slice(2)}`]; // Ids are opaque (the spine lists aggregate ids by design), so a patient or visit id is not a canary.
+    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1], CANARY.aadhaar, CANARY.email, ...(uhid ? [uhid] : []), clinicUhid, labUhid, canaryAcc.code, `97${CANARY.phone.slice(2)}`]; // Ids are opaque (the spine lists aggregate ids by design), so a patient or visit id is not a canary.
     const leaks = needles.filter((x) => crawled.some((t) => t.includes(x)));
     for (const x of leaks) { const t = crawled.find((c) => c.includes(x))!; const i = t.indexOf(x); console.log(`  leak context: …${t.slice(Math.max(0, i - 80), i).replace(/[0-9]/g, "#")}<NEEDLE>${t.slice(i + x.length, i + x.length + 30).replace(/[0-9]/g, "#")}…`); }
     const audited = await prisma.platformAuditLog.count({ where: { action: "patient.lookup", targetId: personId ?? undefined } });
@@ -336,6 +352,11 @@ async function main() {
     report("C8b: the console shows clinics as aggregates only: providers by kind and clinic activity, under 5 shown as <5",
       !!clinicCell && cellsOk(network.providersByKind) && cellsOk(network.clinicActivity) && (network.clinicActivity?.cells.length ?? 0) >= 1,
       `CLINIC ${JSON.stringify(clinicCell?.value)}; activity ${JSON.stringify(network.clinicActivity?.cells)}`);
+
+    const labCells = (network as { labActivity?: { cells: { key: string; value: unknown }[] } }).labActivity;
+    report("C8c: the console shows labs as aggregates only: lab activity as counts, under 5 shown as <5",
+      cellsOk(labCells) && (labCells?.cells.length ?? 0) >= 1 && !!network.providersByKind?.cells.find((c) => c.key === "LAB"),
+      `activity ${JSON.stringify(labCells?.cells)}`);
 
     // C9 lockout
     for (let i = 0; i < 5; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: L.email, password: "wrong password here" }) });

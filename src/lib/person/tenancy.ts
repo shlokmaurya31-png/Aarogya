@@ -50,11 +50,15 @@ export const PERSON_SCOPED_MODELS = [
   "ExternalRecord",
   "ReminderPlan",
   "PersonNoticeSeen",
+  // Labs: a person's booking (theirs, or made by a proxy with BOOK; bookedByPersonId is the booker).
+  "LabBooking",
 ] as const;
 
 /** Facility-owned models that reference a Person. */
 export const FACILITY_MODELS_WITH_PERSON = [
   "PersonPatientLink",
+  // Labs: a clinic's requisition (facilityId = the ordering clinic) caches the patient's linked Person.
+  "LabRequisition",
   "PatientLinkRequest",
   "DomainEventOutbox",
   // Patient uploads are still ClinicalDocument rows in part 1 (their facility

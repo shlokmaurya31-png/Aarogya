@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
+import { LabAlerts } from "./LabAlerts";
 import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
 
 interface Token { tokenId: string; label: string; status: string; room: string | null; patientId: string; name: string; sex: string; age: number | null; encounterId: string | null }
@@ -52,6 +53,7 @@ export function TodayBoard() {
 
   return (
     <div className="flex flex-col gap-3">
+      <LabAlerts />
       <div className="grid grid-cols-2 gap-3">
         <Panel><p className="text-[13px] text-text-secondary">{t("today.waiting")}</p><p className="text-[28px] font-semibold" data-testid="waiting-count">{board?.waiting ?? "–"}</p></Panel>
         <Panel><p className="text-[13px] text-text-secondary">{t("today.seen")}</p><p className="text-[28px] font-semibold">{board?.seen ?? "–"}</p></Panel>

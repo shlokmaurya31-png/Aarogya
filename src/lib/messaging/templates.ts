@@ -7,7 +7,7 @@ import type { LanguageCode } from "@/lib/i18nShell";
  * (a link to Aarogya, a 6-digit code, a time). No variable can carry a medicine, test, value, diagnosis, specialty or
  * facility type: the unit test refuses one that could. The sender's name is a prefix the patient opts into.
  */
-export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE";
+export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE" | "LAB_REPORT_READY";
 export type VarKind = "link" | "code";
 export interface TemplateDef {
   version: number;
@@ -19,6 +19,23 @@ export interface TemplateDef {
 }
 
 export const TEMPLATES: Record<TemplateId, TemplateDef> = {
+  // Labs: a report is ready. Never the test, value or lab name (a lock screen shows it); the link needs sign-in.
+  LAB_REPORT_READY: {
+    version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "Your lab report is ready. See it in Aarogya: {link}",
+      hi: "आपकी लैब रिपोर्ट तैयार है। Aarogya में देखें: {link}",
+      bn: "আপনার ল্যাব রিপোর্ট তৈরি। Aarogya-তে দেখুন: {link}",
+      mr: "तुमचा लॅब अहवाल तयार आहे. Aarogya मध्ये पहा: {link}",
+      te: "మీ ల్యాబ్ నివేదిక సిద్ధంగా ఉంది. Aarogyaలో చూడండి: {link}",
+      ta: "உங்கள் ஆய்வக அறிக்கை தயார். Aarogya-வில் பாருங்கள்: {link}",
+      gu: "તમારો લેબ રિપોર્ટ તૈયાર છે. Aarogya માં જુઓ: {link}",
+      ur: "آپ کی لیب رپورٹ تیار ہے۔ Aarogya میں دیکھیں: {link}",
+      kn: "ನಿಮ್ಮ ಲ್ಯಾಬ್ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ. Aarogya ನಲ್ಲಿ ನೋಡಿ: {link}",
+      or: "ଆପଣଙ୍କ ଲ୍ୟାବ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ। Aarogya ରେ ଦେଖନ୍ତୁ: {link}",
+      ml: "നിങ്ങളുടെ ലാബ് റിപ്പോർട്ട് തയ്യാറാണ്. Aarogya-ൽ കാണുക: {link}",
+    },
+  },
   // Patient experience: a medicine reminder the person turned on. Never the medicine's name (a lock screen shows it).
   REMINDER_DUE: {
     version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",

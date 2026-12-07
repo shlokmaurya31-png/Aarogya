@@ -1,0 +1,36 @@
+/** Labs — the lab's screens and the lab parts of the clinic and patient screens, in English (the source text). */
+const en = {
+  "nav.work": "Work", "nav.visits": "Home visits", "nav.settings": "Tests & team", "nav.dashboard": "Dashboard",
+  "shell.lab": "Lab", "shell.language": "Language",
+  "setup.title": "Set up your lab", "setup.lead": "A few details, about five minutes. You can change them later.",
+  "setup.name": "Lab name", "setup.address": "Address", "setup.city": "City", "setup.pincode": "Pincode", "setup.phone": "Lab phone (optional)",
+  "setup.nabl": "NABL certificate number (optional)", "setup.homePincodes": "Pincodes you collect from at home (comma separated)",
+  "setup.submit": "Set up the lab", "setup.done": "Your lab is ready. Ten common tests are in your list, with prices you can change.",
+  "work.inbox": "Waiting for you", "work.empty": "Nothing waiting.", "work.fromDoctor": "From {doctor}, {clinic}", "work.selfBooked": "Booked by the patient",
+  "work.home": "Home collection", "work.atLab": "At the lab", "work.accept": "Accept", "work.decline": "Decline", "work.open": "Open",
+  "work.today": "In the lab", "work.noneOpen": "No samples in the lab.", "work.callNeeded": "Call about a critical value",
+  "acc.patient": "Patient", "acc.code": "Sample code", "acc.collected": "Samples taken", "acc.received": "Samples received",
+  "acc.enter": "Enter results", "acc.value": "Result for {test}", "acc.save": "Save results", "acc.release": "Verify and release the report",
+  "acc.released": "Report released.", "acc.critical": "Critical value", "acc.print": "Print the report",
+  "acc.call": "Record the call", "acc.callDoctor": "Called the doctor", "acc.callPatient": "Called the patient",
+  "acc.reached": "Reached", "acc.notReached": "Not reached", "acc.callSaved": "Call recorded.",
+  "visits.title": "Today's home visits", "visits.empty": "No home visits today.", "visits.collected": "Samples taken", "visits.notCollected": "Couldn't collect",
+  "visits.reason": "Why", "reason.NOT_AT_HOME": "Not at home", "reason.REFUSED": "Refused", "reason.UNWELL": "Unwell", "reason.ADDRESS_NOT_FOUND": "Address not found", "reason.OTHER": "Other",
+  "set.tests": "Tests and prices", "set.price": "Price (₹)", "set.offered": "Offered", "set.save": "Save", "set.saved": "Saved.",
+  "set.team": "Team", "set.addEmail": "Add a team member by their login email", "set.add": "Add",
+  "dash.title": "The last 30 days", "dash.orders": "Orders through Aarogya", "dash.doctor": "From doctors", "dash.booking": "Booked by patients",
+  "dash.value": "Value at your prices", "dash.tat": "Median turnaround (hours)", "dash.critical": "Critical values called within 30 minutes", "dash.byClinic": "Referring clinics",
+  "status.REQUESTED": "Waiting for the lab", "status.ACCEPTED": "Accepted", "status.COLLECTED": "Sample taken", "status.REPORTED": "Report ready",
+  "status.DECLINED": "Declined", "status.CANCELLED": "Cancelled", "status.NOT_COLLECTED": "Not collected", "status.OPEN": "In progress", "status.RELEASED": "Released",
+  "order.title": "Lab tests", "order.lab": "Lab", "order.tests": "Tests", "order.send": "Send to the lab", "order.sent": "Sent to the lab.",
+  "order.print": "Print the requisition", "order.none": "No lab tests ordered.", "order.results": "Results", "order.chooseLab": "Choose a lab",
+  "book.title": "Book a lab test", "book.for": "For", "book.me": "Me", "book.lab": "Lab", "book.tests": "Tests", "book.when": "Date and time",
+  "book.home": "Collect the sample at home", "book.address": "Address for the visit", "book.pincode": "Pincode", "book.total": "Total {amount}, paid to the lab",
+  "book.submit": "Book", "book.done": "Booked. The lab will confirm.", "book.mine": "Your bookings", "book.none": "No bookings yet.", "book.cancel": "Cancel",
+  "book.reportNote": "When the report is ready it appears in your reports, and we let you know.", "book.pincodeSearch": "Your pincode",
+  "book.fromDoctor": "{doctor} ordered these tests at {lab}", "book.bookThis": "Choose a time",
+  "alert.title": "Critical lab result", "alert.open": "A lab has released a critical value for your patient: open the visit",
+} as const;
+
+export type LabKey = keyof typeof en;
+export default en as Record<LabKey, string>;

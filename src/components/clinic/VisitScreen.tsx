@@ -5,6 +5,7 @@ import { useClinicT } from "@/lib/clinic/i18n";
 import { api, Btn, Field, Note, Panel, TextIn } from "./ui";
 import { RxEditor } from "./RxEditor";
 import { ReceiptPanel } from "./ReceiptPanel";
+import { LabOrderPanel } from "./LabOrderPanel";
 
 interface View {
   encounterId: string; status: string;
@@ -108,6 +109,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
       ) : null}
 
       <RxEditor encounterId={encounterId} signed={v.prescription.length > 0} finished={finished} onSigned={() => void load()} />
+      <LabOrderPanel encounterId={encounterId} />
 
       {!finished ? (
         <Panel>

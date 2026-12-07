@@ -117,6 +117,7 @@ export const EMITTING_HELPERS: Record<string, string[]> = {
 };
 
 export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
+  "src/lib/lab/orders.ts#visitRequisitions": { category: "BOOKKEEPING", reason: "Labs: the ordering doctor's read of a reported requisition writes the person's access-log entry (a read receipt, as every clinical read)" },
   "src/lib/patient/personHome.ts#markNoticeSeen": { category: "BOOKKEEPING", reason: "Patient experience: the person opened a 'New for you' card (their own read state, as a read receipt); the notice itself was the event" },
   "src/lib/clinic/team.ts#switchActiveFacility": { category: "ACCOUNT_SECURITY", reason: "Clinic first: the session's active place (a login's own session state, re-checked by the tenant context on every request); audited (clinic.activeFacilitySwitched), no clinical data changes" },
   "src/lib/auth/loginPhones.ts#startLoginPhone": { category: "ACCOUNT_SECURITY", reason: "5b follow-up: a work login's phone awaiting its code; audited on verification, never an event (a login's contact detail, used only for the same-human check)" },
