@@ -14,6 +14,14 @@ export const MOBILE_SCREENS: { name: string; path: string }[] = [
   { name: "hospital records", path: "/patient/hospital-records" },
 ];
 
+/** The clinic-first staff screens a doctor or desk uses on a phone (measured by perf:mobile as a clinic doctor). */
+export const STAFF_MOBILE_SCREENS: { name: string; path: string }[] = [
+  { name: "clinic today", path: "/clinic" },
+  { name: "clinic follow-ups", path: "/clinic/follow-ups" },
+  { name: "clinic day close", path: "/clinic/day" },
+  { name: "clinic settings", path: "/clinic/settings" },
+];
+
 /** The screen has drawn its heading and finished loading its data. */
 export async function screenReady(page: Page, timeout?: number) {
   const main = page.locator("main#main");
