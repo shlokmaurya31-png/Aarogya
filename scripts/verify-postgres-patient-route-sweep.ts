@@ -56,6 +56,7 @@ const MODEL_OF: [string, Record<string, string>][] = [
   ["patient/insurance/cashless/", { id: "cashlessRequest" }],
   ["patient/insurance/claim-documents/", { id: "claimDocumentRequest" }],
   ["patient/insurance/orders/", { id: "patientPaymentOrder" }],
+  ["patient/lab-bookings/", { id: "labBooking" }],
   ["patient/members/", { personId: "person", documentId: "personDocument" }],
   ["patient/person/access-requests/", { id: "accessRequest" }],
   ["patient/person/notices/", { id: "personNotification" }],
@@ -129,6 +130,8 @@ async function main() {
   const sPlan = await prisma.reminderPlan.create({ data: { personId: S.personId, recipientPersonId: S.personId, kind: "MEDICINE", times: ["09:00"], startsOn: "2026-01-01", channel: "APP", createdByUserId: S.userId } });
   await prisma.reminderDose.create({ data: { planId: sPlan.id, dueAt: new Date(), status: "SENT" } });
   await prisma.personNotification.create({ data: { personId: S.personId, kind: "PRESCRIPTION_READY", dedupeKey: `sweep-${tag}`, language: "en", title: "t", body: "b" } });
+  // Labs: someone else's lab booking (any facility id: the booking names its lab by id only).
+  await prisma.labBooking.create({ data: { personId: S.personId, bookedByPersonId: S.personId, labFacilityId: "fac-amc-pune", tests: [], slotStart: new Date(Date.now() + 86_400_000) } });
   const files = [...routes("src/app/api/patient"), ...routes("src/app/api/account")].map((f) => f.replace(/^src\/app\/api\//, "").replace(/\/route\.ts$/, ""));
   const { base, child } = await startServer({ EMAIL_PROVIDER: "" });
   try {

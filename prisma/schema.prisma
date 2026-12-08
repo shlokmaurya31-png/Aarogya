@@ -3000,6 +3000,8 @@ model LabTestCatalog {
   // Clearly a demo/placeholder figure, not a real hospital price list —
   // exists only so the auto-charge-on-order hook (brief §44) has an amount.
   demoPriceInr Float         @default(300)
+  /// Labs: the lab's own price in paise (docs/LAB_DESIGN.md §2); demoPriceInr is never shown by a lab.
+  priceMinor   Int?
   active       Boolean       @default(true)
   createdAt    DateTime      @default(now())
 
@@ -10420,6 +10422,8 @@ enum PersonLinkMethod {
   ABHA_BOTH_VERIFIED
   IN_PERSON_ID
   SELF_CREATED
+  /// Labs: the lab's record made for a doctor's order, carrying the ordering record's verified link to this Person.
+  LAB_ORDER
 }
 
 enum PersonLinkInitiator {
@@ -11913,6 +11917,9 @@ enum PersonNotificationKind {
   /// Patient experience: hospital records pulled through ABDM have arrived; a medicine reminder is due.
   ABDM_RECORDS_ARRIVED
   REMINDER_DUE
+  // Labs: a verified lab report is in the person's history; a critical self-requested result (see a doctor today).
+  LAB_REPORT_READY
+  LAB_CRITICAL
 }
 
 enum PersonNotificationStatus {
@@ -14557,4 +14564,154 @@ model PersonNoticeSeen {
   seenAt         DateTime @default(now())
 
   @@index([personId])
+}
+
+
+// ── Labs (docs/LAB_DESIGN.md) ─────────────────────────────────────────────────────────────────────────────────────
+// A lab is a Facility of kind LAB using the Hospital OS lab models (LabTestCatalog, LabOrder, Specimen, LabResult) in
+// its own facility, unchanged. These tables carry what a standalone lab adds: its settings, the orders that arrive
+// (a doctor's requisition, a person's booking), the accession that groups a visit's tests, and critical calls.
+
+enum LabRequisitionStatus {
+  REQUESTED
+  ACCEPTED
+  DECLINED
+  REPORTED
+  CANCELLED
+}
+
+enum LabAccessionSource {
+  REQUISITION
+  BOOKING
+  WALK_IN
+}
+
+enum LabAccessionStatus {
+  OPEN
+  RELEASED
+}
+
+enum LabBookingStatus {
+  REQUESTED
+  ACCEPTED
+  COLLECTED
+  NOT_COLLECTED
+  REPORTED
+  DECLINED
+  CANCELLED
+}
+
+enum LabCallParty {
+  DOCTOR
+  PATIENT
+}
+
+enum LabCallOutcome {
+  REACHED
+  NOT_REACHED
+}
+
+model LabSettings {
+  id                      String   @id @default(cuid())
+  facilityId              String   @unique
+  letterhead              Json
+  nablNumber              String?
+  pathologistName         String
+  pathologistRegistration String
+  /// Home collection: the pincodes the lab collects from (empty: no home collection).
+  homePincodes            String[]
+  setupCompletedAt        DateTime @default(now())
+  createdByUserId         String
+  version                 Int      @default(1)
+  createdAt               DateTime @default(now())
+}
+
+/// A doctor's order to a named lab (owned by the ordering facility, facilityId). The lab sees demographics and tests only.
+model LabRequisition {
+  id               String               @id @default(cuid())
+  facilityId       String
+  orderingStaffId  String
+  orderingUserId   String
+  encounterId      String
+  patientId        String
+  personId         String?
+  labFacilityId    String
+  /// [{ catalogTestId, code, name }]: the lab's own catalogue rows.
+  tests            Json
+  status           LabRequisitionStatus @default(REQUESTED)
+  declineReason    String?
+  accessionId      String?              @unique
+  version          Int                  @default(1)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([labFacilityId, status, createdAt])
+  @@index([facilityId, createdAt])
+  @@index([patientId])
+}
+
+/// One lab visit's tests: the lab's own patient record, its encounter, and the orders under it.
+model LabAccession {
+  id               String             @id @default(cuid())
+  facilityId       String
+  patientId        String
+  encounterId      String             @unique
+  source           LabAccessionSource
+  requisitionId    String?            @unique
+  bookingId        String?            @unique
+  code             String             @unique
+  status           LabAccessionStatus @default(OPEN)
+  critical         Boolean            @default(false)
+  documentId       String?
+  acceptedByUserId String
+  acceptedAt       DateTime           @default(now())
+  releasedAt       DateTime?
+  version          Int                @default(1)
+
+  @@index([facilityId, acceptedAt])
+  @@index([patientId])
+}
+
+/// A person's booking (made by them or a proxy with BOOK). The home address lives only here, sealed to the row, and is
+/// deleted 30 days after collection.
+model LabBooking {
+  id                 String           @id @default(cuid())
+  personId           String
+  bookedByPersonId   String
+  labFacilityId      String
+  /// [{ catalogTestId, code, name, priceMinor }]
+  tests              Json
+  /// A slot booked for a doctor's requisition (its tests, its lab): accepting the booking accepts the requisition.
+  requisitionId      String?
+  homeCollection     Boolean          @default(false)
+  slotStart          DateTime
+  pincode            String?
+  addressCipher      String?
+  addressKeyVersion  Int?
+  addressPurgeAfter  DateTime?
+  status             LabBookingStatus @default(REQUESTED)
+  declineReason      String?
+  notCollectedReason String?
+  accessionId        String?          @unique
+  assignedUserId     String?
+  collectedAt        DateTime?
+  version            Int              @default(1)
+  createdAt          DateTime         @default(now())
+
+  @@index([personId, createdAt])
+  @@index([labFacilityId, status, slotStart])
+  @@index([requisitionId])
+}
+
+/// The lab's record that it telephoned the doctor (or the patient, for a self-requested test) about a critical value.
+model LabCriticalCall {
+  id               String         @id @default(cuid())
+  facilityId       String
+  accessionId      String
+  party            LabCallParty
+  outcome          LabCallOutcome
+  recordedByUserId String
+  createdAt        DateTime       @default(now())
+
+  @@index([facilityId, accessionId])
 }

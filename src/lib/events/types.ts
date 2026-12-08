@@ -197,6 +197,11 @@ export const AGGREGATE_TYPES = [
   "ABDM_PULL",
   "EXTERNAL_RECORD",
   "REMINDER_PLAN",
+  // Labs (docs/LAB_DESIGN.md).
+  "LAB",
+  "LAB_REQUISITION",
+  "LAB_ACCESSION",
+  "LAB_BOOKING",
 ] as const;
 export type AggregateType = (typeof AGGREGATE_TYPES)[number];
 

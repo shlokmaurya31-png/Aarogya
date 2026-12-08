@@ -15,6 +15,7 @@ const en = {
   "link.prescriptions": "Prescriptions",
   "link.reminders": "Medicine reminders",
   "link.hospital": "Records from other hospitals",
+  "link.labs": "Book a lab test",
   "link.messages": "WhatsApp and SMS",
   "rx.title": "Prescriptions",
   "rx.whose": "Whose prescriptions",

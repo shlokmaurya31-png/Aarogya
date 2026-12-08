@@ -64,7 +64,7 @@ export function PersonHomeCards() {
       </Panel>
       <Panel title={t("home.links")}>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {([["/patient/prescriptions", "link.prescriptions"], ["/patient/reminders", "link.reminders"], ["/patient/hospital-records", "link.hospital"], ["/patient/messages", "link.messages"]] as [string, PxKey][]).map(([href, key]) => (
+          {([["/patient/prescriptions", "link.prescriptions"], ["/patient/reminders", "link.reminders"], ["/patient/hospital-records", "link.hospital"], ["/patient/labs", "link.labs"], ["/patient/messages", "link.messages"]] as [string, PxKey][]).map(([href, key]) => (
             <li key={href}><Link href={href} className="flex min-h-12 items-center rounded-lg border border-hairline px-3 hover:bg-slate-50">{t(key)}</Link></li>
           ))}
         </ul>

@@ -12,6 +12,8 @@ export const MOBILE_SCREENS: { name: string; path: string }[] = [
   { name: "prescriptions", path: "/patient/prescriptions" },
   { name: "reminders", path: "/patient/reminders" },
   { name: "hospital records", path: "/patient/hospital-records" },
+  // Labs: the patient's booking screen (the lab's own screens are checked in lab.spec).
+  { name: "lab booking", path: "/patient/labs" },
 ];
 
 /** The clinic-first staff screens a doctor or desk uses on a phone (measured by perf:mobile as a clinic doctor). */
@@ -20,6 +22,14 @@ export const STAFF_MOBILE_SCREENS: { name: string; path: string }[] = [
   { name: "clinic follow-ups", path: "/clinic/follow-ups" },
   { name: "clinic day close", path: "/clinic/day" },
   { name: "clinic settings", path: "/clinic/settings" },
+];
+
+/** The lab's screens on a phone (measured by perf:mobile as the lab's pathologist). */
+export const LAB_MOBILE_SCREENS: { name: string; path: string }[] = [
+  { name: "lab work", path: "/lab" },
+  { name: "lab home visits", path: "/lab/visits" },
+  { name: "lab tests and team", path: "/lab/settings" },
+  { name: "lab dashboard", path: "/lab/dashboard" },
 ];
 
 /** The screen has drawn its heading and finished loading its data. */

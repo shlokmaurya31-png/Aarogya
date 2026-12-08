@@ -185,6 +185,9 @@ async function main() {
     const PX_TABLES = ["AbdmPull", "ExternalRecord", "ReminderPlan", "ReminderDose", "PersonNoticeSeen"];
     const pxUnwatched = PX_TABLES.filter((t) => !after.has(t) || t in ALLOWED_AI_WRITES);
     report("W2c: the patient experience tables are watched and never an AI write", pxUnwatched.length === 0, pxUnwatched.join(", ") || `${PX_TABLES.length} tables`);
+    const LAB_TABLES = ["LabSettings", "LabRequisition", "LabAccession", "LabBooking", "LabCriticalCall", "LabResult", "LabOrder"];
+    const labUnwatched = LAB_TABLES.filter((t) => !after.has(t) || t in ALLOWED_AI_WRITES);
+    report("W2d: the lab tables are watched and never an AI write", labUnwatched.length === 0, labUnwatched.join(", ") || `${LAB_TABLES.length} tables`);
 
     // ── W3 ──
     const events = await prisma.domainEventOutbox.findMany({ where: { seq: { gt: outboxSeq } }, select: { eventType: true } });

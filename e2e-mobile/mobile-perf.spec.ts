@@ -2,7 +2,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser } from "@playwright/test";
 import { fixture, signIn } from "../e2e/fixture";
-import { MOBILE_SCREENS, STAFF_MOBILE_SCREENS } from "../e2e/mobileScreens";
+import { LAB_MOBILE_SCREENS, MOBILE_SCREENS, STAFF_MOBILE_SCREENS } from "../e2e/mobileScreens";
+import { hospitalStep } from "../e2e/steps";
 
 /**
  * Flagship 5, step 6a — each of the six screens, cold (a fresh browser
@@ -116,4 +117,11 @@ test("perf:mobile: the clinic-first staff screens within the same budgets", asyn
   const f = fixture();
   const state = await signedIn(browser, "/login", f.clinic.solo.email, f.password);
   report("mobile-staff", "perf:mobile (staff screens)", await measure(browser, state, STAFF_MOBILE_SCREENS));
+});
+
+test("perf:mobile: the lab's screens within the same budgets", async ({ browser }) => {
+  const f = fixture();
+  const lab = hospitalStep<{ email: string }>("lab-ensure");
+  const state = await signedIn(browser, "/login", lab.email, f.password);
+  report("mobile-lab", "perf:mobile (lab screens)", await measure(browser, state, LAB_MOBILE_SCREENS));
 });

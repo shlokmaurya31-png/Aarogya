@@ -94,6 +94,19 @@ export const DAILY: Record<string, (b: Bucket) => Promise<MetricRow[]>> = {
       ...msgs.map((m) => ({ dims: { kind: `messages.${m.channel}` }, value: n(m.c) })),
     ];
   },
+  // Labs: a lab's work as counts only (orders by source, reports released, critical values, home collections).
+  "labs.activity": async (b) => {
+    const src = await rows<{ source: string; c: bigint }>(Prisma.sql`SELECT source::text source, count(*) c FROM "LabAccession" WHERE "acceptedAt" >= ${b.start} AND "acceptedAt" < ${b.end} GROUP BY 1`);
+    const [r] = await rows<{ released: bigint; critical: bigint; home: bigint }>(Prisma.sql`
+      SELECT
+        (SELECT count(*) FROM "LabAccession" WHERE "releasedAt" >= ${b.start} AND "releasedAt" < ${b.end}) released,
+        (SELECT count(*) FROM "LabAccession" WHERE critical AND "releasedAt" >= ${b.start} AND "releasedAt" < ${b.end}) critical,
+        (SELECT count(*) FROM "LabBooking" WHERE "homeCollection" AND "collectedAt" >= ${b.start} AND "collectedAt" < ${b.end}) home`);
+    return [
+      ...src.map((x) => ({ dims: { kind: `orders.${x.source}` }, value: n(x.c) })),
+      { dims: { kind: "reports" }, value: n(r.released) }, { dims: { kind: "critical" }, value: n(r.critical) }, { dims: { kind: "homeCollections" }, value: n(r.home) },
+    ];
+  },
   "patients.accounts": async (b) => {
     const r = await rows<{ language: string | null; dob: Date | null; state: string | null }>(Prisma.sql`
       SELECT p."preferredLanguage" language, p."dateOfBirth" dob,

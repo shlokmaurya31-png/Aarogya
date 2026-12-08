@@ -73,6 +73,12 @@ import { indexSource } from "../src/lib/rag/indexer";
 import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
 import { hiuAdapter } from "../src/lib/abdmHiu/adapter";
 import { decidePull, startPull } from "../src/lib/abdmHiu/pulls";
+import { acceptBooking, bookLabTest } from "../src/lib/lab/orders";
+import { accessionView, enterLabResults, markCollected, receiveSamples, releaseAccession } from "../src/lib/lab/results";
+import { labCatalogue } from "../src/lib/lab/setup";
+import { labCtx, labWithPathologist, tomorrowNine } from "./lib/labFixture";
+import { appNow } from "../src/lib/time/clock";
+import { platformVerifier } from "./lib/clinicFixture";
 import { searchDirectory } from "../src/lib/doctors/directory";
 import { bookThroughDirectory, cancelOwnDirectoryBooking } from "../src/lib/doctors/booking";
 import { daySlots, facilityAdmin, networkDoctor, verifier } from "./lib/doctorFixture";
@@ -659,6 +665,27 @@ async function main() {
     const fetched = await prisma.abdmPull.findUniqueOrThrow({ where: { id: pull.id } });
     report("ABDM: the mock pull is fetched after consent, by the consumer", fetched.status === "FETCHED" && (await prisma.externalRecord.count({ where: { pullId: pull.id } })) >= 1);
     directoryEventIds.push(...(await prisma.domainEventOutbox.findMany({ where: { aggregateId: pull.id }, select: { eventId: true } })).map((e) => e.eventId));
+  }
+
+  // Labs: a patient books a fasting glucose at a lab; the lab accepts, collects, receives, enters a critical value and
+  // releases. The report reaches the patient, and the critical value goes to the lab-critical-alert consumer.
+  {
+    const lRun = Date.now().toString(36);
+    const L = await labWithPathologist(await platformVerifier(), `Journey Lab ${lRun}`);
+    const P = await labCtx(L.userId, L.facilityId);
+    const fbs = (await labCatalogue(L.facilityId)).tests.find((t) => t.code.endsWith("-FBS"))!;
+    const lp = await registerPatientAccount({ facilityId: a.facilityId, fullName: `Lab patient ${lRun}`, email: `cj-lab-${lRun}@verify.aarogya`, passwordHash: "x", sex: "M", dob: new Date("1960-06-06") });
+    const bk = await bookLabTest(lp.userId, { labFacilityId: L.facilityId, catalogTestIds: [fbs.id], slotStart: tomorrowNine(appNow()) });
+    const acc = await acceptBooking(P, bk.id, {});
+    await markCollected(P, acc.accessionId);
+    await receiveSamples(P, acc.accessionId);
+    const view = await accessionView(P, acc.accessionId);
+    await enterLabResults(P, acc.accessionId, { values: view.tests.map((t) => ({ orderId: t.orderId, value: "480" })) });
+    const rel = await releaseAccession(P, acc.accessionId);
+    await drain();
+    report("Labs: the critical result is released and the booking reported",
+      rel.critical === true && (await prisma.labBooking.findUniqueOrThrow({ where: { id: bk.id } })).status === "REPORTED");
+    directoryEventIds.push(...(await prisma.domainEventOutbox.findMany({ where: { facilityId: L.facilityId }, select: { eventId: true } })).map((e) => e.eventId));
   }
 
   // Every consumer took part in the journey (the directory booking and the 5c insurance story included).
