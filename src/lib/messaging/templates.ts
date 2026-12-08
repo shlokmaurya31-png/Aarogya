@@ -7,7 +7,7 @@ import type { LanguageCode } from "@/lib/i18nShell";
  * (a link to Aarogya, a 6-digit code, a time). No variable can carry a medicine, test, value, diagnosis, specialty or
  * facility type: the unit test refuses one that could. The sender's name is a prefix the patient opts into.
  */
-export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE" | "LAB_REPORT_READY" | "STAFF_CRITICAL_ALERT" | "LAB_CONTACT_DOCTOR" | "FAMILY_REPORT_READY";
+export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE" | "LAB_REPORT_READY" | "STAFF_CRITICAL_ALERT" | "LAB_CONTACT_DOCTOR" | "FAMILY_REPORT_READY" | "LAB_REPORT_AMENDED";
 export type VarKind = "link" | "code";
 export interface TemplateDef {
   version: number;
@@ -87,6 +87,23 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
       kn: "ನಿಮ್ಮ ಲ್ಯಾಬ್ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ. Aarogya ನಲ್ಲಿ ನೋಡಿ: {link}",
       or: "ଆପଣଙ୍କ ଲ୍ୟାବ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ। Aarogya ରେ ଦେଖନ୍ତୁ: {link}",
       ml: "നിങ്ങളുടെ ലാബ് റിപ്പോർട്ട് തയ്യാറാണ്. Aarogya-ൽ കാണുക: {link}",
+    },
+  },
+  // Clinic pilot: a released lab report was corrected by the lab. Never the test, value or reason; sign-in link.
+  LAB_REPORT_AMENDED: {
+    version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "Your lab report was updated by the lab. See it in Aarogya: {link}",
+      hi: "लैब ने आपकी रिपोर्ट अपडेट की है। Aarogya में देखें: {link}",
+      bn: "ল্যাব আপনার রিপোর্ট আপডেট করেছে। Aarogya-তে দেখুন: {link}",
+      mr: "लॅबने तुमचा अहवाल अद्ययावत केला आहे. Aarogya मध्ये पहा: {link}",
+      te: "ల్యాబ్ మీ నివేదికను నవీకరించింది. Aarogyaలో చూడండి: {link}",
+      ta: "ஆய்வகம் உங்கள் அறிக்கையைப் புதுப்பித்துள்ளது. Aarogya-வில் பாருங்கள்: {link}",
+      gu: "લેબે તમારો રિપોર્ટ અપડેટ કર્યો છે. Aarogya માં જુઓ: {link}",
+      ur: "لیب نے آپ کی رپورٹ اپ ڈیٹ کی ہے۔ Aarogya میں دیکھیں: {link}",
+      kn: "ಲ್ಯಾಬ್ ನಿಮ್ಮ ವರದಿಯನ್ನು ನವೀಕರಿಸಿದೆ. Aarogya ನಲ್ಲಿ ನೋಡಿ: {link}",
+      or: "ଲ୍ୟାବ ଆପଣଙ୍କ ରିପୋର୍ଟ ଅପଡେଟ କରିଛି। Aarogya ରେ ଦେଖନ୍ତୁ: {link}",
+      ml: "ലാബ് നിങ്ങളുടെ റിപ്പോർട്ട് പുതുക്കി. Aarogya-ൽ കാണുക: {link}",
     },
   },
   // Patient experience: a medicine reminder the person turned on. Never the medicine's name (a lock screen shows it).

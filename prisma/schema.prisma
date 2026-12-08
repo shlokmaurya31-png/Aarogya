@@ -11925,6 +11925,8 @@ enum PersonNotificationKind {
   LAB_CONTACT_DOCTOR
   /// Clinic pilot: a family member's report is ready, to a proxy holding VIEW and that record category (no name, no detail).
   FAMILY_REPORT_READY
+  /// Clinic pilot: a released lab report was amended (a new version, with its reason; the original kept, superseded).
+  LAB_REPORT_AMENDED
 }
 
 enum PersonNotificationStatus {
@@ -14672,9 +14674,15 @@ model LabAccession {
   acceptedAt       DateTime           @default(now())
   releasedAt       DateTime?
   version          Int                @default(1)
+  /// Clinic pilot: collected at this collection centre (routed to this lab), then sent in a SampleDispatch.
+  collectionFacilityId String?
+  /// Clinic pilot: how many times the released report was amended, and when last (the report says AMENDED).
+  amendments       Int                @default(0)
+  amendedAt        DateTime?
 
   @@index([facilityId, acceptedAt])
   @@index([patientId])
+  @@index([collectionFacilityId, status])
 }
 
 /// A person's booking (made by them or a proxy with BOOK). The home address lives only here, sealed to the row, and is
@@ -14789,4 +14797,48 @@ model StaffAlertPreference {
   updatedAt    DateTime           @updatedAt
 
   @@unique([userId, channel])
+}
+
+/// Clinic pilot: a collection centre (a COLLECTION_CENTRE facility in the lab's organisation) sends its samples to one
+/// lab (docs/LAB_DESIGN.md §1).
+model LabRoute {
+  id               String   @id @default(cuid())
+  centreFacilityId String   @unique
+  labFacilityId    String
+  createdByUserId  String
+  createdAt        DateTime @default(now())
+
+  @@index([labFacilityId])
+}
+
+enum SampleDispatchStatus {
+  SENT
+  RECEIVED
+}
+
+/// Clinic pilot: a batch of collected samples a collection centre sends to its lab (docs/LAB_DESIGN.md §5): the
+/// dispatch list at the centre, received at the lab by scanning each sample's barcode (or typing it).
+model SampleDispatch {
+  id               String               @id @default(cuid())
+  code             String               @unique
+  centreFacilityId String
+  labFacilityId    String
+  status           SampleDispatchStatus @default(SENT)
+  sentAt           DateTime
+  sentByUserId     String
+  receivedAt       DateTime?
+  version          Int                  @default(1)
+
+  @@index([labFacilityId, status])
+  @@index([centreFacilityId, sentAt])
+}
+
+model SampleDispatchItem {
+  id               String    @id @default(cuid())
+  dispatchId       String
+  accessionId      String    @unique
+  receivedAt       DateTime?
+  receivedByUserId String?
+
+  @@index([dispatchId])
 }

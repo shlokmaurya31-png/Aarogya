@@ -201,7 +201,9 @@ export async function myLabBookings(userId: string, memberPersonId?: string | nu
     personId = memberPersonId;
   }
   const rows = await prisma.labBooking.findMany({ where: { personId }, orderBy: { createdAt: "desc" }, take: 50 });
-  const withReport = new Set((await prisma.labAccession.findMany({ where: { bookingId: { in: rows.filter((r) => r.status === "REPORTED").map((r) => r.id) }, documentId: { not: null } }, select: { bookingId: true } })).map((x) => x.bookingId));
+  const reported = await prisma.labAccession.findMany({ where: { bookingId: { in: rows.filter((r) => r.status === "REPORTED").map((r) => r.id) }, documentId: { not: null } }, select: { bookingId: true, amendments: true } });
+  const withReport = new Set(reported.map((x) => x.bookingId));
+  const amended = new Set(reported.filter((x) => x.amendments > 0).map((x) => x.bookingId));
   // A doctor's orders still to be booked: the lab named, the tests, the doctor; never the visit's notes.
   const reqs = await prisma.labRequisition.findMany({ where: { personId, status: "REQUESTED" }, orderBy: { createdAt: "desc" }, take: 20 });
   const open = reqs.filter((r) => !rows.some((b) => b.requisitionId === r.id && (b.status === "REQUESTED" || b.status === "ACCEPTED")));
@@ -209,7 +211,7 @@ export async function myLabBookings(userId: string, memberPersonId?: string | nu
   const doctors = await prisma.hospitalStaffProfile.findMany({ where: { id: { in: open.map((r) => r.orderingStaffId) } }, select: { id: true, user: { select: { displayName: true } } } });
   return {
     orders: open.map((r) => ({ requisitionId: r.id, labFacilityId: r.labFacilityId, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", doctor: doctors.find((d) => d.id === r.orderingStaffId)?.user.displayName ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), totalMinor: (r.tests as unknown as Test[]).reduce((n, t) => n + (t.priceMinor ?? 0), 0) })),
-    bookings: rows.map((r) => ({ id: r.id, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), slotStart: r.slotStart.toISOString(), homeCollection: r.homeCollection, status: r.status, forDoctorsOrder: !!r.requisitionId, reportReady: withReport.has(r.id) })),
+    bookings: rows.map((r) => ({ id: r.id, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), slotStart: r.slotStart.toISOString(), homeCollection: r.homeCollection, status: r.status, forDoctorsOrder: !!r.requisitionId, reportReady: withReport.has(r.id), amended: amended.has(r.id) })),
   };
 }
 
@@ -380,10 +382,10 @@ export async function declineBooking(ctx: LabContext, bookingId: string, body: u
 /** This doctor's unread critical lab alerts at this clinic (last 7 days): no value, a link to the visit. */
 export async function clinicLabAlerts(ctx: ClinicContext) {
   const rows = await prisma.notification.findMany({
-    where: { facilityId: ctx.facilityId, recipientStaffId: ctx.staffId, type: "LAB_CRITICAL", readAt: null, createdAt: { gte: new Date(appNow().getTime() - 7 * 86_400_000) } },
-    orderBy: { createdAt: "desc" }, take: 20, select: { id: true, title: true, body: true, linkHref: true, createdAt: true },
+    where: { facilityId: ctx.facilityId, recipientStaffId: ctx.staffId, type: { in: ["LAB_CRITICAL", "LAB_AMENDED"] }, readAt: null, createdAt: { gte: new Date(appNow().getTime() - 7 * 86_400_000) } },
+    orderBy: { createdAt: "desc" }, take: 20, select: { id: true, type: true, title: true, body: true, linkHref: true, createdAt: true },
   });
-  return { alerts: rows.map((r) => ({ id: r.id, body: r.body, href: r.linkHref, at: r.createdAt.toISOString() })) };
+  return { alerts: rows.map((r) => ({ id: r.id, kind: r.type === "LAB_AMENDED" ? "AMENDED" : "CRITICAL", body: r.body, href: r.linkHref, at: r.createdAt.toISOString() })) };
 }
 
 export async function markClinicLabAlertRead(ctx: ClinicContext, id: string) {

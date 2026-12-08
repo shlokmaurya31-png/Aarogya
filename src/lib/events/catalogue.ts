@@ -1716,7 +1716,7 @@ export const EVENT_CONTRACTS: EventContract[] = [
   contract({
     type: "PersonNotificationQueued", version: 3, aggregateType: "PERSON_NOTIFICATION", scope: "PERSON",
     sensitivity: "SENSITIVE", producer: "person notifications (the access-summary, coming-of-age and check-in sweeps; the person-notifier; patient-insurance-notify)",
-    payload: z.object({ notificationId: id, personId: id, kind: z.enum(["ACCESS_SUMMARY", "BREAK_GLASS_ACCESS", "ACCESS_REQUESTED", "COMING_OF_AGE", "CHECKIN_OPEN", "INSURANCE_UPDATE", "DOCUMENTS_REQUESTED", "BILL_READY", "APPOINTMENT_TIME_ZONE_CHANGED", "PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "REMINDER_DUE", "LAB_REPORT_READY", "LAB_CRITICAL", "LAB_CONTACT_DOCTOR", "FAMILY_REPORT_READY"]) }).strict(),
+    payload: z.object({ notificationId: id, personId: id, kind: z.enum(["ACCESS_SUMMARY", "BREAK_GLASS_ACCESS", "ACCESS_REQUESTED", "COMING_OF_AGE", "CHECKIN_OPEN", "INSURANCE_UPDATE", "DOCUMENTS_REQUESTED", "BILL_READY", "APPOINTMENT_TIME_ZONE_CHANGED", "PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "REMINDER_DUE", "LAB_REPORT_READY", "LAB_CRITICAL", "LAB_CONTACT_DOCTOR", "FAMILY_REPORT_READY", "LAB_REPORT_AMENDED"]) }).strict(),
   }),
   contract({
     type: "InsuranceCardChanged", version: 1, aggregateType: "INSURANCE_CARD", scope: "PERSON",
@@ -2309,6 +2309,36 @@ export const EVENT_CONTRACTS: EventContract[] = [
     type: "LabCriticalValueRaised", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
     sensitivity: "INTERNAL", producer: "labs (a released report has a critical value: the ordering doctor is alerted, or the patient for a self-requested test; never the value)",
     payload: z.object({ facilityId: id, accessionId: id, requisitionId: optId, bookingId: optId }).strict(),
+  }),
+  contract({
+    type: "LabCentreAdded", version: 1, aggregateType: "LAB", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic pilot (a lab's admin adds a collection centre that sends its samples to the lab)",
+    payload: z.object({ facilityId: id, centreFacilityId: id }).strict(),
+  }),
+  contract({
+    type: "LabAccessionRouted", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (the lab sends an accession's collection to one of its centres)",
+    payload: z.object({ facilityId: id, accessionId: id, centreFacilityId: id }).strict(),
+  }),
+  contract({
+    type: "SampleDispatchSent", version: 1, aggregateType: "SAMPLE_DISPATCH", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (a collection centre sends its collected samples to its lab, on a dispatch list)",
+    payload: z.object({ dispatchId: id, labFacilityId: id, centreFacilityId: id, accessions: count }).strict(),
+  }),
+  contract({
+    type: "SampleReceived", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (the lab receives a sample by scanning its label, or typing its code)",
+    payload: z.object({ facilityId: id, accessionId: id, specimens: count, via: z.enum(["SCAN", "TYPED", "BENCH"]), dispatchId: optId }).strict(),
+  }),
+  contract({
+    type: "SampleDispatchReceived", version: 1, aggregateType: "SAMPLE_DISPATCH", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (every sample on a dispatch list has been received at the lab)",
+    payload: z.object({ dispatchId: id, labFacilityId: id, centreFacilityId: id, accessions: count }).strict(),
+  }),
+  contract({
+    type: "LabReportAmended", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (a pathologist amends a released result: a new version with a reason, the original kept as superseded; the patient and ordering doctor told)",
+    payload: z.object({ facilityId: id, accessionId: id, patientId: id, resultId: id, supersedesId: id, version: count, amendments: count, critical: z.boolean() }).strict(),
   }),
   contract({
     type: "StaffAlertPreferenceChanged", version: 1, aggregateType: "MESSAGING_PREFERENCE", scope: "FACILITY",

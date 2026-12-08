@@ -10,6 +10,12 @@
  *   CP-C  a family member's report: each proxy with VIEW and LABS is told in the app and, on their opt-in, by
  *         WhatsApp/SMS, only "A report for a family member is ready." (no name, no detail); a proxy without LABS,
  *         without VIEW, or whose grant was revoked gets nothing.
+ *   CP-D  labs: a collection centre in the lab's organisation; an accession routed to it; collected there with barcode
+ *         labels (one per sample, Code 128); sent on a dispatch list (UHIDs, never names); received at the lab only
+ *         once dispatched, by scanning a label (or typing it), closing the item and the dispatch, each evented; another
+ *         lab can't. A released result amended: a new version with its reason, the original kept SUPERSEDED, the
+ *         report re-issued AMENDED (the earlier PDF kept), the patient and ordering doctor told, a newly critical value
+ *         raising the critical alert; audited.
  */
 import "./lib/gateBootstrap";
 process.env.SMS_PROVIDER = "outbox";
@@ -17,7 +23,10 @@ process.env.WHATSAPP_PROVIDER = "mock";
 import { prisma } from "../src/lib/db";
 import { labCatalogue } from "../src/lib/lab/setup";
 import { orderLabTests, acceptRequisition, markClinicLabAlertRead, clinicLabAlerts } from "../src/lib/lab/orders";
-import { accessionView, markCollected, receiveSamples, enterLabResults, releaseAccession } from "../src/lib/lab/results";
+import { accessionView, markCollected, receiveSamples, enterLabResults, releaseAccession, amendLabResult } from "../src/lib/lab/results";
+import { addCollectionCentre, addCentreStaff, routeToCentre, centreQueue, centreCollect, createDispatch, receiveByCode, accessionLabels, incomingDispatches, type CentreContext } from "../src/lib/lab/centres";
+import { code128Values } from "../src/lib/lab/barcode";
+import { PDFDocument } from "pdf-lib";
 import { acknowledgeCriticalAlert, sweepCriticalAlerts, ESCALATE_AFTER_MS } from "../src/lib/lab/criticalAlerts";
 import { registerWalkIn } from "../src/lib/clinic/queue";
 import { startVisit } from "../src/lib/clinic/visit";
@@ -46,6 +55,15 @@ async function main() {
   const T = await labCtx(tech.userId, L.facilityId);
   const P = await labCtx(L.userId, L.facilityId);
   const fbs = (await labCatalogue(L.facilityId)).tests.find((t) => t.code.endsWith("-FBS"))!;
+
+  /** A doctor's order at `clinic`, accepted by the lab (not yet collected). */
+  async function acceptedOrder(clinic: { userId: string; facilityId: string }, patientId: string) {
+    const D = await clinicCtx(clinic.userId, clinic.facilityId);
+    const tok = await registerWalkIn(D, { patientId });
+    const vis = await startVisit(D, { tokenId: tok.tokenId });
+    const req = await orderLabTests(D, vis.encounterId, { labFacilityId: L.facilityId, catalogTestIds: [fbs.id] });
+    return { D, ...(await acceptRequisition(T, req.id)), encounterId: vis.encounterId };
+  }
 
   /** A doctor's order at `clinic`, released by the lab with a critical value (FBS 480). */
   async function criticalOrder(clinic: { userId: string; facilityId: string }, patientId: string, value = "480") {
@@ -170,6 +188,77 @@ async function main() {
   report("CP-C: the member is told as before", (await prisma.personNotification.count({ where: { personId: member.personId, kind: "LAB_REPORT_READY" } })) === 1);
   await drain();
   report("CP-C: a second dispatch tells nobody twice", (await prisma.personNotification.count({ where: { personId: withLabs.personId, kind: "FAMILY_REPORT_READY" } })) === 1);
+
+  // ── CP-D: a collection centre, its labels, its dispatch and the lab's receipt by scan.
+  report("CP-D: only the lab's admin adds a centre", await refused(addCollectionCentre(T, { name: `Centre ${tag}`, city: "New Delhi", pincode: "110017" })));
+  const { centreFacilityId } = await addCollectionCentre(P, { name: `Saket Centre ${tag}`, city: "New Delhi", pincode: "110017" });
+  const centreF = await prisma.facility.findUniqueOrThrow({ where: { id: centreFacilityId } });
+  const labF = await prisma.facility.findUniqueOrThrow({ where: { id: L.facilityId } });
+  report("CP-D: the centre is a COLLECTION_CENTRE in the lab's organisation, routed to the lab (LabCentreAdded)", centreF.kind === "COLLECTION_CENTRE" && centreF.organizationId === labF.organizationId && (await prisma.labRoute.findUnique({ where: { centreFacilityId } }))?.labFacilityId === L.facilityId && (await facilityEvents(L.facilityId, "LabCentreAdded")).length === 1);
+  const phleb = await labStaff(L.facilityId);
+  await addCentreStaff(P, centreFacilityId, { email: phleb.email });
+  const outsider = await clinicStaff(c1.facilityId);
+  report("CP-D: someone outside the lab's team can't be put at the centre", await refused(addCentreStaff(P, centreFacilityId, { email: outsider.email })));
+  const C: CentreContext = { ...(await labCtx(phleb.userId, L.facilityId)), facilityId: centreFacilityId, facilityAdmin: false, centreFacilityId, labFacilityId: L.facilityId };
+  const L2 = await labWithPathologist(v, `Other Pilot Lab ${tag}`);
+  const P2 = await labCtx(L2.userId, L2.facilityId);
+  const otherCentre = await addCollectionCentre(P2, { name: `Other Centre ${tag}`, city: "New Delhi", pincode: "110019" });
+  const C2: CentreContext = { ...P2, facilityId: otherCentre.centreFacilityId, facilityAdmin: false, centreFacilityId: otherCentre.centreFacilityId, labFacilityId: L2.facilityId };
+
+  const DP = await linkedPatient(c1.facilityId);
+  const patientName = (await prisma.patient.findUniqueOrThrow({ where: { id: DP.patientId } })).fullName;
+  const r1 = await acceptedOrder(c1, DP.patientId);
+  report("CP-D: the lab can't route to another lab's centre", await refused(routeToCentre(T, r1.accessionId, { centreFacilityId: otherCentre.centreFacilityId })));
+  await routeToCentre(T, r1.accessionId, { centreFacilityId });
+  report("CP-D: routed to the centre (LabAccessionRouted)", (await prisma.labAccession.findUniqueOrThrow({ where: { id: r1.accessionId } })).collectionFacilityId === centreFacilityId && (await facilityEvents(L.facilityId, "LabAccessionRouted")).length === 1);
+  report("CP-D: it is in the centre's queue, and not in another centre's", (await centreQueue(C)).accessions.some((a) => a.id === r1.accessionId) && !(await centreQueue(C2)).accessions.some((a) => a.id === r1.accessionId));
+  report("CP-D: nothing is sent before it is collected", await refused(createDispatch(C, { accessionIds: [r1.accessionId] })));
+  await centreCollect(C, r1.accessionId);
+  const specimen = await prisma.specimen.findFirstOrThrow({ where: { encounterId: (await prisma.labAccession.findUniqueOrThrow({ where: { id: r1.accessionId } })).encounterId } });
+  const pdf = await accessionLabels({ labFacilityId: L.facilityId, centreFacilityId, userId: phleb.userId, auditFacilityId: centreFacilityId }, r1.accessionId);
+  const labels = await PDFDocument.load(pdf);
+  report("CP-D: one 50 × 25 mm barcode label per sample, its code encodable in Code 128", labels.getPageCount() === 1 && Math.round(labels.getPage(0).getWidth() / (72 / 25.4)) === 50 && code128Values(specimen.accessionNumber).length === specimen.accessionNumber.length + 2);
+  report("CP-D: another lab's centre can't print them", await refused(accessionLabels({ labFacilityId: L2.facilityId, centreFacilityId: otherCentre.centreFacilityId, userId: L2.userId, auditFacilityId: otherCentre.centreFacilityId }, r1.accessionId)));
+  report("CP-D: the lab can't receive it before the centre sends it", await refused(receiveByCode(T, { code: specimen.accessionNumber, via: "SCAN" })) && await refused(receiveSamples(T, r1.accessionId)));
+  const list = await createDispatch(C, { accessionIds: [r1.accessionId] });
+  report("CP-D: the dispatch list carries the UHID and the sample codes, never the name (SampleDispatchSent)", list.items.length === 1 && list.items[0].samples.some((x) => x.code === specimen.accessionNumber) && !!list.items[0].uhid && !JSON.stringify(list).includes(patientName) && (await facilityEvents(centreFacilityId, "SampleDispatchSent")).length === 1);
+  report("CP-D: it is sent once", await refused(createDispatch(C, { accessionIds: [r1.accessionId] })));
+  report("CP-D: the lab sees the dispatch on its way", (await incomingDispatches(T)).dispatches.some((d) => d.id === list.id));
+  report("CP-D: another lab can't receive it by its code", await refused(receiveByCode(await labCtx(L2.userId, L2.facilityId), { code: specimen.accessionNumber, via: "TYPED" })));
+  const got = await receiveByCode(T, { code: specimen.accessionNumber.toLowerCase(), via: "SCAN" });
+  const recvEv = (await facilityEvents(L.facilityId, "SampleReceived")).find((e) => (e.payload as { accessionId: string }).accessionId === r1.accessionId);
+  report("CP-D: scanning the label receives the sample (SampleReceived via SCAN), and the order is in progress", got.received === 1 && (recvEv?.payload as { via: string } | undefined)?.via === "SCAN" && (await prisma.specimen.findUniqueOrThrow({ where: { id: specimen.id } })).status === "ACCEPTED");
+  report("CP-D: the item and the dispatch are received (SampleDispatchReceived)", got.dispatchComplete && (await prisma.sampleDispatch.findUniqueOrThrow({ where: { id: list.id } })).status === "RECEIVED" && (await facilityEvents(L.facilityId, "SampleDispatchReceived")).length === 1);
+  report("CP-D: a second scan is refused, and the centre no longer sees it", await refused(receiveByCode(T, { code: specimen.accessionNumber, via: "SCAN" })) && !(await centreQueue(C)).accessions.some((a) => a.id === r1.accessionId) && await refused(centreCollect(C, r1.accessionId)));
+  report("CP-D: labels and receipt are audited", (await prisma.auditEvent.count({ where: { type: "lab.labelsPrinted", detail: { path: ["accessionId"], equals: r1.accessionId } } })) === 1 && (await auditOf("lab.sampleReceived", r1.accessionId)) === 1);
+
+  // ── CP-D: amending a released result.
+  const view1 = await accessionView(T, r1.accessionId);
+  await enterLabResults(T, r1.accessionId, { values: view1.tests.map((t) => ({ orderId: t.orderId, value: "96" })) });
+  report("CP-D: an unreleased result isn't amended", await refused(amendLabResult(P, r1.accessionId, { orderId: view1.tests[0].orderId, value: "98", reason: "Transcription error" })));
+  await releaseAccession(P, r1.accessionId);
+  await drain();
+  const before = await prisma.labAccession.findUniqueOrThrow({ where: { id: r1.accessionId } });
+  const original = await prisma.labResult.findFirstOrThrow({ where: { labOrderId: view1.tests[0].orderId, isCurrent: true } });
+  report("CP-D: the same value, or no reason, is refused", await refused(amendLabResult(P, r1.accessionId, { orderId: view1.tests[0].orderId, value: "96", reason: "Transcription error" })) && await refused(amendLabResult(P, r1.accessionId, { orderId: view1.tests[0].orderId, value: "98", reason: "" })));
+  const am = await amendLabResult(P, r1.accessionId, { orderId: view1.tests[0].orderId, value: "480", reason: "Transcription error: the analyser printed 480" });
+  await drain();
+  const orig2 = await prisma.labResult.findUniqueOrThrow({ where: { id: original.id } });
+  const amRow = await prisma.labResult.findUniqueOrThrow({ where: { id: am.resultId } });
+  report("CP-D: a new version, current and AMENDED with its reason; the original kept unchanged, SUPERSEDED", amRow.isCurrent && amRow.status === "AMENDED" && amRow.version === 2 && amRow.previousVersionId === original.id && amRow.amendedReason?.startsWith("Transcription") === true && !orig2.isCurrent && orig2.status === "SUPERSEDED" && orig2.value === "96");
+  const after = await prisma.labAccession.findUniqueOrThrow({ where: { id: r1.accessionId } });
+  const newDoc = await prisma.clinicalDocument.findUniqueOrThrow({ where: { id: after.documentId! } });
+  report("CP-D: the report is re-issued AMENDED, the earlier PDF still stored", after.amendments === 1 && after.documentId !== before.documentId && /AMENDED/.test(newDoc.title) && !!(await prisma.clinicalDocument.findUnique({ where: { id: before.documentId! } })));
+  const benchView = await accessionView(T, r1.accessionId);
+  report("CP-D: the bench shows the amended value with the superseded one", benchView.amendments === 1 && benchView.tests[0].result?.value === "480" && benchView.tests[0].superseded.some((x) => x.value === "96"));
+  report("CP-D: LabReportAmended, and the amendment is audited", (await facilityEvents(L.facilityId, "LabReportAmended")).some((e) => (e.payload as { accessionId: string }).accessionId === r1.accessionId) && (await auditOf("lab.resultAmended", r1.accessionId)) === 1);
+  report("CP-D: the patient is told, without the value or the reason", await (async () => { const n = await prisma.personNotification.findFirst({ where: { personId: DP.personId, kind: "LAB_REPORT_AMENDED" } }); return !!n && !/480|96|Transcription/.test(`${n.title} ${n.body}`); })());
+  const docAlerts = await clinicLabAlerts(D1);
+  const amendedAlert = docAlerts.alerts.find((x) => x.kind === "AMENDED");
+  report("CP-D: the ordering doctor is told in the app", !!amendedAlert && amendedAlert.href === `/clinic/visit/${r1.encounterId}`);
+  report("CP-D: a newly critical value raises the critical alert", after.critical && (await prisma.labCriticalAlert.findUnique({ where: { accessionId: r1.accessionId } }))?.status === "OPEN");
+  await markClinicLabAlertRead(D1, amendedAlert!.id);
+  report("CP-D: opening the amendment notice isn't acknowledging the critical alert", (await prisma.labCriticalAlert.findUniqueOrThrow({ where: { accessionId: r1.accessionId } })).status === "OPEN");
 
   await done();
 }

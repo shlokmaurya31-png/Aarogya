@@ -42,6 +42,7 @@ export const TEMPLATE_KEYS = [
   "notify.LAB_CONTACT_DOCTOR.title", "notify.LAB_CONTACT_DOCTOR.body",
   // Clinic pilot: to a proxy with the rights for that category: a family member's report is ready (no name, no detail).
   "notify.FAMILY_REPORT_READY.title", "notify.FAMILY_REPORT_READY.body",
+  "notify.LAB_REPORT_AMENDED.title", "notify.LAB_REPORT_AMENDED.body",
   "code.WORK_PHONE", "code.LINK", "code.MERGE", "code.MERGE.subject",
   "code.CHILD_ADD", "code.GUARDIAN_CHOICE", "code.DEPENDENT_CONSENT", "code.DEPENDENT_CONSENT.subject",
   "code.CLAIM", "code.CLAIM.subject",
@@ -348,6 +349,20 @@ export const TEMPLATES: Record<TemplateKey, Record<SupportedLanguage, string>> =
     te: "చూడటానికి Aarogyaలో వారి ప్రొఫైల్‌కు మారండి.", ta: "பார்க்க Aarogya-வில் அவர்களின் சுயவிவரத்திற்கு மாறுங்கள்.", gu: "જોવા માટે Aarogya માં તેમની પ્રોફાઇલ પર જાઓ.",
     kn: "ನೋಡಲು Aarogya ನಲ್ಲಿ ಅವರ ಪ್ರೊಫೈಲ್‌ಗೆ ಬದಲಿಸಿ.", or: "ଦେଖିବାକୁ Aarogya ରେ ସେମାନଙ୍କ ପ୍ରୋଫାଇଲକୁ ଯାଆନ୍ତୁ।", ml: "കാണാൻ Aarogya-ൽ അവരുടെ പ്രൊഫൈലിലേക്ക് മാറുക.",
     ur: "دیکھنے کے لیے Aarogya میں ان کی پروفائل پر جائیں۔",
+  },
+  "notify.LAB_REPORT_AMENDED.title": {
+    en: "Your lab report was updated",
+    hi: "आपकी लैब रिपोर्ट अपडेट हुई", bn: "আপনার ল্যাব রিপোর্ট আপডেট হয়েছে", mr: "तुमचा लॅब अहवाल अद्ययावत झाला",
+    te: "మీ ల్యాబ్ నివేదిక నవీకరించబడింది", ta: "உங்கள் ஆய்வக அறிக்கை புதுப்பிக்கப்பட்டது", gu: "તમારો લેબ રિપોર્ટ અપડેટ થયો",
+    kn: "ನಿಮ್ಮ ಲ್ಯಾಬ್ ವರದಿ ನವೀಕರಿಸಲಾಗಿದೆ", or: "ଆପଣଙ୍କ ଲ୍ୟାବ ରିପୋର୍ଟ ଅପଡେଟ ହୋଇଛି", ml: "നിങ്ങളുടെ ലാബ് റിപ്പോർട്ട് പുതുക്കി",
+    ur: "آپ کی لیب رپورٹ اپ ڈیٹ ہوئی",
+  },
+  "notify.LAB_REPORT_AMENDED.body": {
+    en: "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    hi: "लैब ने एक नतीजा सुधारा है। रिपोर्ट पर 'संशोधित' लिखा है; पिछला संस्करण भी रखा गया है।", bn: "ল্যাব একটি ফলাফল সংশোধন করেছে। রিপোর্টে 'সংশোধিত' লেখা আছে; আগের সংস্করণও রাখা আছে।", mr: "लॅबने एक निकाल दुरुस्त केला. अहवालावर 'सुधारित' लिहिले आहे; आधीची आवृत्ती ठेवली आहे.",
+    te: "ల్యాబ్ ఒక ఫలితాన్ని సరిదిద్దింది. నివేదికపై 'సవరించబడింది' అని ఉంది; మునుపటి సంస్కరణ ఉంచబడింది.", ta: "ஆய்வகம் ஒரு முடிவைத் திருத்தியது. அறிக்கையில் 'திருத்தப்பட்டது' எனக் குறிக்கப்பட்டுள்ளது; முந்தைய பதிப்பு வைக்கப்பட்டுள்ளது.", gu: "લેબે એક પરિણામ સુધાર્યું છે. રિપોર્ટ પર 'સુધારેલ' લખેલું છે; પહેલાંનું સંસ્કરણ રાખવામાં આવ્યું છે.",
+    kn: "ಲ್ಯಾಬ್ ಒಂದು ಫಲಿತಾಂಶವನ್ನು ಸರಿಪಡಿಸಿದೆ. ವರದಿಯಲ್ಲಿ 'ತಿದ್ದುಪಡಿ' ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ; ಹಿಂದಿನ ಆವೃತ್ತಿಯನ್ನು ಇರಿಸಲಾಗಿದೆ.", or: "ଲ୍ୟାବ ଗୋଟିଏ ଫଳାଫଳ ସଂଶୋଧନ କରିଛି। ରିପୋର୍ଟରେ 'ସଂଶୋଧିତ' ଲେଖାଅଛି; ପୂର୍ବ ସଂସ୍କରଣ ରଖାଯାଇଛି।", ml: "ലാബ് ഒരു ഫലം തിരുത്തി. റിപ്പോർട്ടിൽ 'തിരുത്തിയത്' എന്ന് അടയാളപ്പെടുത്തിയിട്ടുണ്ട്; മുമ്പത്തെ പതിപ്പ് സൂക്ഷിച്ചിട്ടുണ്ട്.",
+    ur: "لیب نے ایک نتیجہ درست کیا ہے۔ رپورٹ پر 'ترمیم شدہ' لکھا ہے؛ پچھلا ورژن محفوظ ہے۔",
   },
   "notify.APPOINTMENT_TIME_ZONE_CHANGED.title": {
     en: "Please check the time of your visit",

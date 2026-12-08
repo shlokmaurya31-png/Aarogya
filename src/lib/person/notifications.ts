@@ -58,7 +58,7 @@ export async function queuePersonNotificationTx(tx: Prisma.TransactionClient, in
 }
 
 /** Kinds shown in the app only: never emailed or texted from here (messaging opt-ins decide that). */
-export const APP_ONLY_KINDS: readonly PersonNotificationKind[] = ["PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "REMINDER_DUE", "LAB_REPORT_READY", "LAB_CRITICAL", "LAB_CONTACT_DOCTOR", "FAMILY_REPORT_READY"];
+export const APP_ONLY_KINDS: readonly PersonNotificationKind[] = ["PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "REMINDER_DUE", "LAB_REPORT_READY", "LAB_CRITICAL", "LAB_CONTACT_DOCTOR", "FAMILY_REPORT_READY", "LAB_REPORT_AMENDED"];
 
 /** Sends a PENDING notification: the account's email, else a verified phone; records the outcome with its event. */
 export async function deliverPersonNotification(notificationId: string): Promise<"SENT" | "NO_CHANNEL" | "FAILED" | null> {

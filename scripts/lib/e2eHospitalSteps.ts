@@ -45,7 +45,8 @@ import { dayKey, zonedInstant } from "../../src/lib/time/zone";
 import { clinicCtx, clinicDoctor, platformVerifier, setupBody } from "./clinicFixture";
 import { labCtx } from "./labFixture";
 import { setUpLab } from "../../src/lib/lab/setup";
-import { acceptBooking } from "../../src/lib/lab/orders";
+import { acceptBooking, orderLabTests } from "../../src/lib/lab/orders";
+import { labCatalogue } from "../../src/lib/lab/setup";
 import { accessionView, enterLabResults, markCollected, receiveSamples, releaseAccession } from "../../src/lib/lab/results";
 import { ensurePrimaryMembership } from "../../prisma/seedData/staffMembership";
 import { registerAllConsumers } from "../../src/lib/runner/consumers";
@@ -121,7 +122,7 @@ async function main() {
       // Labs: a technician (also the phlebotomist) at the lab this pathologist set up, with the run's password.
       const path = await prisma.user.findUniqueOrThrow({ where: { email: arg }, select: { id: true, passwordHash: true } });
       const labId = (await prisma.facilityMembership.findFirstOrThrow({ where: { userId: path.id, isAdmin: true, facility: { kind: "LAB" } }, select: { facilityId: true } })).facilityId;
-      const user = await prisma.user.create({ data: { email: `e2e-labtech-${run}@verify.aarogya`, passwordHash: path.passwordHash, role: "LAB_TECHNICIAN", displayName: `Lab Tech ${run}` } });
+      const user = await prisma.user.create({ data: { email: `e2e-labtech-${run}-${Date.now().toString(36)}@verify.aarogya`, passwordHash: path.passwordHash, role: "LAB_TECHNICIAN", displayName: `Lab Tech ${run}` } });
       await prisma.hospitalStaffProfile.create({ data: { userId: user.id, displayRole: "Technician" } });
       await ensurePrimaryMembership(prisma, user.id, labId);
       return out({ email: user.email, labFacilityId: labId });
@@ -145,6 +146,18 @@ async function main() {
       const vis = await startVisit(ctx, { tokenId: tok.tokenId });
       return out({ encounterId: vis.encounterId });
     }
+    case "lab-order-at": {
+      // Clinic pilot (d): the fixture clinic doctor orders fasting glucose at the lab this pathologist set up, for the
+      // visit given ("<encounterId> <pathologist email>"); the lab accepts it in the browser.
+      const [encounterId, pathEmail] = (arg ?? "").split(" ");
+      const d = await prisma.user.findUniqueOrThrow({ where: { email: f.clinic.doctor.email }, select: { id: true } });
+      const enc = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId }, select: { facilityId: true } });
+      const path = await prisma.user.findUniqueOrThrow({ where: { email: pathEmail }, select: { id: true } });
+      const labId = (await prisma.facilityMembership.findFirstOrThrow({ where: { userId: path.id, isAdmin: true, facility: { kind: "LAB" } }, select: { facilityId: true } })).facilityId;
+      const fbs = (await labCatalogue(labId)).tests.find((t) => t.code.endsWith("-FBS"))!;
+      const req = await orderLabTests(await clinicCtx(d.id, enc.facilityId), encounterId, { labFacilityId: labId, catalogTestIds: [fbs.id] });
+      return out({ requisitionId: req.id });
+    }
     case "lab-slot-today": {
       // The booking's slot is tomorrow (the booking window): move it to now, so it's on the phlebotomist's day.
       await prisma.labBooking.update({ where: { id: arg }, data: { slotStart: new Date() } });
@@ -155,6 +168,14 @@ async function main() {
       const personId = arg?.includes("@") ? (await prisma.personAccount.findFirstOrThrow({ where: { user: { email: arg } }, select: { personId: true } })).personId : arg;
       const b = await prisma.labBooking.findFirstOrThrow({ where: { personId }, orderBy: { createdAt: "desc" }, select: { id: true } });
       return out({ bookingId: b.id });
+    }
+    case "lab-new": {
+      // Clinic pilot (d): a lab of its own for one journey (not the family journey's), its pathologist on the run's password.
+      const name = `Centre Lab ${run}`;
+      const passwordHash = (await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { passwordHash: true } })).passwordHash;
+      const d = await clinicDoctor(await platformVerifier(), { name: `Dr. Centre Path ${run}`, passwordHash });
+      await setUpLab(d.userId, { name, addressLines: ["9 Saket District Centre"], city: "New Delhi", pincode: "110017", homePincodes: [] });
+      return out({ name, email: d.email });
     }
     case "lab-ensure": {
       // Labs: a lab to book at (the family journey's), set up through the real service; its name returned.

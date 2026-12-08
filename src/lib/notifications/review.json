@@ -2880,6 +2880,186 @@
     "reviewer": null
   },
   {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "hi",
+    "en": "Your lab report was updated",
+    "text": "आपकी लैब रिपोर्ट अपडेट हुई",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "mr",
+    "en": "Your lab report was updated",
+    "text": "तुमचा लॅब अहवाल अद्ययावत झाला",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "ta",
+    "en": "Your lab report was updated",
+    "text": "உங்கள் ஆய்வக அறிக்கை புதுப்பிக்கப்பட்டது",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "bn",
+    "en": "Your lab report was updated",
+    "text": "আপনার ল্যাব রিপোর্ট আপডেট হয়েছে",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "gu",
+    "en": "Your lab report was updated",
+    "text": "તમારો લેબ રિપોર્ટ અપડેટ થયો",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "te",
+    "en": "Your lab report was updated",
+    "text": "మీ ల్యాబ్ నివేదిక నవీకరించబడింది",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "kn",
+    "en": "Your lab report was updated",
+    "text": "ನಿಮ್ಮ ಲ್ಯಾಬ್ ವರದಿ ನವೀಕರಿಸಲಾಗಿದೆ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "ml",
+    "en": "Your lab report was updated",
+    "text": "നിങ്ങളുടെ ലാബ് റിപ്പോർട്ട് പുതുക്കി",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "or",
+    "en": "Your lab report was updated",
+    "text": "ଆପଣଙ୍କ ଲ୍ୟାବ ରିପୋର୍ଟ ଅପଡେଟ ହୋଇଛି",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "ur",
+    "en": "Your lab report was updated",
+    "text": "آپ کی لیب رپورٹ اپ ڈیٹ ہوئی",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "hi",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "लैब ने एक नतीजा सुधारा है। रिपोर्ट पर 'संशोधित' लिखा है; पिछला संस्करण भी रखा गया है।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "mr",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "लॅबने एक निकाल दुरुस्त केला. अहवालावर 'सुधारित' लिहिले आहे; आधीची आवृत्ती ठेवली आहे.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "ta",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ஆய்வகம் ஒரு முடிவைத் திருத்தியது. அறிக்கையில் 'திருத்தப்பட்டது' எனக் குறிக்கப்பட்டுள்ளது; முந்தைய பதிப்பு வைக்கப்பட்டுள்ளது.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "bn",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ল্যাব একটি ফলাফল সংশোধন করেছে। রিপোর্টে 'সংশোধিত' লেখা আছে; আগের সংস্করণও রাখা আছে।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "gu",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "લેબે એક પરિણામ સુધાર્યું છે. રિપોર્ટ પર 'સુધારેલ' લખેલું છે; પહેલાંનું સંસ્કરણ રાખવામાં આવ્યું છે.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "te",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ల్యాబ్ ఒక ఫలితాన్ని సరిదిద్దింది. నివేదికపై 'సవరించబడింది' అని ఉంది; మునుపటి సంస్కరణ ఉంచబడింది.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "kn",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ಲ್ಯಾಬ್ ಒಂದು ಫಲಿತಾಂಶವನ್ನು ಸರಿಪಡಿಸಿದೆ. ವರದಿಯಲ್ಲಿ 'ತಿದ್ದುಪಡಿ' ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ; ಹಿಂದಿನ ಆವೃತ್ತಿಯನ್ನು ಇರಿಸಲಾಗಿದೆ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "ml",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ലാബ് ഒരു ഫലം തിരുത്തി. റിപ്പോർട്ടിൽ 'തിരുത്തിയത്' എന്ന് അടയാളപ്പെടുത്തിയിട്ടുണ്ട്; മുമ്പത്തെ പതിപ്പ് സൂക്ഷിച്ചിട്ടുണ്ട്.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "or",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ଲ୍ୟାବ ଗୋଟିଏ ଫଳାଫଳ ସଂଶୋଧନ କରିଛି। ରିପୋର୍ଟରେ 'ସଂଶୋଧିତ' ଲେଖାଅଛି; ପୂର୍ବ ସଂସ୍କରଣ ରଖାଯାଇଛି।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "ur",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "لیب نے ایک نتیجہ درست کیا ہے۔ رپورٹ پر 'ترمیم شدہ' لکھا ہے؛ پچھلا ورژن محفوظ ہے۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
     "key": "code.WORK_PHONE",
     "language": "hi",
     "en": "Aarogya: your code to verify this phone on your work login is {code}. It expires in {minutes} minutes. Don't share it.",

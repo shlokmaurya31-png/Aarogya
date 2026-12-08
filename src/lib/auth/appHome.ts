@@ -14,7 +14,8 @@ export async function appHomeFor(userId: string, role: Role): Promise<string | n
   const kinds = new Set((await prisma.facilityMembership.findMany({ where: { userId, status: "ACTIVE", facility: { status: "ACTIVE" } }, select: { facility: { select: { kind: true } } } })).map((m) => m.facility.kind));
   if (kinds.has("HOSPITAL")) return null;
   if (kinds.has("CLINIC")) return "/clinic";
-  if (kinds.has("LAB") || kinds.has("COLLECTION_CENTRE")) return "/lab";
+  if (kinds.has("LAB")) return "/lab";
+  if (kinds.has("COLLECTION_CENTRE")) return "/lab/centre";
   if (role === "DOCTOR" && (await prisma.doctorProfile.findUnique({ where: { userId }, select: { verificationStatus: true } }))?.verificationStatus === "VERIFIED") return "/clinic";
   return null;
 }

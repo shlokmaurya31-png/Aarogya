@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { permissionsPolicy, policyMatches } from "./devicePolicy";
+import { DEVICE_SCREENS, permissionsPolicy, policyMatches } from "./devicePolicy";
 
 describe("the Permissions-Policy", () => {
   it("allows nothing by default and exactly the listed feature on a listed screen", () => {
@@ -13,5 +13,11 @@ describe("the Permissions-Policy", () => {
     expect(policyMatches(permissionsPolicy(["camera", "geolocation"]), ["geolocation"])).toBe(false);
     expect(policyMatches("camera=*, geolocation=()")).toBe(false);
     expect(policyMatches(null)).toBe(false);
+  });
+  it("lists each device screen with the one feature it needs", () => {
+    expect(DEVICE_SCREENS["/clinic/setup"]).toEqual(["geolocation"]);
+    expect(DEVICE_SCREENS["/lab/receive"]).toEqual(["camera"]);
+    expect(policyMatches(permissionsPolicy(["camera"]), ["camera"])).toBe(true);
+    expect(policyMatches(permissionsPolicy(["camera"]))).toBe(false);
   });
 });

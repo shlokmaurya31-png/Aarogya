@@ -22,8 +22,10 @@ describe("where a facility user lands after sign-in", () => {
     db.kinds = ["CLINIC"];
     expect(await appHomeFor("u", "DOCTOR")).toBe("/clinic");
     expect(await appHomeFor("u", "FRONT_DESK")).toBe("/clinic");
-    db.kinds = ["COLLECTION_CENTRE"];
+    db.kinds = ["LAB", "COLLECTION_CENTRE"];
     expect(await appHomeFor("u", "LAB_TECHNICIAN")).toBe("/lab");
+    db.kinds = ["COLLECTION_CENTRE"];
+    expect(await appHomeFor("u", "LAB_TECHNICIAN")).toBe("/lab/centre");
   });
   it("a verified doctor with no clinic yet lands on the clinic (its set-up); others keep their role's home", async () => {
     db.verified = true;

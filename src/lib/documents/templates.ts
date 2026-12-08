@@ -86,6 +86,8 @@ export interface LabReportInput {
   patient: PatientRef;
   panel: string;
   results: Array<{ analyte: string; value: string; unit: string; range: string; flag?: string }>;
+  /** Clinic pilot (d): an amended report — each amended result, the value it superseded and the reason. */
+  amendments?: Array<{ analyte: string; was: string; reason: string }>;
   verifiedBy?: string;
 }
 export interface RadiologyReportInput {
@@ -194,7 +196,7 @@ export function documentTitle(input: DocumentInput): string {
     case "prescription": return "Prescription";
     case "opd-summary": return "OPD Consultation Summary";
     case "discharge-summary": return "Discharge Summary";
-    case "lab-report": return "Laboratory Report";
+    case "lab-report": return input.amendments?.length ? "Laboratory Report — AMENDED" : "Laboratory Report";
     case "radiology-report": return "Radiology Report";
     case "invoice": return "Tax Invoice / Receipt";
     case "refund-note": return "Refund Note";
@@ -274,6 +276,10 @@ export function buildDocumentSpec(input: DocumentInput, ctx: BuildContext): Docu
           headers: ["Analyte", "Result", "Unit", "Reference", "Flag"],
           rows: input.results.map((r) => [r.analyte, r.value, r.unit, r.range, r.flag ?? ""]),
           widths: [0.32, 0.16, 0.14, 0.26, 0.12] },
+        ...(input.amendments?.length ? [
+          { kind: "heading" as const, text: "Amended: this report replaces an earlier version" },
+          { kind: "table" as const, headers: ["Analyte", "Earlier result (superseded)", "Reason"], rows: input.amendments.map((m) => [m.analyte, m.was, m.reason]), widths: [0.3, 0.25, 0.45] },
+        ] : []),
         sign(input.verifiedBy ? "Verified By" : "Pathologist"),
       ];
       break;
