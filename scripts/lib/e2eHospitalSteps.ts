@@ -18,8 +18,14 @@
  *   take-over-give <adminId>   the charge nurse takes a dose over from the tablet and gives it online
  *   ward-state <json>          the server's record: doses, vitals, the task, open conflicts
  *   scan-counter               Flagship 6: a Scan and Share counter at the facility, and its QR's path
+ *   clinic-link <name>         Clinic first: the fixture patient claims the clinic record of that name, and opts into WhatsApp
+ *   drain                      the outbox dispatched (consumers run now, as the worker would within a tick)
  */
 import "./e2eGuard";
+import { linkAccountForGate } from "./personFixture";
+import { setOwnMessagingPreference } from "../../src/lib/messaging/preferences";
+import { registerAllConsumers } from "../../src/lib/runner/consumers";
+import { dispatchPendingDomainEvents } from "../../src/lib/events/dispatcher";
 import { readFileSync } from "node:fs";
 import { prisma } from "../../src/lib/db";
 import { registerPatient } from "../../src/lib/patient/registration";
@@ -54,6 +60,20 @@ async function main() {
   const doc = await staffOf(f.doctor.email);
   const run = `${f.tag}${Date.now().toString(36).slice(-4)}`;
   switch (cmd) {
+    case "clinic-link": {
+      // Clinic first: the fixture patient claims the record the clinic's walk-in made (the Patient experience PR's
+      // claim flow; here through the gate helper) and opts into WhatsApp in the app.
+      const user = await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { id: true } });
+      const rec = await prisma.patient.findFirstOrThrow({ where: { fullName: arg, facility: { kind: "CLINIC" } }, orderBy: { createdAt: "desc" } });
+      await linkAccountForGate(prisma, user.id, rec.id);
+      await setOwnMessagingPreference(user.id, { channel: "WHATSAPP", optedIn: true });
+      return out({ patientId: rec.id, facilityId: rec.facilityId });
+    }
+    case "drain": {
+      registerAllConsumers();
+      for (let i = 0; i < 20; i++) if ((await dispatchPendingDomainEvents({ now: new Date(), batchSize: 500, maxDurationMs: 30_000 })).claimed === 0) break;
+      return out({ drained: true });
+    }
     case "patient": {
       const p = await prisma.patient.findFirstOrThrow({ where: { facilityId: PUNE, fullName: arg }, orderBy: { createdAt: "desc" } });
       return out({ patientId: p.id });

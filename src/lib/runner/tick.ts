@@ -17,6 +17,7 @@ import { sweepConsentLapses } from "@/lib/person/consentLapse";
 import { sweepShareExpiry } from "@/lib/sharing/shares";
 import { sweepAccessRequestExpiry } from "@/lib/sharing/requests";
 import { sweepAccessSummaries } from "@/lib/person/notifications";
+import { sweepFollowUpReminders } from "@/lib/clinic/followUps";
 import { sweepNextSlots } from "@/lib/doctors/slots";
 import { purgeVerificationDocuments } from "@/lib/doctors/verification";
 import { sweepComingOfAge } from "@/lib/household/comingOfAge";
@@ -86,6 +87,7 @@ export interface RunTickResult {
   doctors: { slotsRefreshed: number; documentsPurged: number };
   /** Week 5b: managers told 30 days before a child turns 18; guardian grants lapsed on the day. */
   households: { noticed: number; cameOfAge: number };
+  clinics: { followUpReminders: number };
   insurance: { cardSharesEnded: number; checkInsLapsed: number; checkInNotices: number };
   /** Flagship 2, step 5: ward devices' dose leases past their expiry. Flagship 4b: CRITICAL conflicts open 15 minutes, escalated to the pharmacists. */
   offline: { leasesExpired: number; conflictsEscalated: number };
@@ -168,6 +170,8 @@ async function runTickSteps(opts: RunTickOptions = {}): Promise<RunTickResult> {
     ? { slotsRefreshed: (await sweepNextSlots({ now: opts.now })).refreshed, documentsPurged: (await purgeVerificationDocuments({ now: opts.now })).purged, uploadsPurged: (await purgeExpiredUploads({ now: opts.now })).purged }
     : { slotsRefreshed: 0, documentsPurged: 0, uploadsPurged: 0 };
   const households = Date.now() - started < budgetMs ? await sweepComingOfAge({ now: opts.now }) : { noticed: 0, cameOfAge: 0 };
+  // Clinic first: tomorrow's follow-ups, one reminder each, on an opted-in channel only.
+  const clinics = Date.now() - started < budgetMs ? { followUpReminders: (await sweepFollowUpReminders({ now: opts.now })).queued } : { followUpReminders: 0 };
   // Week 5c: card shares past their expiry, check-ins nobody arrived for, and "check-in is open" notices.
   const insurance = Date.now() - started < budgetMs
     ? { cardSharesEnded: (await sweepExpiredCardShares(opts.now)).ended, checkInsLapsed: (await sweepStaleCheckIns(opts.now)).lapsed, checkInNotices: (await sweepCheckInOpen(opts.now)).queued }
@@ -204,6 +208,7 @@ async function runTickSteps(opts: RunTickOptions = {}): Promise<RunTickResult> {
     sharing,
     doctors,
     households,
+    clinics,
     insurance,
     offline,
     knowledge,

@@ -117,6 +117,7 @@ export const EMITTING_HELPERS: Record<string, string[]> = {
 };
 
 export const EMIT_EXEMPTIONS: Record<string, EmitExemption> = {
+  "src/lib/clinic/team.ts#switchActiveFacility": { category: "ACCOUNT_SECURITY", reason: "Clinic first: the session's active place (a login's own session state, re-checked by the tenant context on every request); audited (clinic.activeFacilitySwitched), no clinical data changes" },
   "src/lib/auth/loginPhones.ts#startLoginPhone": { category: "ACCOUNT_SECURITY", reason: "5b follow-up: a work login's phone awaiting its code; audited on verification, never an event (a login's contact detail, used only for the same-human check)" },
   "src/lib/auth/loginPhones.ts#confirmLoginPhone": { category: "ACCOUNT_SECURITY", reason: "5b follow-up: a work login's phone verified; audited (security.loginPhone.verified), never an event" },
   "src/lib/auth/loginPhones.ts#removeLoginPhone": { category: "ACCOUNT_SECURITY", reason: "5b follow-up: a work login's phone removed (it still counts for the same-human check); audited (security.loginPhone.removed), never an event" },

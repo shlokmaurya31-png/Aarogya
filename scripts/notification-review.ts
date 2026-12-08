@@ -18,8 +18,10 @@ const before: ReviewEntry[] = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "
 const prior = new Map(before.map((e) => [`${e.key}|${e.language}`, e]));
 // The Hindi notification texts predate Flagship 1b (Weeks 4c and 5c); nobody has reviewed them either.
 const FLAGSHIP_3 = ["notify.APPOINTMENT_TIME_ZONE_CHANGED."];
+const CLINIC_FIRST = ["notify.PRESCRIPTION_READY."];
 const source = (key: string, lang: string) =>
-  FLAGSHIP_3.some((p) => key.startsWith(p)) ? "machine translation (Flagship 3, 2026-11-08)"
+  CLINIC_FIRST.some((p) => key.startsWith(p)) ? "machine translation (Clinic first, 2026-12-06)"
+  : FLAGSHIP_3.some((p) => key.startsWith(p)) ? "machine translation (Flagship 3, 2026-11-08)"
   : lang === "hi" && key.startsWith("notify.") ? "existing translation (Weeks 4c, 5c)"
   : key.startsWith("account.") ? "machine translation (Flagship 2e, 2026-10-29)"
   : "machine translation (Flagship 1b, 2026-10-28)";

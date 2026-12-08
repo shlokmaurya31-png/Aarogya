@@ -1620,6 +1620,186 @@
     "reviewer": null
   },
   {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "hi",
+    "en": "You have a new prescription",
+    "text": "आपका नया पर्चा आया है",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "mr",
+    "en": "You have a new prescription",
+    "text": "तुमचे नवीन प्रिस्क्रिप्शन आले आहे",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "ta",
+    "en": "You have a new prescription",
+    "text": "உங்களுக்கு புதிய மருந்துச் சீட்டு வந்துள்ளது",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "bn",
+    "en": "You have a new prescription",
+    "text": "আপনার একটি নতুন প্রেসক্রিপশন এসেছে",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "gu",
+    "en": "You have a new prescription",
+    "text": "તમારું નવું પ્રિસ્ક્રિપ્શન આવ્યું છે",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "te",
+    "en": "You have a new prescription",
+    "text": "మీకు కొత్త ప్రిస్క్రిప్షన్ వచ్చింది",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "kn",
+    "en": "You have a new prescription",
+    "text": "ನಿಮಗೆ ಹೊಸ ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್ ಬಂದಿದೆ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "ml",
+    "en": "You have a new prescription",
+    "text": "നിങ്ങൾക്ക് പുതിയ കുറിപ്പടി ലഭിച്ചു",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "or",
+    "en": "You have a new prescription",
+    "text": "ଆପଣଙ୍କର ଏକ ନୂଆ ପ୍ରେସକ୍ରିପସନ୍ ଆସିଛି",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.title",
+    "language": "ur",
+    "en": "You have a new prescription",
+    "text": "آپ کا نیا نسخہ آ گیا ہے",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "hi",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "आज की विज़िट का आपका पर्चा आपके रिकॉर्ड में है। देखने या डाउनलोड करने के लिए Aarogya खोलें।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "mr",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "आजच्या भेटीचे तुमचे प्रिस्क्रिप्शन तुमच्या रेकॉर्डमध्ये आहे. पाहण्यासाठी किंवा डाउनलोड करण्यासाठी Aarogya उघडा.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "ta",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "இன்றைய வருகையின் உங்கள் மருந்துச் சீட்டு உங்கள் பதிவுகளில் உள்ளது. பார்க்க அல்லது பதிவிறக்க Aarogya-வைத் திறக்கவும்.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "bn",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "আজকের ভিজিটের আপনার প্রেসক্রিপশন আপনার রেকর্ডে আছে। দেখতে বা ডাউনলোড করতে Aarogya খুলুন।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "gu",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "આજની મુલાકાતનું તમારું પ્રિસ્ક્રિપ્શન તમારા રેકોર્ડમાં છે. જોવા અથવા ડાઉનલોડ કરવા Aarogya ખોલો.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "te",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "ఈరోజు సందర్శన యొక్క మీ ప్రిస్క్రిప్షన్ మీ రికార్డుల్లో ఉంది. చూడటానికి లేదా డౌన్‌లోడ్ చేయడానికి Aarogya తెరవండి.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "kn",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "ಇಂದಿನ ಭೇಟಿಯ ನಿಮ್ಮ ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್ ನಿಮ್ಮ ದಾಖಲೆಗಳಲ್ಲಿದೆ. ನೋಡಲು ಅಥವಾ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲು Aarogya ತೆರೆಯಿರಿ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "ml",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "ഇന്നത്തെ സന്ദർശനത്തിലെ നിങ്ങളുടെ കുറിപ്പടി നിങ്ങളുടെ രേഖകളിലുണ്ട്. കാണാനോ ഡൗൺലോഡ് ചെയ്യാനോ Aarogya തുറക്കുക.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "or",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "ଆଜିର ପରିଦର୍ଶନର ଆପଣଙ୍କ ପ୍ରେସକ୍ରିପସନ୍ ଆପଣଙ୍କ ରେକର୍ଡରେ ଅଛି। ଦେଖିବାକୁ କିମ୍ବା ଡାଉନଲୋଡ୍ କରିବାକୁ Aarogya ଖୋଲନ୍ତୁ।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.PRESCRIPTION_READY.body",
+    "language": "ur",
+    "en": "Your prescription from today's visit is in your records. Open Aarogya to see or download it.",
+    "text": "آج کی ملاقات کا آپ کا نسخہ آپ کے ریکارڈ میں ہے۔ دیکھنے یا ڈاؤن لوڈ کرنے کے لیے Aarogya کھولیں۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Clinic first, 2026-12-06)",
+    "reviewer": null
+  },
+  {
     "key": "code.WORK_PHONE",
     "language": "hi",
     "en": "Aarogya: your code to verify this phone on your work login is {code}. It expires in {minutes} minutes. Don't share it.",

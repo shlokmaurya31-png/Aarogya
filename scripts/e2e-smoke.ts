@@ -36,7 +36,7 @@ async function main() {
     // Flagship 1a: the fixture, app, worker and browser share the India day (scripts/lib/testClock.ts).
     TZ: GATE_TZ,
     DOCUMENT_AI_PROVIDER: "mock", RECORD_AI_PROVIDER: "mock", AI_PROVIDER: "mock", ANTHROPIC_API_KEY: "", VOYAGE_API_KEY: "",
-    AI_REAL_DATA_ENABLED: "false", SMS_PROVIDER: "outbox",
+    AI_REAL_DATA_ENABLED: "false", SMS_PROVIDER: "outbox", WHATSAPP_PROVIDER: "mock",
     // This run's own key for the AI interaction text (never a real key).
     AI_TEXT_KEY_VERSION: "1", AI_TEXT_KEY_1: randomBytes(32).toString("base64"),
     // Week 5c: this run's card key, and the Pune facility's test-mode gateway secrets; order

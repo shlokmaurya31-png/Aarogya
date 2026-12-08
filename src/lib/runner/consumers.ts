@@ -16,6 +16,7 @@ import { claimDocumentsLifecycle } from "@/lib/insurance/claimDocuments";
 import { patientInsuranceNotify } from "@/lib/insurance/notify";
 import { knowledgeIngest } from "@/lib/consumers/knowledgeIngest";
 import { metricsRollup } from "@/lib/consumers/metricsRollup";
+import { messageSender } from "@/lib/consumers/messageSender";
 import { docAllergyBridge, docConflicts, docExtract, docMerge, docOcr, docPageSplit, docTranslate, docWithdrawal } from "@/lib/consumers/documentPipeline";
 
 /**
@@ -55,9 +56,10 @@ export const CONSUMER_REGISTRY: readonly DomainEventConsumer[] = [
   patientInsuranceNotify,
   knowledgeIngest,
   metricsRollup,
+  messageSender,
 ];
 
-export const EXPECTED_CONSUMERS = ["observability-projection", "workflow-engine", "task-generator", "mar-scheduler", "notification-dispatch", "charge-capture", "stock-movement", "claim-drafting", "discharge-readiness", "doc-page-split", "doc-ocr", "doc-translate", "doc-extract", "doc-merge", "doc-allergy-bridge", "doc-withdrawal", "doc-conflicts", "rag-indexer", "person-notifier", "directory-slots", "share-lifecycle", "checkin-lifecycle", "claim-documents-lifecycle", "patient-insurance-notify", "knowledge-ingest", "metrics-rollup"] as const;
+export const EXPECTED_CONSUMERS = ["observability-projection", "workflow-engine", "task-generator", "mar-scheduler", "notification-dispatch", "charge-capture", "stock-movement", "claim-drafting", "discharge-readiness", "doc-page-split", "doc-ocr", "doc-translate", "doc-extract", "doc-merge", "doc-allergy-bridge", "doc-withdrawal", "doc-conflicts", "rag-indexer", "person-notifier", "directory-slots", "share-lifecycle", "checkin-lifecycle", "claim-documents-lifecycle", "patient-insurance-notify", "knowledge-ingest", "metrics-rollup", "message-sender"] as const;
 
 declareConsumerRegistry(CONSUMER_REGISTRY);
 

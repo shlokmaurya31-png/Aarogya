@@ -11,6 +11,7 @@ const SWEPT: Record<string, string> = {
   hospital: "scripts/verify-postgres-tenancy-sweep.ts (every hospital route, every role, two facilities and a third organisation)",
   patient: "scripts/verify-postgres-patient-route-sweep.ts (every patient route, another person's objects)",
   account: "scripts/verify-postgres-patient-route-sweep.ts (the signed-in account's own phones, sessions and factors)",
+  clinic: "scripts/verify-postgres-clinic-tenancy.ts (every clinic route, every clinic role, two clinics, a solo doctor at both, a hospital and a lab)",
 };
 const OTHERWISE: Record<string, string> = {
   "scholar-auth": "sign-in, the second factor, enrolment and sign-out: no object ids (verify-postgres-auth-asvs, mfa gates)",
@@ -28,6 +29,8 @@ const OTHERWISE: Record<string, string> = {
   payments: "payment gateway webhooks: signature-checked, provider-scoped (verify-postgres-billing-test-providers)",
   cron: "the background tick: CRON_SECRET only",
   claim: "a household claim by code (verify-postgres-household-code-attempts)",
+  m: "a message link by its token only: one prescription, 3 opens, 24 hours (verify-postgres-message-links)",
+  me: "the signed-in person's own messaging choices: no object ids (verify-postgres-message-links)",
 };
 
 describe("every API route family is under an authorisation sweep or listed with a reason", () => {
@@ -36,7 +39,7 @@ describe("every API route family is under an authorisation sweep or listed with 
     expect(families.filter((f) => !SWEPT[f] && !OTHERWISE[f])).toEqual([]);
   });
   it("the sweeps it names exist and walk the file system (a new route is swept without being added)", () => {
-    for (const g of ["scripts/verify-postgres-tenancy-sweep.ts", "scripts/verify-postgres-patient-route-sweep.ts"]) {
+    for (const g of ["scripts/verify-postgres-tenancy-sweep.ts", "scripts/verify-postgres-patient-route-sweep.ts", "scripts/verify-postgres-clinic-tenancy.ts"]) {
       expect(readFileSync(path.join(ROOT, g), "utf8")).toMatch(/readdirSync/);
     }
   });

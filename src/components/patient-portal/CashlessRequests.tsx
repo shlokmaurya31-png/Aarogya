@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { Card, SectionTitle, Empty, Unavailable, usePatientData, rupees } from "@/components/patient-portal/ui";
 
 /**
@@ -48,7 +47,9 @@ function Approve({ r, member, onDone }: { r: Req; member: string | null; onDone:
 }
 
 export function CashlessRequests() {
-  const member = useSearchParams().get("memberPersonId");
+  // Read once from the address (it isn't rendered, only sent), so no Suspense boundary is needed: the request then starts
+  // with the page's own, ahead of the link prefetches that otherwise take the last free connections on a slow phone.
+  const [member] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("memberPersonId")));
   const data = usePatientData<{ requests: Req[] }>(`/api/patient/insurance/cashless${member ? `?memberPersonId=${encodeURIComponent(member)}` : ""}`);
   return (
     <Card>

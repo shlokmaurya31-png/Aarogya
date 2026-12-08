@@ -1,0 +1,111 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
+import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
+
+interface Token { tokenId: string; label: string; status: string; room: string | null; patientId: string; name: string; sex: string; age: number | null; encounterId: string | null }
+interface Hit { id: string; name: string; sex: string; age: number | null; uhid: string; phoneLast4: string | null }
+
+export function TodayBoard() {
+  const { t } = useClinicT();
+  const router = useRouter();
+  const [board, setBoard] = useState<{ waiting: number; seen: number; tokens: Token[] } | null>(null);
+  const [q, setQ] = useState("");
+  const [found, setFound] = useState<{ q: string; hits: Hit[] }>({ q: "", hits: [] });
+  const hits = q.trim().length >= 3 && found.q === q.trim() ? found.hits : [];
+  const setHits = (h: Hit[]) => setFound({ q: "", hits: h });
+  const [np, setNp] = useState({ fullName: "", sex: "FEMALE", ageYears: "", phone: "" });
+  // The new-patient form opens by itself when a search finds no one, and by the doctor's tap; a tap never hides it
+  // while a search with no match is showing it.
+  const [newOpen, setNewOpen] = useState(false);
+  const showNew = newOpen || (q.trim().length >= 3 && found.q === q.trim() && hits.length === 0);
+  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => api<{ waiting: number; seen: number; tokens: Token[] }>("/api/clinic/today").then(setBoard).catch(() => setMsg({ tone: "error", text: t("common.error") })), [t]);
+  useEffect(() => { void load(); const i = setInterval(() => void load(), 20_000); return () => clearInterval(i); }, [load]);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 3) return;
+    const h = setTimeout(() => api<{ patients: Hit[] }>(`/api/clinic/patients?q=${encodeURIComponent(term)}`).then((r) => setFound({ q: term, hits: r.patients })).catch(() => setFound({ q: term, hits: [] })), 250);
+    return () => clearTimeout(h);
+  }, [q]);
+
+  async function token(body: Record<string, unknown>) {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api<{ label: string }>("/api/clinic/walk-ins", { body });
+      setMsg({ tone: "ok", text: t("today.tokenGiven", { label: r.label }) });
+      setQ(""); setHits([]); setNp({ fullName: "", sex: "FEMALE", ageYears: "", phone: "" }); setNewOpen(false);
+      await load();
+    } catch (x) { setMsg({ tone: "error", text: (x as Error).message || t("common.error") }); }
+    setBusy(false);
+  }
+
+  async function move(tokenId: string, to: string) {
+    try { await api(`/api/clinic/tokens/${tokenId}`, { method: "PATCH", body: { to } }); await load(); } catch (x) { setMsg({ tone: "error", text: (x as Error).message }); }
+  }
+
+  async function start(tokenId: string) {
+    try {
+      const r = await api<{ encounterId: string }>("/api/clinic/visits", { body: { tokenId } });
+      router.push(`/clinic/visit/${r.encounterId}`);
+    } catch (x) { setMsg({ tone: "error", text: (x as Error).message }); }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-3">
+        <Panel><p className="text-[13px] text-text-secondary">{t("today.waiting")}</p><p className="text-[28px] font-semibold" data-testid="waiting-count">{board?.waiting ?? "–"}</p></Panel>
+        <Panel><p className="text-[13px] text-text-secondary">{t("today.seen")}</p><p className="text-[28px] font-semibold">{board?.seen ?? "–"}</p></Panel>
+      </div>
+
+      <Panel title={t("today.newWalkIn")}>
+        <Field label={t("today.search")}><TextIn type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></Field>
+        {hits.length ? (
+          <ul className="mt-2 divide-y divide-hairline rounded-lg border border-hairline">
+            {hits.map((h) => (
+              <li key={h.id} className="flex items-center justify-between gap-2 p-2">
+                <span>{h.name} · {h.age ?? "?"} · {h.sex.charAt(0)} {h.phoneLast4 ? `· …${h.phoneLast4}` : ""}</span>
+                <Btn tone="plain" disabled={busy} onClick={() => void token({ patientId: h.id })}>{t("today.giveToken")}</Btn>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="mt-3">
+          <button type="button" aria-expanded={showNew} aria-controls="new-patient" onClick={() => setNewOpen(!showNew)} className="min-h-12 py-3 text-start font-medium">{t("today.newPatient")}</button>
+          {showNew ? <form id="new-patient" className="grid grid-cols-2 gap-3" onSubmit={(e) => { e.preventDefault(); void token({ fullName: np.fullName, sex: np.sex, ageYears: Number(np.ageYears), phone: np.phone }); }}>
+            <Field label={t("today.fullName")} className="col-span-2"><TextIn name="fullName" required minLength={2} value={np.fullName} onChange={(e) => setNp({ ...np, fullName: e.target.value })} /></Field>
+            <Field label={t("today.sex")}>
+              <Pick name="sex" value={np.sex} onChange={(e) => setNp({ ...np, sex: e.target.value })}>
+                <option value="FEMALE">{t("today.female")}</option><option value="MALE">{t("today.male")}</option><option value="OTHER">{t("today.other")}</option>
+              </Pick>
+            </Field>
+            <Field label={t("today.age")}><TextIn name="ageYears" required inputMode="numeric" value={np.ageYears} onChange={(e) => setNp({ ...np, ageYears: e.target.value })} /></Field>
+            <Field label={t("today.mobile")} className="col-span-2"><TextIn name="phone" required inputMode="tel" value={np.phone} onChange={(e) => setNp({ ...np, phone: e.target.value })} /></Field>
+            <Btn type="submit" className="col-span-2" disabled={busy}>{t("today.giveToken")}</Btn>
+          </form> : null}
+        </div>
+        {msg ? <div className="mt-3"><Note tone={msg.tone}>{msg.text}</Note></div> : null}
+      </Panel>
+
+      <Panel title={t("nav.today")}>
+        {!board ? <p>{t("common.loading")}</p> : board.tokens.length === 0 ? <p className="text-text-secondary">{t("today.empty")}</p> : (
+          <ul className="flex flex-col gap-2">
+            {board.tokens.map((x) => (
+              <li key={x.tokenId} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline p-2" data-testid="token-row">
+                <span className="min-w-14 text-[20px] font-semibold">{x.label}</span>
+                <span className="flex-1">{x.name} · {x.age ?? "?"} · {x.sex.charAt(0)}<br /><span className="text-[13px] text-text-secondary">{t(`status.${x.status}` as ClinicKey)}{x.room ? ` · ${x.room}` : ""}</span></span>
+                {x.status === "WAITING" ? <Btn tone="plain" onClick={() => void move(x.tokenId, "CALLED")}>{t("today.call")}</Btn> : null}
+                {x.status === "WAITING" || x.status === "CALLED" ? <Btn onClick={() => void start(x.tokenId)}>{t("today.start")}</Btn> : null}
+                {x.status === "IN_SERVICE" && x.encounterId ? <Btn tone="plain" onClick={() => router.push(`/clinic/visit/${x.encounterId}`)}>{t("today.open")}</Btn> : null}
+                {x.status === "WAITING" || x.status === "CALLED" ? <Btn tone="plain" onClick={() => void move(x.tokenId, "SKIPPED")}>{t("today.skip")}</Btn> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </div>
+  );
+}

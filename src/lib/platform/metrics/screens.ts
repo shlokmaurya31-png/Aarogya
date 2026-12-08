@@ -58,7 +58,16 @@ export async function doctorsData(r: Range, f: Filters) {
     bookings: await series("activity", r, f, { kind: "bookings" }), noShows: await total("activity", r, f, { kind: "noShows" }), bookingsTotal: await total("activity", r, f, { kind: "bookings" }),
     noResultBySpecialty: await breakdown("directory.noResult", "specialty", r, f), noResultByCity: await breakdown("directory.noResult", "city", r, f),
     topGaps: await breakdownKeyed("directory.noResult", (d) => `${d.specialty ?? "any"} · ${d.language ?? "any"}`, r, f),
+    // Clinic first: providers by kind and the clinics' activity, aggregates only ("<5" suppressed like every breakdown).
+    providersByKind: await breakdown("providers.byKind", "kind", r),
+    clinicsByState: await clinicsByState(r),
+    clinicActivity: await breakdown("clinics.activity", "kind", r),
   };
+}
+
+async function clinicsByState(r: Range) {
+  const b = await breakdownKeyed("providers.byKind", (d) => (d.kind === "CLINIC" ? d.state ?? "unknown" : ""), r);
+  return { ...b, cells: b.cells.filter((c) => c.key !== "") };
 }
 
 export async function recordsData(r: Range, f: Filters) {
