@@ -69,6 +69,10 @@ test("pilot: the demo clinic on a phone says Demo on every screen and has its sa
   // A demo visit lists no lab to order from.
   const labs = await page.request.get("/api/clinic/labs");
   expect(((await labs.json()) as { labs: unknown[] }).labs).toHaveLength(0);
+  // ...and the visit says so, rather than showing an empty order form.
+  await startVisit(page, "Suresh Yadav");
+  await expect(page.getByTestId("lab-demo")).toHaveText("The demo clinic doesn't send orders to a lab.");
+  await expect(page.getByTestId("lab-pick")).toHaveCount(0);
 });
 
 test("pilot: a doctor's first day on a phone: set-up, checklist, walk-in, repeat, a lab order, a critical result escalated, the patient told, feedback and the sheet", async ({ page, context, browser }) => {
