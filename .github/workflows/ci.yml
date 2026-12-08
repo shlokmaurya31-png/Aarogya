@@ -261,7 +261,8 @@ jobs:
       contents: read
     name: Browser smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The suite passed 20 minutes when the lab and clinic-pilot journeys joined it (main's own run was cancelled there).
+    timeout-minutes: 35
     services:
       postgres:
         image: pgvector/pgvector:pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f

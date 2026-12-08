@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useClinicT } from "@/lib/clinic/i18n";
 import { api, Btn, Field, Note, Panel, TextIn, rupees } from "./ui";
+import { ClinicBasics } from "./PilotKit";
+import { AlertPhone } from "./AlertPhone";
 
 /** Clinic first — follow-ups, the day's close and reports, and settings. */
 
@@ -73,7 +75,7 @@ export function DayPage() {
   );
 }
 
-interface Settings { name: string; letterhead: { name: string; addressLines: string[]; phone?: string }; tokenPrefix: string; paperSize: string; aiEnabled: boolean; rooms: { id: string; name: string }[]; version: number }
+interface Settings { name: string; letterhead: { name: string; addressLines: string[]; phone?: string }; tokenPrefix: string; paperSize: string; aiEnabled: boolean; rooms: { id: string; name: string }[]; version: number; location: { id: string; feeMinor: number | null } | null }
 interface Member { membershipId: string; name: string; role: string; admin: boolean }
 
 export function SettingsPage() {
@@ -101,6 +103,8 @@ export function SettingsPage() {
           {!s.aiEnabled ? <p className="mt-3 text-[14px] text-text-secondary">{t("settings.aiOff")}</p> : null}
         </Panel>
       ) : null}
+      {s ? <ClinicBasics key={s.version} settings={s} reload={() => void load()} /> : null}
+      <AlertPhone />
       <Panel title={t("settings.team")}>
         <ul className="flex flex-col gap-2">
           {team.map((m) => (

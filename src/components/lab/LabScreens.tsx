@@ -6,6 +6,7 @@ import { LANGUAGES, type LanguageCode } from "@/lib/i18nShell";
 import { useLanguageStore } from "@/store/useLanguageStore";
 import { useLabT, type LabKey } from "@/lib/lab/i18n";
 import { api, Btn, Field, Note, Panel, Pick, TextIn, rupees } from "@/components/clinic/ui";
+import { BenchExtras, CentresPanel } from "./LabPilot";
 
 /**
  * Labs — the lab's screens (docs/LAB_DESIGN.md §10): phone-first like the clinic's (48px targets, 16px text, no images),
@@ -22,7 +23,7 @@ function useDocLang() {
   }, [lang, dir]);
 }
 
-function LanguagePick() {
+export function LanguagePick() {
   const { t } = useLabT();
   const language = useLanguageStore((s) => s.language);
   const setLanguage = useLanguageStore((s) => s.setLanguage);
@@ -152,6 +153,8 @@ export function LabWork() {
   return (
     <div className="flex flex-col gap-3">
       {err ? <Note tone="error">{err}</Note> : null}
+      {/* A full load: the receipt page is the only lab page allowed the camera (its own Permissions-Policy). */}
+      <a href="/lab/receive" className="inline-flex min-h-12 w-fit items-center rounded-lg border border-hairline bg-card px-4 font-medium" data-testid="lab-receive-link">{t("nav.receive")}</a>
       <Panel title={t("work.inbox")}>
         {inbox && !inbox.requisitions.length && !inbox.bookings.length ? <p className="text-[14px] text-text-secondary">{t("work.empty")}</p> : null}
         <ul className="flex flex-col divide-y divide-hairline">
@@ -201,9 +204,9 @@ export function LabWork() {
 // ── The bench: one accession ────────────────────────────────────────────────
 
 interface AccessionView {
-  id: string; code: string; status: string; critical: boolean; documentId: string | null;
+  id: string; code: string; status: string; critical: boolean; documentId: string | null; amendments: number; collectionFacilityId: string | null;
   patient: { name: string; age: number | null; sex: string };
-  tests: { orderId: string; name: string; status: string; unit: string | null; specimens: { status: string }[]; result: { value: string; referenceRange: string | null; abnormalFlag: string | null; isCritical: boolean; status: string } | null }[];
+  tests: { orderId: string; name: string; status: string; unit: string | null; specimens: { status: string }[]; result: { value: string; referenceRange: string | null; abnormalFlag: string | null; isCritical: boolean; status: string } | null; superseded: { id: string; value: string; version: number }[] }[];
 }
 
 export function AccessionScreen({ id, pathologist }: { id: string; pathologist: boolean }) {
@@ -244,9 +247,10 @@ export function AccessionScreen({ id, pathologist }: { id: string; pathologist: 
       {a.status === "OPEN" ? (
         <div className="flex flex-wrap gap-2">
           {pending ? <Btn disabled={busy} onClick={() => void step("collected", {}, t("acc.collected"))} data-testid="acc-collected">{t("acc.collected")}</Btn> : null}
-          {toReceive ? <Btn disabled={busy} onClick={() => void step("received", {}, t("acc.received"))} data-testid="acc-received">{t("acc.received")}</Btn> : null}
+          {toReceive && !a.collectionFacilityId ? <Btn disabled={busy} onClick={() => void step("received", {}, t("acc.received"))} data-testid="acc-received">{t("acc.received")}</Btn> : null}
         </div>
       ) : null}
+      <BenchExtras id={a.id} status={a.status} pendingCollection={pending} routed={!!a.collectionFacilityId} amendments={a.amendments} tests={a.tests} pathologist={pathologist} reload={load} />
       {canEnter ? (
         <Panel title={t("acc.enter")}>
           <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void step("results", { values: a.tests.map((x) => ({ orderId: x.orderId, value: values[x.orderId] ?? "" })).filter((x) => x.value.trim()) }); }}>
@@ -266,7 +270,11 @@ export function AccessionScreen({ id, pathologist }: { id: string; pathologist: 
               {a.tests.map((x) => (
                 <tr key={x.orderId} className="border-b border-hairline last:border-0">
                   <th scope="row" className="py-2 text-start font-normal">{x.name}</th>
-                  <td className={`py-2 ${x.result?.isCritical ? "font-semibold text-red-800" : ""}`}>{x.result ? `${x.result.value} ${x.unit ?? ""}` : "—"}</td>
+                  <td className={`py-2 ${x.result?.isCritical ? "font-semibold text-red-800" : ""}`}>
+                    {x.result ? `${x.result.value} ${x.unit ?? ""}` : "—"}
+                    {x.result?.status === "AMENDED" ? <span className="ms-2 rounded bg-amber-100 px-1.5 text-[12px] font-semibold text-amber-900">{t("acc.amended")}</span> : null}
+                    {x.superseded.map((p) => <span key={p.id} className="block text-[13px] font-normal text-text-secondary line-through decoration-1" data-testid="acc-superseded">{t("acc.superseded", { value: `${p.value} ${x.unit ?? ""}`.trim() })}</span>)}
+                  </td>
                   <td className="py-2 text-text-secondary">{x.result?.referenceRange ?? ""}</td>
                 </tr>
               ))}
@@ -385,6 +393,7 @@ export function LabSettingsScreen({ admin }: { admin: boolean }) {
           </form>
         ) : null}
       </Panel>
+      <CentresPanel admin={admin} />
     </div>
   );
 }

@@ -26,6 +26,8 @@ import { setUpClinic } from "../src/lib/clinic/setup";
 import { registerWalkIn, moveToken, todayBoard } from "../src/lib/clinic/queue";
 import { startVisit, saveVisit, visitView, finishVisit } from "../src/lib/clinic/visit";
 import { checkPrescription, signPrescription, lastPrescription, printPrescription } from "../src/lib/clinic/prescriptions";
+import { searchMedicines, usualFor } from "../src/lib/clinic/medicines";
+import { appHomeFor } from "../src/lib/auth/appHome";
 import { askForRecord, enterRecordCode } from "../src/lib/clinic/consent";
 import { issueReceipt, closeDay, daySummary } from "../src/lib/clinic/billing";
 import { dueFollowUps, sweepFollowUpReminders } from "../src/lib/clinic/followUps";
@@ -102,6 +104,15 @@ async function main() {
   report("Each line is an ACTIVE MedicationOrder", orders.length === 2 && orders.every((o) => o.status === "ACTIVE"));
   const ps = await events(F, "PrescriptionSigned");
   report("PrescriptionSigned emitted with no drug names in it", ps.length === 1 && !JSON.stringify(ps[0].payload).match(/amlodipine|paracetamol/i));
+
+  // Pilot (a): the doctor's own last choice is remembered for the next prescription, at this clinic only.
+  const usual = await usualFor(F, doc.staffId, [{ inn: "amlodipine", source: "INN" }, { inn: "paracetamol", source: "INN" }]);
+  report("Signing remembers the doctor's choice per medicine (dose, how often, days)", usual.amlodipine?.dose === "1" && usual.amlodipine.frequency === "OD" && usual.amlodipine.days === 30 && usual.paracetamol?.frequency === "SOS");
+  report("The remembered line holds no patient (only what this doctor writes)", !Object.keys((await prisma.rxUsualLine.findFirstOrThrow({ where: { facilityId: F } }))).some((k) => /patient|person|encounter/i.test(k)));
+  report("Another doctor, or this doctor at another clinic, gets none of it", Object.keys(await usualFor(F, `${doc.staffId}x`, [{ inn: "amlodipine", source: "INN" }])).length === 0 && Object.keys(await usualFor(`${F}x`, doc.staffId, [{ inn: "amlodipine", source: "INN" }])).length === 0);
+  const amloHits = (await searchMedicines("amlod")).hits;
+  report("A generic comes in its listed strength and form (from the brand list, none invented)", amloHits.some((h) => !h.brand && h.inn === "amlodipine" && h.strength === "5 mg" && h.form === "TAB") && amloHits.some((h) => !h.brand && !h.strength));
+  report("A clinic-only doctor's sign-in lands on the clinic", (await appHomeFor(d.userId, "DOCTOR")) === "/clinic");
   const docRow = await prisma.clinicalDocument.findUniqueOrThrow({ where: { id: signed.documentId } });
   report("The printed prescription is a CURRENT, patient-visible PRESCRIPTION", docRow.type === "PRESCRIPTION" && docRow.status === "CURRENT" && docRow.accessPolicy === "PATIENT_VISIBLE");
   report("DocumentGenerated emitted for it", (await events(F, "DocumentGenerated")).some((e) => (e.payload as { documentId?: string }).documentId === signed.documentId));

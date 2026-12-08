@@ -790,7 +790,11 @@ export type AuditEventType =
   | "abdm.pullRequested" | "abdm.pullDecided" | "abdm.pullRevoked" | "abdm.recordDeleted"
   | "reminder.created" | "reminder.stopped" | "patient.prescriptionDownloaded"
   // Labs.
-  | "lab.setUp" | "lab.staffAdded" | "lab.requisitionCreated" | "lab.booked" | "lab.accepted" | "lab.addressesViewed" | "lab.released" | "patient.labReportDownloaded";
+  | "lab.setUp" | "lab.staffAdded" | "lab.requisitionCreated" | "lab.booked" | "lab.accepted" | "lab.addressesViewed" | "lab.released" | "patient.labReportDownloaded"
+  // Clinic pilot: a critical result's alert, its acknowledgement and its escalation (or the patient told).
+  | "lab.criticalAlertRaised" | "lab.criticalAlertAcknowledged" | "lab.criticalAlertEscalated" | "lab.criticalAlertPatientTold" | "clinic.alertPreferenceChanged"
+  | "lab.centreAdded" | "lab.accessionRouted" | "lab.dispatchSent" | "lab.sampleReceived" | "lab.resultAmended" | "lab.labelsPrinted"
+  | "clinic.feedbackSent";
 
 export interface AuditEventContext {
   facilityId?: string;

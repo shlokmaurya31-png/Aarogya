@@ -2,6 +2,7 @@ import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { isDemoFacility } from "@/lib/clinic/demoFlag";
 import { BadRequestError, ConflictError, NotFoundError, TooManyRequestsError } from "@/lib/auth/rbac";
 import { rateLimit } from "@/lib/auth/rateLimit";
 import { recordAuditEvent } from "@/lib/auth/audit";
@@ -56,6 +57,7 @@ async function clinicVisit(ctx: ClinicContext, encounterId: string) {
 /** The doctor orders tests from a named lab for this visit's patient; the lab is told (LabRequisitionChanged). */
 export async function orderLabTests(ctx: ClinicContext, encounterId: string, body: unknown) {
   const b = parseBody(RequisitionSchema, body);
+  if (await isDemoFacility(ctx.facilityId)) throw new ConflictError("The demo clinic doesn't send orders to a lab.");
   const rl = await rateLimit(`lab-requisition:${ctx.session.userId}`, 200, 86_400_000);
   if (!rl.allowed) throw new TooManyRequestsError(rl.retryAfterMs, "Too many lab orders today. Try again tomorrow.");
   const e = await clinicVisit(ctx, encounterId);
@@ -124,8 +126,10 @@ export async function visitRequisitions(ctx: ClinicContext, encounterId: string)
 }
 
 /** The labs and their offered tests, for the doctor's order form. */
-export async function labsForOrdering() {
+export async function labsForOrdering(clinicFacilityId?: string) {
   const { publicLabs } = await import("./setup");
+  // Clinic pilot (f): the demo clinic's synthetic patients never go to a lab.
+  if (clinicFacilityId && (await isDemoFacility(clinicFacilityId))) return { labs: [], demo: true };
   return publicLabs(null);
 }
 
@@ -201,7 +205,9 @@ export async function myLabBookings(userId: string, memberPersonId?: string | nu
     personId = memberPersonId;
   }
   const rows = await prisma.labBooking.findMany({ where: { personId }, orderBy: { createdAt: "desc" }, take: 50 });
-  const withReport = new Set((await prisma.labAccession.findMany({ where: { bookingId: { in: rows.filter((r) => r.status === "REPORTED").map((r) => r.id) }, documentId: { not: null } }, select: { bookingId: true } })).map((x) => x.bookingId));
+  const reported = await prisma.labAccession.findMany({ where: { bookingId: { in: rows.filter((r) => r.status === "REPORTED").map((r) => r.id) }, documentId: { not: null } }, select: { bookingId: true, amendments: true } });
+  const withReport = new Set(reported.map((x) => x.bookingId));
+  const amended = new Set(reported.filter((x) => x.amendments > 0).map((x) => x.bookingId));
   // A doctor's orders still to be booked: the lab named, the tests, the doctor; never the visit's notes.
   const reqs = await prisma.labRequisition.findMany({ where: { personId, status: "REQUESTED" }, orderBy: { createdAt: "desc" }, take: 20 });
   const open = reqs.filter((r) => !rows.some((b) => b.requisitionId === r.id && (b.status === "REQUESTED" || b.status === "ACCEPTED")));
@@ -209,7 +215,7 @@ export async function myLabBookings(userId: string, memberPersonId?: string | nu
   const doctors = await prisma.hospitalStaffProfile.findMany({ where: { id: { in: open.map((r) => r.orderingStaffId) } }, select: { id: true, user: { select: { displayName: true } } } });
   return {
     orders: open.map((r) => ({ requisitionId: r.id, labFacilityId: r.labFacilityId, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", doctor: doctors.find((d) => d.id === r.orderingStaffId)?.user.displayName ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), totalMinor: (r.tests as unknown as Test[]).reduce((n, t) => n + (t.priceMinor ?? 0), 0) })),
-    bookings: rows.map((r) => ({ id: r.id, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), slotStart: r.slotStart.toISOString(), homeCollection: r.homeCollection, status: r.status, forDoctorsOrder: !!r.requisitionId, reportReady: withReport.has(r.id) })),
+    bookings: rows.map((r) => ({ id: r.id, lab: labs.find((l) => l.id === r.labFacilityId)?.name ?? "", tests: (r.tests as unknown as Test[]).map((t) => t.name), slotStart: r.slotStart.toISOString(), homeCollection: r.homeCollection, status: r.status, forDoctorsOrder: !!r.requisitionId, reportReady: withReport.has(r.id), amended: amended.has(r.id) })),
   };
 }
 
@@ -380,16 +386,21 @@ export async function declineBooking(ctx: LabContext, bookingId: string, body: u
 /** This doctor's unread critical lab alerts at this clinic (last 7 days): no value, a link to the visit. */
 export async function clinicLabAlerts(ctx: ClinicContext) {
   const rows = await prisma.notification.findMany({
-    where: { facilityId: ctx.facilityId, recipientStaffId: ctx.staffId, type: "LAB_CRITICAL", readAt: null, createdAt: { gte: new Date(appNow().getTime() - 7 * 86_400_000) } },
-    orderBy: { createdAt: "desc" }, take: 20, select: { id: true, title: true, body: true, linkHref: true, createdAt: true },
+    where: { facilityId: ctx.facilityId, recipientStaffId: ctx.staffId, type: { in: ["LAB_CRITICAL", "LAB_AMENDED"] }, readAt: null, createdAt: { gte: new Date(appNow().getTime() - 7 * 86_400_000) } },
+    orderBy: { createdAt: "desc" }, take: 20, select: { id: true, type: true, title: true, body: true, linkHref: true, createdAt: true },
   });
-  return { alerts: rows.map((r) => ({ id: r.id, body: r.body, href: r.linkHref, at: r.createdAt.toISOString() })) };
+  return { alerts: rows.map((r) => ({ id: r.id, kind: r.type === "LAB_AMENDED" ? "AMENDED" : "CRITICAL", body: r.body, href: r.linkHref, at: r.createdAt.toISOString() })) };
 }
 
 export async function markClinicLabAlertRead(ctx: ClinicContext, id: string) {
   const { markRead } = await import("@/lib/hospital/notifications");
-  const n = await prisma.notification.findUnique({ where: { id }, select: { facilityId: true, recipientStaffId: true } });
+  const n = await prisma.notification.findUnique({ where: { id }, select: { facilityId: true, recipientStaffId: true, sourceType: true, sourceId: true } });
   if (!n || n.facilityId !== ctx.facilityId || n.recipientStaffId !== ctx.staffId) throw new NotFoundError();
   await markRead(ctx.staffId, id);
+  // Opening the alert is the doctor's acknowledgement (it stops the 15-minute escalation).
+  if (n.sourceType === "LAB_ACCESSION" && n.sourceId) {
+    const { acknowledgeCriticalAlert } = await import("@/lib/lab/criticalAlerts");
+    await acknowledgeCriticalAlert(ctx, n.sourceId);
+  }
   return { id, read: true };
 }

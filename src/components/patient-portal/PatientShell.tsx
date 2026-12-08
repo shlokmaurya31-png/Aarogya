@@ -11,6 +11,7 @@ import { Sparkles, FolderUp, Stethoscope } from "lucide-react";
 import { ToastViewport } from "@/components/shared/ToastViewport";
 import { ThemeToggle } from "@/components/navigation/ThemeToggle";
 import { AiAssistantProvider, AiCommandBar } from "@/components/ai/PortalAssistant";
+import { OfflineBanner } from "./OfflineRx";
 import { clearAppData } from "@/lib/pwa/clearCaches";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18nShell";
 import { useShellTranslation } from "@/hooks/useShellTranslation";
@@ -111,7 +112,7 @@ export function PatientShell({ children, displayName }: { children: React.ReactN
           })}
         </nav>
         {/* The screens' own text is English until translated: marked so (lang, direction) for screen readers. */}
-        <main id="main" tabIndex={-1} lang="en" dir="ltr" className="min-w-0 flex-1 outline-none">{children}</main>
+        <main id="main" tabIndex={-1} lang="en" dir="ltr" className="min-w-0 flex-1 outline-none"><OfflineBanner />{children}</main>
       </div>
 
       {/* Mobile: horizontal scrollable nav at the bottom. */}

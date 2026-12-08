@@ -20,6 +20,15 @@ export function SetupForm() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = dir; }, [lang, dir]);
+  // "Use my location" needs this page's own Permissions-Policy, which a client-side navigation from another page doesn't
+  // bring: arriving that way, load the page afresh once, before anything is typed (src/lib/security/devicePolicy.ts).
+  useEffect(() => {
+    const fp = (document as Document & { featurePolicy?: { allowsFeature(f: string): boolean } }).featurePolicy;
+    if (fp && !fp.allowsFeature("geolocation") && !sessionStorage.getItem("clinic-setup-reloaded")) {
+      sessionStorage.setItem("clinic-setup-reloaded", "1");
+      window.location.reload();
+    }
+  }, []);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   function locate() {

@@ -11,8 +11,11 @@
 
 ## 1. Goals and budgets
 
-- **Set-up under 10 minutes:** a verified doctor makes a working clinic (name, timings, fee, rooms) and sees a walk-in.
-- **A repeat prescription under 30 seconds:** one tap repeats the last prescription or a favourite; sign; done.
+Budgets are counted in a user's actions (taps, typed fields, screens) on the real path, in the browser journey (`e2e/clinic.spec.ts`, with `e2e/actions.ts`), not in machine time:
+- **Set-up to the first patient:** at most 12 typed fields and 6 screens. A verified doctor makes a working clinic (name, address, PIN, location by one tap; timings and fee start from defaults) and registers a walk-in.
+- **Registering a walk-in:** at most 4 typed fields (what was typed in the search becomes the name or mobile).
+- **A new prescription for a common medicine:** at most 5 taps plus the medicine search. A tablet in its listed strength starts at a dose of 1, and the doctor's own last choice for a medicine fills the line.
+- **A repeat prescription for a returning patient:** at most 3 taps and no typing: "Start visit", "Repeat last", "Sign and print".
 - **Phone-first:** every screen works at 360 px, on a mid-range Android phone over slow 4G (perf:mobile).
 - **Prints:** prescription, lab requisition and receipt on the clinic's letterhead, A5 and A4.
 - **Delivers:** the prescription reaches the patient's app and, if they opted in, a WhatsApp or SMS notice.
@@ -71,7 +74,7 @@ model BrandMedicine   { id, brand, innName, strength?, form?, reviewStatus PENDI
 - **Printing** uses the letterhead: the INN first, then the brand in brackets; dose, frequency and duration written out in English and, if the patient's language is set, also in that language (machine translation, pending review).
 - **Delivery:** the patient's app shows it at once if the record is linked to a Person; a WhatsApp or SMS notice goes out per §8.
 
-**The 30-second budget,** timed in the browser journey: open the visit → "Repeat last" → "Sign" → the print preview. Target under 30 s on the perf:mobile profile.
+**The repeat budget,** counted in the browser journey: "Start visit" → "Repeat last" → "Sign and print": 3 taps, no typing.
 
 ## 5. Consent and access
 
@@ -149,9 +152,9 @@ The visit brief and chart Q&A work as today, under the same rules:
 | Extended | tenancy sweep (clinic routes), "AI never writes" (clinic AI routes), console canary crawl (clinic aggregates), record-access logging |
 
 **Browser journeys** (`e2e/clinic.spec.ts`), timed:
-1. A doctor sets up a clinic in under 10 minutes.
+1. A doctor sets up a clinic within its action budget (at most 12 typed fields and 6 screens to the first patient).
 2. They see a walk-in.
-3. They write a repeat prescription in under 30 seconds.
+3. They write a repeat prescription in at most 3 taps, with no typing.
 4. They print it.
 5. The patient receives it in the app and by (mock) WhatsApp.
 6. A solo doctor at two clinics sees only each clinic's data in each.

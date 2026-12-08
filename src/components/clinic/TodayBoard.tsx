@@ -3,14 +3,29 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
 import { LabAlerts } from "./LabAlerts";
+import { Checklist, usePilotState } from "./PilotKit";
 import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
 
 interface Token { tokenId: string; label: string; status: string; room: string | null; patientId: string; name: string; sex: string; age: number | null; encounterId: string | null }
 interface Hit { id: string; name: string; sex: string; age: number | null; uhid: string; phoneLast4: string | null }
 
+/** What was typed in the search becomes the new patient's name (or mobile, if it's a number) until the user types
+ *  their own there: registering a walk-in doesn't ask for the same thing twice. */
+// A name has letters; an ID (a few letters and a number, like "AAR-1042") or a phone number is not carried as one.
+const nameFrom = (x: string) => (/\p{L}/u.test(x) && !/^\p{L}{0,5}[-\s]?\d+$/u.test(x.trim()) ? x.trim() : "");
+const phoneFrom = (x: string) => (/^[+\d\s-]+$/.test(x.trim()) ? x.replace(/\D/g, "").slice(-10) : "");
+function carrySearch<T extends { fullName: string; phone: string }>(n: T, before: string, after: string): T {
+  return {
+    ...n,
+    fullName: n.fullName === nameFrom(before) ? nameFrom(after) : n.fullName,
+    phone: n.phone === phoneFrom(before) ? phoneFrom(after) : n.phone,
+  };
+}
+
 export function TodayBoard() {
   const { t } = useClinicT();
   const router = useRouter();
+  const pilot = usePilotState();
   const [board, setBoard] = useState<{ waiting: number; seen: number; tokens: Token[] } | null>(null);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<{ q: string; hits: Hit[] }>({ q: "", hits: [] });
@@ -57,6 +72,7 @@ export function TodayBoard() {
 
   return (
     <div className="flex flex-col gap-3">
+      <Checklist steps={pilot?.checklist ?? null} />
       <LabAlerts />
       <div className="grid grid-cols-2 gap-3">
         <Panel><p className="text-[13px] text-text-secondary">{t("today.waiting")}</p><p className="text-[28px] font-semibold" data-testid="waiting-count">{board?.waiting ?? "–"}</p></Panel>
@@ -64,7 +80,7 @@ export function TodayBoard() {
       </div>
 
       <Panel title={t("today.newWalkIn")}>
-        <Field label={t("today.search")}><TextIn type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></Field>
+        <Field label={t("today.search")}><TextIn type="search" value={q} onChange={(e) => { const v = e.target.value; setNp((n) => carrySearch(n, q, v)); setQ(v); }} autoComplete="off" /></Field>
         {hits.length ? (
           <ul className="mt-2 divide-y divide-hairline rounded-lg border border-hairline">
             {hits.map((h) => (

@@ -17,11 +17,11 @@ import { myReminders } from "@/lib/reminders/reminders";
  * "New for you" is the person's own notices of things that happened to their record, each clearing when opened. No
  * engagement tricks: nothing is invented to bring them back.
  */
-const NEW_FOR_YOU: PersonNotificationKind[] = ["PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "ACCESS_REQUESTED", "BILL_READY", "DOCUMENTS_REQUESTED", "CHECKIN_OPEN", "INSURANCE_UPDATE", "LAB_REPORT_READY", "LAB_CRITICAL"];
+const NEW_FOR_YOU: PersonNotificationKind[] = ["PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "ACCESS_REQUESTED", "BILL_READY", "DOCUMENTS_REQUESTED", "CHECKIN_OPEN", "INSURANCE_UPDATE", "LAB_REPORT_READY", "LAB_CRITICAL", "LAB_CONTACT_DOCTOR", "FAMILY_REPORT_READY", "LAB_REPORT_AMENDED"];
 const HREF: Partial<Record<PersonNotificationKind, string>> = {
   PRESCRIPTION_READY: "/patient/prescriptions", ABDM_RECORDS_ARRIVED: "/patient/hospital-records", ACCESS_REQUESTED: "/patient/share",
   BILL_READY: "/patient/billing", DOCUMENTS_REQUESTED: "/patient/insurance", CHECKIN_OPEN: "/patient/checkin", INSURANCE_UPDATE: "/patient/insurance",
-  LAB_REPORT_READY: "/patient/labs", LAB_CRITICAL: "/patient/labs",
+  LAB_REPORT_READY: "/patient/labs", LAB_CRITICAL: "/patient/labs", LAB_CONTACT_DOCTOR: "/patient/labs", FAMILY_REPORT_READY: "/patient/labs", LAB_REPORT_AMENDED: "/patient/labs",
 };
 
 export async function personHome(userId: string) {
@@ -90,4 +90,13 @@ export async function prescriptionPdf(userId: string, documentId: string, member
   await recordAuditEvent("patient.prescriptionDownloaded", userId, { documentId: d.id, proxy: !!s.proxy });
   const { url } = await getStorageAdapter().signedDownloadUrl(d.storageRef, 300);
   return { downloadUrl: url };
+}
+
+/**
+ * Clinic pilot (f): how many people opened a notice of this kind in the window: one number for the console's pilot
+ * figures (it never sees who).
+ */
+export async function peopleWhoOpened(kind: "PRESCRIPTION_READY", since: Date): Promise<number> {
+  const seen = await prisma.personNoticeSeen.groupBy({ by: ["personId"], where: { seenAt: { gte: since }, notificationId: { in: (await prisma.personNotification.findMany({ where: { kind, createdAt: { gte: since } }, select: { id: true }, take: 50_000 })).map((n) => n.id) } } });
+  return seen.length;
 }

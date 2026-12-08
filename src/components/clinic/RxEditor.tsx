@@ -8,7 +8,8 @@ import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
  * check runs on the draft; "Sign and print" signs every line at once and opens the PDF to print.
  */
 interface Line { inn: string; brand?: string; strength?: string; form?: string; dose: string; frequency: string; days?: number; timing: string; instructions?: string }
-interface Hit { inn: string; brand?: string; strength?: string; form?: string; source: string; review?: string }
+interface Usual { form?: string; strength?: string; dose: string; frequency: string; days?: number; timing: string }
+interface Hit { inn: string; brand?: string; strength?: string; form?: string; source: string; review?: string; usual?: Usual }
 interface Flag { rule: string; severity: "warning" | "danger"; message: string }
 const FREQ = ["OD", "BD", "TDS", "QID", "HS", "SOS", "STAT", "WEEKLY"];
 const TIMING = ["ANY", "AFTER_FOOD", "BEFORE_FOOD", "WITH_FOOD", "EMPTY_STOMACH", "BEDTIME"];
@@ -55,7 +56,15 @@ export function RxEditor({ encounterId, signed, finished, onSigned }: { encounte
     if (f) { setLines(f.lines); setRepeated("FAVOURITE"); setFavId(id); }
   }
   function add(h: Hit) {
-    setLines((ls) => [...ls, { inn: h.inn, ...(h.brand ? { brand: h.brand } : {}), ...(h.strength ? { strength: h.strength } : {}), ...(h.form ? { form: h.form } : {}), dose: h.form === "TAB" || h.form === "CAP" ? "1" : "", frequency: "BD", days: 5, timing: "AFTER_FOOD" }]);
+    // The doctor's own last choice for this medicine fills the line (when it's the same form); otherwise a tablet or
+    // capsule starts at 1. Anything else waits for the doctor's dose: signing stays disabled until every line has one.
+    const u = h.usual && (!h.form || !h.usual.form || h.usual.form === h.form) ? h.usual : undefined;
+    const form = h.form ?? u?.form;
+    const strength = h.strength ?? (h.form ? undefined : u?.strength);
+    setLines((ls) => [...ls, {
+      inn: h.inn, ...(h.brand ? { brand: h.brand } : {}), ...(strength ? { strength } : {}), ...(form ? { form } : {}),
+      dose: u?.dose ?? (form === "TAB" || form === "CAP" ? "1" : ""), frequency: u?.frequency ?? "BD", days: u ? u.days : 5, timing: u?.timing ?? "AFTER_FOOD",
+    }]);
     setQ(""); setFound({ q: "", hits: [] });
   }
   const edit = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -106,7 +115,8 @@ export function RxEditor({ encounterId, signed, finished, onSigned }: { encounte
           {hits.map((h, i) => (
             <li key={`${h.brand ?? ""}${h.inn}${i}`}>
               <button type="button" role="option" aria-selected="false" className="min-h-12 w-full px-3 text-start hover:bg-slate-50" onClick={() => add(h)}>
-                <strong>{h.inn}</strong>{h.strength ? ` ${h.strength}` : ""}{h.brand ? ` (${h.brand})` : ""}
+                <strong>{h.inn}</strong>{h.strength ? ` ${h.strength}` : ""}{h.form ? ` · ${h.form}` : ""}{h.brand ? ` (${h.brand})` : ""}
+                {h.usual ? <span className="ms-2 text-[13px] text-emerald-800">{t("rx.usual")}: {h.usual.dose} {h.usual.frequency}</span> : null}
               </button>
             </li>
           ))}

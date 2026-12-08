@@ -4,19 +4,19 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { fixture, signIn } from "./fixture";
 import { hospitalStep } from "./steps";
+import { ActionCounter, reportActions } from "./actions";
 
 /**
- * Clinic first — the doctor's day, timed against the simplicity budgets (docs/CLINIC_DESIGN.md §1):
- *   1. a verified doctor sets up a clinic (budget: under 10 minutes), gives a walk-in a token, sees them and
- *      prescribes; the patient claims the record and opts into WhatsApp; the patient comes back and the doctor writes
- *      a repeat prescription (budget: under 30 seconds, from "Start visit" to signed), prints it (the PDF opens), and
+ * Clinic first — the doctor's day, counted against the action budgets (AGENTS.md: taps, typed fields and screens):
+ *   1. a verified doctor sets up a clinic (to the first patient: at most 12 typed fields and 6 screens), registers a
+ *      walk-in (at most 4 typed fields), sees them and prescribes a common medicine (at most 5 taps plus the search);
+ *      the patient claims the record and opts into WhatsApp; the patient comes back and the doctor writes a repeat
+ *      prescription (at most 3 taps and no typing, from the Today board to signed), prints it (the PDF opens), and
  *      the patient receives it by mock WhatsApp (a link that opens it) and in the app (their reports);
  *   2. a solo doctor at two clinics sees only each clinic's patients in each;
  *   3. the clinic screens pass WCAG 2.2 AA (axe), Urdu right to left.
  */
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SETUP_BUDGET_MS = 10 * 60_000;
-const REPEAT_BUDGET_MS = 30_000;
 const WHATSAPP = path.join(process.cwd(), ".data", "outbox", "whatsapp.jsonl");
 
 // Each test signs in from its own client address: the suite shares one, and sign-ins are limited to 30 per
@@ -33,7 +33,8 @@ async function giveToken(page: Page, name: string, phone?: string) {
   if (phone === undefined) await hit.click();
   else {
     await page.getByText("New patient", { exact: true }).click();
-    await page.getByLabel("Full name").fill(name);
+    // What was typed in the search is already the name: not asked twice.
+    await expect(page.getByLabel("Full name")).toHaveValue(name);
     await page.getByLabel("Age (years)").fill("58");
     await page.getByLabel("Mobile number").fill(phone);
     await page.locator("form").getByRole("button", { name: "Give token" }).click();
@@ -65,67 +66,83 @@ async function signAndOpenPdf(page: Page) {
   return { pdf, res };
 }
 
-test("clinic: set up under 10 minutes, a walk-in, a repeat prescription under 30 seconds, printed, delivered by WhatsApp and in the app", async ({ page, context }) => {
+test("clinic: set-up, a walk-in, a new and a repeat prescription within their action budgets, printed, delivered by WhatsApp and in the app", async ({ page, context }) => {
   test.setTimeout(240_000);
   const f = fixture();
   const walkIn = `Walk-in ${f.tag}`;
+  // On a phone, the clinic's location comes from the phone (one tap), not typed coordinates.
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 28.5355, longitude: 77.21 });
+  const acts = await ActionCounter.attach(page, ["medicineSearch"]);
   await signIn(page, "/login", f.clinic.doctor.email, f.password);
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
 
-  // 1. Set-up, timed.
-  const t0 = Date.now();
-  await page.goto("/clinic");
+  // 1. Set-up, counted (to the first patient's token). A doctor with no clinic lands on its set-up.
   await page.waitForURL(/\/clinic\/setup/);
+  acts.start("setup");
   await page.getByLabel("Clinic name").fill(`Sharma Clinic ${f.tag}`);
   await page.getByLabel("Address").fill("14 Malviya Nagar Market, Block A");
   await page.getByLabel("PIN code").fill("110017");
-  await page.getByLabel("Latitude").fill("28.5355");
-  await page.getByLabel("Longitude").fill("77.2100");
+  await page.getByRole("button", { name: "Use my location" }).click();
+  await expect(page.getByText("Location set")).toBeVisible();
   await page.getByRole("button", { name: "Set up clinic" }).click();
   await page.waitForURL((u) => u.pathname === "/clinic");
   await expect(page.getByTestId("waiting-count")).toBeVisible();
-  const setupMs = Date.now() - t0;
-  test.info().annotations.push({ type: "timed", description: `clinic set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})` });
-  console.log(`TIMED clinic set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})`);
-  expect(setupMs).toBeLessThan(SETUP_BUDGET_MS);
 
   // 2. The first visit: a new walk-in, a prescription from search.
+  acts.start("walkin");
   await giveToken(page, walkIn, "9876501234");
+  const walkInActs = acts.stop("walkin");
+  reportActions("walk-in registration", walkInActs, "4 typed fields");
+  expect(walkInActs.typed).toBeLessThanOrEqual(4);
+  const setupActs = acts.stop("setup");
+  reportActions("clinic set-up to the first patient", setupActs, "12 typed fields, 6 screens");
+  expect(setupActs.typed).toBeLessThanOrEqual(12);
+  expect(setupActs.screens).toBeLessThanOrEqual(6);
   await startVisit(page, walkIn);
   await page.getByLabel("Diagnosis").fill("Essential hypertension");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  acts.start("newrx");
   await page.getByLabel("Add a medicine").fill("Amlodip");
-  await page.getByRole("option", { name: /amlodipine/i }).first().click();
+  // The generic in its listed strength: a tablet, so the dose starts at 1 and nothing is typed; once a day.
+  await page.getByRole("option", { name: /^amlodipine 5 mg · TAB$/i }).first().click();
   await expect(page.getByTestId("rx-line")).toHaveCount(1);
-  // A generic name carries no dose: the doctor enters it (the repeat below copies it).
-  await page.getByTestId("rx-line").getByLabel("Dose").fill("1 tab");
+  await expect(page.getByTestId("rx-line").getByLabel("Dose")).toHaveValue("1");
+  await page.getByTestId("rx-line").getByLabel("How often").selectOption("OD");
   await signAndOpenPdf(page);
+  const newRxActs = acts.stop("newrx");
+  reportActions("new prescription, a common medicine", newRxActs, "5 taps plus the search");
+  expect(newRxActs.taps).toBeLessThanOrEqual(5);
+  expect(newRxActs.typed).toBe(0);
   await page.getByRole("button", { name: "Finish visit" }).click();
   await expect(page.getByText("Visit finished").first()).toBeVisible();
 
   // The patient claims this clinic's record and opts into WhatsApp (the Patient experience PR's flow).
   hospitalStep("clinic-link", walkIn);
 
-  // 3. The repeat, timed from "Start visit" to signed.
+  // 3. The repeat, counted from the Today board to signed.
   await giveToken(page, walkIn);
-  const r0 = Date.now();
+  acts.start("repeat");
   await startVisit(page, walkIn);
   await page.getByTestId("repeat-last").click();
   await expect(page.getByTestId("rx-line")).toHaveCount(1);
   const { pdf, res } = await signAndOpenPdf(page);
-  const repeatMs = Date.now() - r0;
-  test.info().annotations.push({ type: "timed", description: `repeat prescription ${repeatMs} ms (budget ${REPEAT_BUDGET_MS})` });
-  console.log(`TIMED repeat prescription ${repeatMs} ms (budget ${REPEAT_BUDGET_MS})`);
-  expect(repeatMs).toBeLessThan(REPEAT_BUDGET_MS);
+  const repeatActs = acts.stop("repeat");
+  reportActions("repeat prescription", repeatActs, "3 taps, no typing");
+  expect(repeatActs.taps).toBeLessThanOrEqual(3);
+  expect(repeatActs.typed).toBe(0);
   // Printing: the signed PDF opens (a PDF, from the clinic's own storage link).
   expect(res.headers()["content-type"] ?? "").toContain("pdf");
   await pdf.close();
 
   // 4. Delivered: by mock WhatsApp, a link to this one prescription.
-  hospitalStep("drain");
-  const sent = existsSync(WHATSAPP) ? readFileSync(WHATSAPP, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { to: string; template: string; text: string }) : [];
-  const rx = sent.filter((m) => m.template === "RX_READY" && m.to.replace(/\D/g, "").endsWith(f.patient.verifiedPhone.replace(/\D/g, "").slice(-10)));
-  expect(rx.length).toBeGreaterThanOrEqual(1);
+  // The send follows the outbox drain; wait for it rather than reading the file once.
+  const rxSent = () => {
+    hospitalStep("drain");
+    const sent = existsSync(WHATSAPP) ? readFileSync(WHATSAPP, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { to: string; template: string; text: string }) : [];
+    return sent.filter((m) => m.template === "RX_READY" && m.to.replace(/\D/g, "").endsWith(f.patient.verifiedPhone.replace(/\D/g, "").slice(-10)));
+  };
+  await expect.poll(() => rxSent().length, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
+  const rx = rxSent();
   expect(rx[rx.length - 1].text).not.toMatch(/amlodipine|hypertension/i);
   const link = /\/m\/[A-Za-z0-9_-]{40,60}/.exec(rx[rx.length - 1].text)![0];
   const phone = await context.newPage();

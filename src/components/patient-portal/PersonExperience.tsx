@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { usePxT, type PxKey } from "@/lib/patient/pxI18n";
 import { api, Btn, Field, Note, Panel, Pick, TextIn } from "@/components/clinic/ui";
+import { KeepOffline, SavedRxList, type OfflineRxVisit } from "./OfflineRx";
+import { offlineRxStore, SELF, type SavedRx } from "@/lib/patient/offlineRx";
 
 /**
  * Patient experience (docs/PATIENT_EXPERIENCE_DESIGN.md): the home's "New for you", "Today" and family; every
@@ -95,6 +97,8 @@ export function PrescriptionsScreen({ member }: { member: string | null }) {
   const [on, setOn] = useState<Set<string>>(new Set());
   const [channel, setChannel] = useState("APP");
   const [err, setErr] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedRx<OfflineRxVisit[]> | null>(null);
+  const [me, setMe] = useState<string | null>(null);
   const q = member ? `?memberPersonId=${encodeURIComponent(member)}` : "";
   const load = useCallback(() => Promise.all([
     api<{ prescriptions: Rx[] }>(`/api/patient/person/prescriptions${q}`),
@@ -102,9 +106,14 @@ export function PrescriptionsScreen({ member }: { member: string | null }) {
     api<{ reminders: Reminder[] }>("/api/patient/reminders"),
   ]).then(([p, h, r]) => {
     setRx(p.prescriptions);
+    setMe(h.name);
     setMembers(h.members.filter((m) => m.permissions.includes("VIEW") && m.categories.includes("PRESCRIPTIONS")));
     setOn(new Set(r.reminders.map((x) => x.medicationOrderId ?? "")));
-  }).catch((x) => setErr(msg(x))), [q]);
+  }).catch(async (x) => {
+    // No network: the copy this phone saved, if the person turned that on (clinic pilot (e)).
+    const copy = await offlineRxStore()?.load<OfflineRxVisit[]>(member ?? SELF).catch(() => undefined);
+    if (copy) setSaved(copy); else setErr(msg(x));
+  }), [q, member]);
   useEffect(() => { void load(); }, [load]);
   const pdf = (documentId: string) => api<{ downloadUrl: string }>(`/api/patient/person/prescriptions/${documentId}/pdf${q}`).then((r) => window.open(r.downloadUrl, "_blank", "noopener")).catch((x) => setErr(msg(x)));
   const remind = (orderId: string) => api("/api/patient/reminders", { body: { medicationOrderId: orderId, channel, ...(member ? { memberPersonId: member } : {}) } }).then(load).catch((x) => setErr(msg(x)));
@@ -126,6 +135,10 @@ export function PrescriptionsScreen({ member }: { member: string | null }) {
         </Pick>
       </Field>
       {err ? <Note tone="error">{err}</Note> : null}
+      {saved && !rx ? <SavedRxList copy={saved} /> : null}
+      {rx && (!member || members.some((m) => m.personId === member)) ? (
+        <KeepOffline who={member ?? SELF} label={member ? members.find((m) => m.personId === member)?.name ?? "" : me ?? ""} memberName={member ? members.find((m) => m.personId === member)?.name ?? null : null} prescriptions={rx} />
+      ) : null}
       {!rx ? null : rx.length === 0 ? <p className="text-text-secondary">{t("rx.empty")}</p> : rx.map((p) => (
         <Panel key={p.visitId} title={`${p.facility} · ${date(p.at, lang)}`} actions={p.documentId ? <Btn tone="plain" onClick={() => void pdf(p.documentId!)}>{t("rx.pdf")}</Btn> : undefined}>
           <p className="mb-2 text-[13px] text-text-secondary">{p.doctor}</p>
