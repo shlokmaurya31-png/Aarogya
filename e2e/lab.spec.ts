@@ -19,6 +19,10 @@ const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SETUP_BUDGET_MS = 10 * 60_000;
 const setLanguage = (page: Page, code: string) => page.evaluate((c) => localStorage.setItem("aarogya-language", JSON.stringify({ state: { language: c }, version: 0 })), code);
 
+/** Its own client address per browser: the suite shares one, and sign-ins are limited to 30 per address in 15 minutes. */
+let client = 0;
+const ownAddress = () => ({ "x-forwarded-for": `10.43.${Math.floor(Math.random() * 200)}.${++client}` });
+
 /** A print button opens the PDF in a new tab: check the link it opens is a PDF (fetched with the same session; a popup's
  *  own load can finish before a listener attaches), then close the tab. */
 async function printsPdf(page: Page, click: () => Promise<void>, api: RegExp) {
@@ -35,7 +39,7 @@ async function printsPdf(page: Page, click: () => Promise<void>, api: RegExp) {
 }
 
 async function as(browser: Browser, email: string, url: string, password: string) {
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext({ extraHTTPHeaders: ownAddress() });
   const page = await ctx.newPage();
   await signIn(page, "/login", email, password);
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
@@ -138,6 +142,7 @@ test("labs: in Hindi, a patient books a lab test for their parent and receives t
   const f = fixture();
   const parent = hospitalStep<{ name: string; personId: string }>("px-parent");
   const lab = hospitalStep<{ name: string }>("lab-ensure");
+  await page.context().setExtraHTTPHeaders(ownAddress());
   await signIn(page, "/patient/login", f.patient.email, f.password);
   await page.waitForURL((u) => u.pathname === "/patient");
   await setLanguage(page, "hi");
