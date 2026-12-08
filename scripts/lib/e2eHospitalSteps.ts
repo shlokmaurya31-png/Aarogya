@@ -29,6 +29,11 @@
  *   lab-latest-booking <person> Labs: a person's latest booking
  *   lab-ensure                 Labs: a lab set up through the service (the family journey's)
  *   lab-bench <booking>        Labs: the lab accepts, collects, enters and releases a booking
+ *   pilot-doctor               Clinic pilot: a verified doctor with no clinic yet (sets one up on a phone)
+ *   pilot-second-doctor <fac>  Clinic pilot: a second doctor at that clinic (the critical alert's escalation)
+ *   pilot-lab-critical <req>   Clinic pilot: the lab accepts the requisition, collects, enters FBS 480, releases
+ *   pilot-escalate             Clinic pilot: the critical-alert sweep, 16 minutes on
+ *   demo-reset                 Clinic pilot: a console admin resets the demo clinic (its login and one-time password)
  *   drain                      the outbox dispatched (consumers run now, as the worker would within a tick)
  */
 import "./e2eGuard";
@@ -42,8 +47,12 @@ import { signPrescription } from "../../src/lib/clinic/prescriptions";
 import { sweepReminders, TZ } from "../../src/lib/reminders/reminders";
 import { appNow } from "../../src/lib/time/clock";
 import { dayKey, zonedInstant } from "../../src/lib/time/zone";
-import { clinicCtx, clinicDoctor, platformVerifier, setupBody } from "./clinicFixture";
+import { clinicCtx, clinicDoctor, clinicStaff, platformVerifier, setupBody } from "./clinicFixture";
 import { labCtx } from "./labFixture";
+
+import { acceptRequisition } from "../../src/lib/lab/orders";
+import { sweepCriticalAlerts } from "../../src/lib/lab/criticalAlerts";
+import { resetDemoClinic } from "../../src/lib/clinic/demo";
 import { setUpLab } from "../../src/lib/lab/setup";
 import { acceptBooking, orderLabTests } from "../../src/lib/lab/orders";
 import { labCatalogue } from "../../src/lib/lab/setup";
@@ -199,6 +208,36 @@ async function main() {
       await enterLabResults(ctx, acc.accessionId, { values: view.tests.map((x) => ({ orderId: x.orderId, value: "12.4" })) });
       await releaseAccession(ctx, acc.accessionId);
       return out({ accessionId: acc.accessionId });
+    }
+    case "pilot-doctor": {
+      const passwordHash = (await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { passwordHash: true } })).passwordHash;
+      const d = await clinicDoctor(await platformVerifier(), { name: `Dr. Pilot ${run}`, passwordHash });
+      return out({ email: d.email });
+    }
+    case "pilot-second-doctor": {
+      const passwordHash = (await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { passwordHash: true } })).passwordHash;
+      return out({ email: (await clinicStaff(arg, "DOCTOR", passwordHash)).email });
+    }
+    case "pilot-lab-critical": {
+      const r = await prisma.labRequisition.findUniqueOrThrow({ where: { id: arg }, select: { labFacilityId: true } });
+      const admin = (await prisma.facilityMembership.findFirstOrThrow({ where: { facilityId: r.labFacilityId, isAdmin: true }, select: { userId: true } })).userId;
+      const ctx = await labCtx(admin, r.labFacilityId);
+      const acc = await acceptRequisition(ctx, arg);
+      await markCollected(ctx, acc.accessionId);
+      await receiveSamples(ctx, acc.accessionId);
+      const view = await accessionView(ctx, acc.accessionId);
+      await enterLabResults(ctx, acc.accessionId, { values: view.tests.map((x) => ({ orderId: x.orderId, value: "480" })) });
+      await releaseAccession(ctx, acc.accessionId);
+      return out({ accessionId: acc.accessionId });
+    }
+    case "pilot-escalate": {
+      return out(await sweepCriticalAlerts({ now: new Date(appNow().getTime() + 16 * 60_000) }));
+    }
+    case "demo-reset": {
+      const u = await prisma.user.create({ data: { email: `e2e-console-${run}-${Date.now().toString(36)}@verify.aarogya`, passwordHash: "x", role: "AAROGYA_ADMIN", displayName: `Console ${run}` } });
+      const m = await prisma.platformMember.create({ data: { userId: u.id, role: "PLATFORM_ADMIN" } });
+      const r = await resetDemoClinic({ userId: u.id, role: "PLATFORM_ADMIN", memberId: m.id, email: u.email, displayName: u.displayName });
+      return out({ email: r.email, password: r.password });
     }
     case "px-sweep": {
       const [h, m] = (arg ?? "09:05").split(":").map(Number);

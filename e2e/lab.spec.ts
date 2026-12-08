@@ -217,7 +217,7 @@ test("labs: a collection centre collects with barcode labels and dispatches; the
   const centre = await as(browser, tech.email, "/lab/centre", f.password);
   const item = centre.getByTestId("centre-accession").filter({ hasText: "Glucose, fasting" }).first();
   await item.getByTestId("centre-collected").click();
-  const labelsPdf = centre.waitForResponse((r) => /\/api\/lab\/centre\/accessions\/[^/]+\/labels$/.test(new URL(r.url()).pathname));
+  const labelsPdf = centre.context().waitForEvent("response", (r) => /\/api\/lab\/centre\/accessions\/[^/]+\/labels$/.test(new URL(r.url()).pathname));
   const popup = centre.waitForEvent("popup");
   await item.getByTestId("centre-labels").click();
   const [lr, tab] = await Promise.all([labelsPdf, popup]);

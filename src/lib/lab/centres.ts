@@ -36,7 +36,8 @@ export async function requireCentreStaff(): Promise<CentreContext> {
   const active = await sessionActiveFacilityId();
   const isCentre = async (id: string | null) => !!id && (await prisma.facility.findUnique({ where: { id }, select: { kind: true } }))?.kind === "COLLECTION_CENTRE";
   const centre = (await isCentre(active)) ? active : s ? await defaultCentreFor(s.userId) : null;
-  if (!centre) throw new NotFoundError();
+  // Signed out is 401 (the session check), as on every lab route; signed in but at no centre is 404.
+  if (!centre) { await requireFacilityStaff("lab:run"); throw new NotFoundError(); }
   const ctx = await requireFacilityStaff("lab:run", centre);
   if (ctx.facilityId !== centre || !ctx.staff) throw new NotFoundError();
   const route = await prisma.labRoute.findUnique({ where: { centreFacilityId: centre } });

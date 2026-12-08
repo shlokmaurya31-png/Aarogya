@@ -31,9 +31,12 @@ export function KeepOffline({ who, label, memberName, prescriptions }: { who: st
   async function toggle(next: boolean) {
     const s = offlineRxStore();
     if (!s) return;
-    await s.setOptIn(who, next);
-    if (next && prescriptions) await s.save(who, label, prescriptions);
+    // Shown at once; put back if the phone couldn't store it.
     setOn(next);
+    try {
+      await s.setOptIn(who, next);
+      if (next && prescriptions) await s.save(who, label, prescriptions);
+    } catch { setOn(!next); }
   }
   return (
     <div className="rounded-lg border border-hairline bg-card p-3">
