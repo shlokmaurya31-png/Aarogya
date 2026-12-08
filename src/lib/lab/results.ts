@@ -14,6 +14,7 @@ import { queueForPersonTx } from "@/lib/messaging/queue";
 import { generateAndStoreDocument } from "@/lib/documents/service";
 import { ageInYears } from "@/lib/patient/age";
 import { appNow } from "@/lib/time/clock";
+import { proxiesToTell, tellProxiesTx } from "@/lib/household/familyNotices";
 import { dayKey } from "@/lib/time/zone";
 import { openAddress } from "./address";
 import type { LabContext } from "./context";
@@ -190,6 +191,7 @@ export async function releaseAccession(ctx: LabContext, accessionId: string) {
   const link = await prisma.personPatientLink.findFirst({ where: { patientId: a.patientId, status: "ACTIVE" }, select: { personId: true } });
   const req = a.requisitionId ? await prisma.labRequisition.findUnique({ where: { id: a.requisitionId } }) : null;
   const booking = a.bookingId ? await prisma.labBooking.findUnique({ where: { id: a.bookingId } }) : null;
+  const proxies = link ? await proxiesToTell(link.personId, "LABS") : [];
   await prisma.$transaction(async (tx) => {
     const u = await tx.labAccession.updateMany({ where: { id: a.id, status: "OPEN", version: a.version }, data: { status: "RELEASED", critical, releasedAt: appNow(), version: { increment: 1 } } });
     if (u.count !== 1) throw new ConflictError("Already released.");
@@ -206,6 +208,8 @@ export async function releaseAccession(ctx: LabContext, accessionId: string) {
     if (link) {
       await queuePersonNotificationTx(tx, { personId: link.personId, kind: "LAB_REPORT_READY", dedupeKey: `LAB_REPORT_READY:${a.id}` });
       await queueForPersonTx(tx, { personId: link.personId, template: "LAB_REPORT_READY" });
+      // Clinic pilot (c): each proxy with VIEW and LABS for this person is told too (no name, no detail).
+      await tellProxiesTx(tx, proxies, `LAB:${a.id}`);
     }
     if (critical) {
       await emitFacilityEvent(tx, { type: "LabCriticalValueRaised", aggregateType: "LAB_ACCESSION", aggregateId: a.id, facilityId: ctx.facilityId, actorUserId: ctx.session.userId, encounterId: a.encounterId, payload: { facilityId: ctx.facilityId, accessionId: a.id, ...(req ? { requisitionId: req.id } : {}), ...(booking ? { bookingId: booking.id } : {}) } });

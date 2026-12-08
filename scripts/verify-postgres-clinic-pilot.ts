@@ -7,6 +7,9 @@
  *         minutes: escalated once to another doctor at the clinic, or, with none, the patient is told to contact their
  *         doctor (in the app and on their channel, no test or value); each step evented and audited; nobody else can
  *         acknowledge; the staff opt-in needs a verified work phone and opting out wins at once.
+ *   CP-C  a family member's report: each proxy with VIEW and LABS is told in the app and, on their opt-in, by
+ *         WhatsApp/SMS, only "A report for a family member is ready." (no name, no detail); a proxy without LABS,
+ *         without VIEW, or whose grant was revoked gets nothing.
  */
 import "./lib/gateBootstrap";
 process.env.SMS_PROVIDER = "outbox";
@@ -21,7 +24,9 @@ import { startVisit } from "../src/lib/clinic/visit";
 import { setStaffAlert, staffAlertSettings } from "../src/lib/clinic/alertPhone";
 import { renderTemplate } from "../src/lib/messaging/templates";
 import { appNow } from "../src/lib/time/clock";
-import { drain, refused, reporter, tag } from "./lib/shareFixture";
+import { drain, refused, reporter, sharer, tag } from "./lib/shareFixture";
+import { verifiedPhone } from "./lib/householdFixture";
+import { setOwnMessagingPreference } from "../src/lib/messaging/preferences";
 import { clinicCtx, clinicStaff, clinicWithDoctor, linkedPatient, platformVerifier } from "./lib/clinicFixture";
 import { labCtx, labStaff, labWithPathologist } from "./lib/labFixture";
 
@@ -43,7 +48,7 @@ async function main() {
   const fbs = (await labCatalogue(L.facilityId)).tests.find((t) => t.code.endsWith("-FBS"))!;
 
   /** A doctor's order at `clinic`, released by the lab with a critical value (FBS 480). */
-  async function criticalOrder(clinic: { userId: string; facilityId: string }, patientId: string) {
+  async function criticalOrder(clinic: { userId: string; facilityId: string }, patientId: string, value = "480") {
     const D = await clinicCtx(clinic.userId, clinic.facilityId);
     const tok = await registerWalkIn(D, { patientId });
     const vis = await startVisit(D, { tokenId: tok.tokenId });
@@ -52,7 +57,7 @@ async function main() {
     await markCollected(T, acc.accessionId);
     await receiveSamples(T, acc.accessionId);
     const view = await accessionView(T, acc.accessionId);
-    await enterLabResults(T, acc.accessionId, { values: view.tests.map((t) => ({ orderId: t.orderId, value: "480" })) });
+    await enterLabResults(T, acc.accessionId, { values: view.tests.map((t) => ({ orderId: t.orderId, value })) });
     await releaseAccession(P, acc.accessionId);
     await drain();
     return { D, accessionId: acc.accessionId, encounterId: vis.encounterId };
@@ -64,7 +69,7 @@ async function main() {
   report("CP-B: opting into alerts without a verified work phone is refused", await refused(setStaffAlert(D1, { channel: "WHATSAPP", optedIn: true })));
   await workPhone(c1.userId, "+919811100001");
   const opted = await setStaffAlert(D1, { channel: "WHATSAPP", optedIn: true });
-  report("CP-B: with one, the doctor opts into WhatsApp alerts (StaffAlertPreferenceChanged)", opted.channels.some((c) => c.channel === "WHATSAPP" && c.optedIn) && opted.phone?.endsWith("0001") && !opted.phone.includes("98111") && (await facilityEvents(c1.facilityId, "StaffAlertPreferenceChanged")).length === 1);
+  report("CP-B: with one, the doctor opts into WhatsApp alerts (StaffAlertPreferenceChanged)", opted.channels.some((c) => c.channel === "WHATSAPP" && c.optedIn) && !!opted.phone?.endsWith("0001") && !opted.phone.includes("98111") && (await facilityEvents(c1.facilityId, "StaffAlertPreferenceChanged")).length === 1);
   report("CP-B: the doctor's own settings show the phone masked, never whole", !JSON.stringify(await staffAlertSettings(D1)).includes("9811100001"));
 
   // ── CP-B: a critical result on a solo doctor's order.
@@ -135,6 +140,36 @@ async function main() {
   await sweepCriticalAlerts({ now: new Date(a4.raisedAt.getTime() + 16 * 60_000) });
   await drain();
   report("CP-B: after the other doctor opts out, the escalation reaches them in the app only", (await prisma.outboundMessage.count({ where: { ownerType: "STAFF", recipientUserId: second.userId } })) === 1 && (await clinicLabAlerts(S2)).alerts.length === 1);
+
+  // ── CP-C: a family member's report reaches their proxies, by their rights.
+  const member = await linkedPatient(c1.facilityId);
+  const memberName = (await prisma.person.findUniqueOrThrow({ where: { id: member.personId } })).displayName;
+  const withLabs = await sharer(), rxOnly = await sharer(), bookOnly = await sharer(), revoked = await sharer();
+  await setOwnMessagingPreference(withLabs.userId, { channel: "WHATSAPP", optedIn: true }).catch(async () => {
+    await verifiedPhone(withLabs.personId);
+    await setOwnMessagingPreference(withLabs.userId, { channel: "WHATSAPP", optedIn: true });
+  });
+  const grant = (proxyPersonId: string, permissions: ("VIEW" | "BOOK")[], categories: ("LABS" | "PRESCRIPTIONS")[], status: "ACTIVE" | "REVOKED" = "ACTIVE") =>
+    prisma.proxyGrant.create({ data: { memberPersonId: member.personId, proxyPersonId, basis: "MEMBER_CHOICE", status, grantedByPersonId: member.personId, permissions, categories, ...(status === "REVOKED" ? { revokedAt: new Date() } : {}) } });
+  await grant(withLabs.personId, ["VIEW"], ["LABS", "PRESCRIPTIONS"]);
+  await grant(rxOnly.personId, ["VIEW"], ["PRESCRIPTIONS"]);
+  await grant(bookOnly.personId, ["BOOK"], ["LABS"]);
+  await grant(revoked.personId, ["VIEW"], ["LABS"], "REVOKED");
+  await drain();
+  await criticalOrder(c1, member.patientId, "92");
+  const famNotice = await prisma.personNotification.findFirst({ where: { personId: withLabs.personId, kind: "FAMILY_REPORT_READY" } });
+  report("CP-C: the proxy with VIEW and LABS is told in the app", !!famNotice);
+  report("CP-C: …with no name or detail in it", !!famNotice && !`${famNotice.title} ${famNotice.body}`.includes(memberName) && !/92|glucose|fbs|pilot lab/i.test(`${famNotice.title} ${famNotice.body}`));
+  const famMsg = await prisma.outboundMessage.findFirst({ where: { personId: withLabs.personId, template: "FAMILY_REPORT_READY" } });
+  report("CP-C: …and by the WhatsApp they opted into", famMsg?.status === "SENT" && famMsg.channel === "WHATSAPP", `${famMsg?.status}`);
+  report("CP-C: the message is exactly \"A report for a family member is ready.\"", renderTemplate("FAMILY_REPORT_READY", {}, "en", { base: "https://x" }) === "A report for a family member is ready.");
+  const nothing = async (personId: string) => (await prisma.personNotification.count({ where: { personId, kind: "FAMILY_REPORT_READY" } })) === 0 && (await prisma.outboundMessage.count({ where: { personId, template: "FAMILY_REPORT_READY" } })) === 0;
+  report("CP-C: a proxy without LABS gets nothing", await nothing(rxOnly.personId));
+  report("CP-C: a proxy without VIEW gets nothing", await nothing(bookOnly.personId));
+  report("CP-C: a revoked proxy gets nothing", await nothing(revoked.personId));
+  report("CP-C: the member is told as before", (await prisma.personNotification.count({ where: { personId: member.personId, kind: "LAB_REPORT_READY" } })) === 1);
+  await drain();
+  report("CP-C: a second dispatch tells nobody twice", (await prisma.personNotification.count({ where: { personId: withLabs.personId, kind: "FAMILY_REPORT_READY" } })) === 1);
 
   await done();
 }

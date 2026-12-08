@@ -11923,6 +11923,8 @@ enum PersonNotificationKind {
   /// Clinic pilot: a critical result on a doctor's order that no doctor at the clinic acknowledged in time: the
   /// patient is told to contact their doctor (never the test or the value).
   LAB_CONTACT_DOCTOR
+  /// Clinic pilot: a family member's report is ready, to a proxy holding VIEW and that record category (no name, no detail).
+  FAMILY_REPORT_READY
 }
 
 enum PersonNotificationStatus {

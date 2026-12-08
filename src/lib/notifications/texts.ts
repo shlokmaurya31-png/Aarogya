@@ -40,6 +40,8 @@ export const TEMPLATE_KEYS = [
   "notify.LAB_CRITICAL.title", "notify.LAB_CRITICAL.body",
   // Clinic pilot: a critical result on a doctor's order nobody at the clinic acknowledged in time (no value, no test).
   "notify.LAB_CONTACT_DOCTOR.title", "notify.LAB_CONTACT_DOCTOR.body",
+  // Clinic pilot: to a proxy with the rights for that category: a family member's report is ready (no name, no detail).
+  "notify.FAMILY_REPORT_READY.title", "notify.FAMILY_REPORT_READY.body",
   "code.WORK_PHONE", "code.LINK", "code.MERGE", "code.MERGE.subject",
   "code.CHILD_ADD", "code.GUARDIAN_CHOICE", "code.DEPENDENT_CONSENT", "code.DEPENDENT_CONSENT.subject",
   "code.CLAIM", "code.CLAIM.subject",
@@ -332,6 +334,20 @@ export const TEMPLATES: Record<TemplateKey, Record<SupportedLanguage, string>> =
     or: "ସାମ୍ପ୍ରତିକ ଏକ ପରୀକ୍ଷା ଫଳାଫଳ ପାଇଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ଧ୍ୟାନ ଦରକାର। ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ କ୍ଲିନିକକୁ ଫୋନ କରନ୍ତୁ। ଆପଣଙ୍କ ରିପୋର୍ଟ Aarogya ରେ ଅଛି।",
     ml: "അടുത്തിടെയുള്ള ഒരു പരിശോധനാ ഫലത്തിന് നിങ്ങളുടെ ഡോക്ടറുടെ ശ്രദ്ധ ആവശ്യമാണ്. ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ക്ലിനിക്കിൽ വിളിക്കുക. നിങ്ങളുടെ റിപ്പോർട്ട് Aarogya-ൽ ഉണ്ട്.",
     ur: "حالیہ ایک ٹیسٹ کے نتیجے پر آپ کے ڈاکٹر کی توجہ ضروری ہے۔ براہ کرم آج ہی اپنے کلینک کو فون کریں۔ آپ کی رپورٹ Aarogya میں ہے۔",
+  },
+  "notify.FAMILY_REPORT_READY.title": {
+    en: "A report for a family member is ready",
+    hi: "परिवार के एक सदस्य की रिपोर्ट तैयार है", bn: "পরিবারের একজন সদস্যের রিপোর্ট তৈরি", mr: "कुटुंबातील एका सदस्याचा अहवाल तयार आहे",
+    te: "కుటుంబ సభ్యుని నివేదిక సిద్ధంగా ఉంది", ta: "குடும்ப உறுப்பினர் ஒருவரின் அறிக்கை தயார்", gu: "પરિવારના એક સભ્યનો રિપોર્ટ તૈયાર છે",
+    kn: "ಕುಟುಂಬದ ಸದಸ್ಯರೊಬ್ಬರ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ", or: "ପରିବାରର ଜଣେ ସଦସ୍ୟଙ୍କ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ", ml: "ഒരു കുടുംബാംഗത്തിന്റെ റിപ്പോർട്ട് തയ്യാറാണ്",
+    ur: "خاندان کے ایک فرد کی رپورٹ تیار ہے",
+  },
+  "notify.FAMILY_REPORT_READY.body": {
+    en: "Switch to them in Aarogya to see it.",
+    hi: "देखने के लिए Aarogya में उन पर स्विच करें।", bn: "দেখতে Aarogya-তে তাঁর প্রোফাইলে যান।", mr: "पाहण्यासाठी Aarogya मध्ये त्यांच्या प्रोफाइलवर जा.",
+    te: "చూడటానికి Aarogyaలో వారి ప్రొఫైల్‌కు మారండి.", ta: "பார்க்க Aarogya-வில் அவர்களின் சுயவிவரத்திற்கு மாறுங்கள்.", gu: "જોવા માટે Aarogya માં તેમની પ્રોફાઇલ પર જાઓ.",
+    kn: "ನೋಡಲು Aarogya ನಲ್ಲಿ ಅವರ ಪ್ರೊಫೈಲ್‌ಗೆ ಬದಲಿಸಿ.", or: "ଦେଖିବାକୁ Aarogya ରେ ସେମାନଙ୍କ ପ୍ରୋଫାଇଲକୁ ଯାଆନ୍ତୁ।", ml: "കാണാൻ Aarogya-ൽ അവരുടെ പ്രൊഫൈലിലേക്ക് മാറുക.",
+    ur: "دیکھنے کے لیے Aarogya میں ان کی پروفائل پر جائیں۔",
   },
   "notify.APPOINTMENT_TIME_ZONE_CHANGED.title": {
     en: "Please check the time of your visit",

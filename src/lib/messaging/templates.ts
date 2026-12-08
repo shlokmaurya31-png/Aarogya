@@ -7,7 +7,7 @@ import type { LanguageCode } from "@/lib/i18nShell";
  * (a link to Aarogya, a 6-digit code, a time). No variable can carry a medicine, test, value, diagnosis, specialty or
  * facility type: the unit test refuses one that could. The sender's name is a prefix the patient opts into.
  */
-export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE" | "LAB_REPORT_READY" | "STAFF_CRITICAL_ALERT" | "LAB_CONTACT_DOCTOR";
+export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE" | "LAB_REPORT_READY" | "STAFF_CRITICAL_ALERT" | "LAB_CONTACT_DOCTOR" | "FAMILY_REPORT_READY";
 export type VarKind = "link" | "code";
 export interface TemplateDef {
   version: number;
@@ -19,6 +19,23 @@ export interface TemplateDef {
 }
 
 export const TEMPLATES: Record<TemplateId, TemplateDef> = {
+  // Clinic pilot: to a proxy with the rights for that record category. Never the family member's name or any detail.
+  FAMILY_REPORT_READY: {
+    version: 1, vars: {}, link: null, review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "A report for a family member is ready.",
+      hi: "परिवार के एक सदस्य की रिपोर्ट तैयार है।",
+      bn: "পরিবারের একজন সদস্যের রিপোর্ট তৈরি।",
+      mr: "कुटुंबातील एका सदस्याचा अहवाल तयार आहे.",
+      te: "కుటుంబ సభ్యుని నివేదిక సిద్ధంగా ఉంది.",
+      ta: "குடும்ப உறுப்பினர் ஒருவரின் அறிக்கை தயார்.",
+      gu: "પરિવારના એક સભ્યનો રિપોર્ટ તૈયાર છે.",
+      ur: "خاندان کے ایک فرد کی رپورٹ تیار ہے۔",
+      kn: "ಕುಟುಂಬದ ಸದಸ್ಯರೊಬ್ಬರ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ.",
+      or: "ପରିବାରର ଜଣେ ସଦସ୍ୟଙ୍କ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ।",
+      ml: "ഒരു കുടുംബാംഗത്തിന്റെ റിപ്പോർട്ട് തയ്യാറാണ്.",
+    },
+  },
   // Clinic pilot: to a doctor (their own opt-in), a critical result waits for them. No patient, test, value or link:
   // a lock screen shows it, and the doctor opens Aarogya themselves.
   STAFF_CRITICAL_ALERT: {

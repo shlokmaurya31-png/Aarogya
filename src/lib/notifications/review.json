@@ -2700,6 +2700,186 @@
     "reviewer": null
   },
   {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "hi",
+    "en": "A report for a family member is ready",
+    "text": "परिवार के एक सदस्य की रिपोर्ट तैयार है",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "mr",
+    "en": "A report for a family member is ready",
+    "text": "कुटुंबातील एका सदस्याचा अहवाल तयार आहे",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "ta",
+    "en": "A report for a family member is ready",
+    "text": "குடும்ப உறுப்பினர் ஒருவரின் அறிக்கை தயார்",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "bn",
+    "en": "A report for a family member is ready",
+    "text": "পরিবারের একজন সদস্যের রিপোর্ট তৈরি",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "gu",
+    "en": "A report for a family member is ready",
+    "text": "પરિવારના એક સભ્યનો રિપોર્ટ તૈયાર છે",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "te",
+    "en": "A report for a family member is ready",
+    "text": "కుటుంబ సభ్యుని నివేదిక సిద్ధంగా ఉంది",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "kn",
+    "en": "A report for a family member is ready",
+    "text": "ಕುಟುಂಬದ ಸದಸ್ಯರೊಬ್ಬರ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "ml",
+    "en": "A report for a family member is ready",
+    "text": "ഒരു കുടുംബാംഗത്തിന്റെ റിപ്പോർട്ട് തയ്യാറാണ്",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "or",
+    "en": "A report for a family member is ready",
+    "text": "ପରିବାରର ଜଣେ ସଦସ୍ୟଙ୍କ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "ur",
+    "en": "A report for a family member is ready",
+    "text": "خاندان کے ایک فرد کی رپورٹ تیار ہے",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "hi",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "देखने के लिए Aarogya में उन पर स्विच करें।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "mr",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "पाहण्यासाठी Aarogya मध्ये त्यांच्या प्रोफाइलवर जा.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "ta",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "பார்க்க Aarogya-வில் அவர்களின் சுயவிவரத்திற்கு மாறுங்கள்.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "bn",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "দেখতে Aarogya-তে তাঁর প্রোফাইলে যান।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "gu",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "જોવા માટે Aarogya માં તેમની પ્રોફાઇલ પર જાઓ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "te",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "చూడటానికి Aarogyaలో వారి ప్రొఫైల్‌కు మారండి.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "kn",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "ನೋಡಲು Aarogya ನಲ್ಲಿ ಅವರ ಪ್ರೊಫೈಲ್‌ಗೆ ಬದಲಿಸಿ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "ml",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "കാണാൻ Aarogya-ൽ അവരുടെ പ്രൊഫൈലിലേക്ക് മാറുക.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "or",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "ଦେଖିବାକୁ Aarogya ରେ ସେମାନଙ୍କ ପ୍ରୋଫାଇଲକୁ ଯାଆନ୍ତୁ।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "ur",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "دیکھنے کے لیے Aarogya میں ان کی پروفائل پر جائیں۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
     "key": "code.WORK_PHONE",
     "language": "hi",
     "en": "Aarogya: your code to verify this phone on your work login is {code}. It expires in {minutes} minutes. Don't share it.",

@@ -169,6 +169,11 @@ test("labs: in Hindi, a patient books a lab test for their parent and receives t
   await expect(parentRow.getByTestId("booking-status")).toHaveText(hi["status.REPORTED"]);
   // The proxy opens the parent's signed report (logged in the parent's access log; checked in lab-core).
   await printsPdf(page, () => parentRow.getByRole("button", { name: hi["book.openReport"] }).click(), /^\/api\/patient\/lab-bookings\/[^/]+\/report$/);
+  // The proxy (VIEW and LABS) was told too: in their own notices, with no name or detail (clinic pilot (c)).
+  const notices = await page.request.get("/api/patient/person/notifications?limit=20");
+  const fam = ((await notices.json()) as { notifications: { kind: string; title: string; body: string }[] }).notifications.filter((n) => n.kind === "FAMILY_REPORT_READY");
+  expect(fam.length).toBeGreaterThanOrEqual(1);
+  expect(`${fam[0].title} ${fam[0].body}`).not.toContain(parent.name);
   const rec = await page.request.get(`/api/patient/members/${parent.personId}/record`);
   expect(rec.status()).toBe(200);
   expect(await rec.text()).toContain("12.4");
