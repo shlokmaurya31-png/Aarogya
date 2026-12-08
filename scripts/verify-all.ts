@@ -200,6 +200,8 @@ const ORDER = [
   "verify-postgres-clinic-core",
   "verify-postgres-clinic-tenancy",
   "verify-postgres-message-links",
+  // Patient experience: prescriptions, the home, reminders and ABDM pulls.
+  "verify-postgres-patient-experience",
   // §7: the core-journey replay test, extended at each spine step.
   "verify-postgres-core-journey",
   // Batch 4: bounded retries; runs after the tenancy sweep (checks its fixtures)

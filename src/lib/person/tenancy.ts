@@ -45,6 +45,11 @@ export const PERSON_SCOPED_MODELS = [
   "CardShare",
   // Clinic first — the person's choice of message channels (WhatsApp, SMS).
   "MessagingPreference",
+  // Patient experience — records pulled through ABDM, reminders the person turned on, and "New for you" read state.
+  "AbdmPull",
+  "ExternalRecord",
+  "ReminderPlan",
+  "PersonNoticeSeen",
 ] as const;
 
 /** Facility-owned models that reference a Person. */

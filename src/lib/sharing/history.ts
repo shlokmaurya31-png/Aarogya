@@ -124,6 +124,14 @@ export async function shareHistory(scope: ShareScope) {
     };
   }
 
+  // Patient experience: records the person pulled through ABDM, only when they ticked ABDM (off by default), in the
+  // share's period and sensitivity, labelled with the hospital they came from.
+  let abdm: { id: string; title: string; hipName: string; hiType: string; recordedAt: string; entries: unknown }[] | undefined;
+  if (has("ABDM") && scope.personId) {
+    const rows = await prisma.externalRecord.findMany({ where: { personId: scope.personId, deletedAt: null }, orderBy: { recordedAt: "desc" }, take: 100 });
+    abdm = rows.filter((r) => when(r.recordedAt) && ok(flatten(r.entries))).map((r) => ({ id: r.id, title: r.title, hipName: r.hipName, hiType: r.hiType, recordedAt: r.recordedAt.toISOString(), entries: r.entries, source: "ABDM" }));
+  }
+
   return {
     patient,
     shared: {
@@ -131,7 +139,7 @@ export async function shareHistory(scope: ShareScope) {
       period: { from: scope.recordedFrom?.toISOString() ?? null, to: scope.recordedTo?.toISOString() ?? null },
       expiresAt: scope.expiresAt?.toISOString() ?? null, via: scope.via,
     },
-    allergies, medicationOrders, labResults, imagingReports, dischargeSummaries, conditions, vitals, clinicalNotes, uploads,
+    allergies, medicationOrders, labResults, imagingReports, dischargeSummaries, conditions, vitals, clinicalNotes, uploads, abdm,
   };
 }
 export type ShareHistory = NonNullable<Awaited<ReturnType<typeof shareHistory>>>;

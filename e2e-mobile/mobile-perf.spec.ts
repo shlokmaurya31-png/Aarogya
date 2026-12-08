@@ -106,7 +106,7 @@ async function signedIn(browser: Browser, loginPath: string, email: string, pass
   return state;
 }
 
-test("perf:mobile: six patient screens interactive within 3.5 s on a Moto G-class phone over slow 4G", async ({ browser }) => {
+test("perf:mobile: the patient screens interactive within 3.5 s on a Moto G-class phone over slow 4G", async ({ browser }) => {
   const f = fixture();
   const state = await signedIn(browser, "/patient/login", f.patient.email, f.password);
   report("mobile", "perf:mobile", await measure(browser, state, MOBILE_SCREENS));

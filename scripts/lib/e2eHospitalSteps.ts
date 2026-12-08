@@ -19,11 +19,23 @@
  *   ward-state <json>          the server's record: doses, vitals, the task, open conflicts
  *   scan-counter               Flagship 6: a Scan and Share counter at the facility, and its QR's path
  *   clinic-link <name>         Clinic first: the fixture patient claims the clinic record of that name, and opts into WhatsApp
+ *   px-parent                  Patient experience: a parent (their own login) who gave the fixture patient VIEW on prescriptions
+ *                              and labs, with a clinic prescription (Metformin, twice a day)
+ *   px-sweep <HH:MM>           Patient experience: the reminder sweep at that India time today
  *   drain                      the outbox dispatched (consumers run now, as the worker would within a tick)
  */
 import "./e2eGuard";
 import { linkAccountForGate } from "./personFixture";
 import { setOwnMessagingPreference } from "../../src/lib/messaging/preferences";
+import { registerPatientAccount } from "../../src/lib/patient/selfRegistration";
+import { setUpClinic } from "../../src/lib/clinic/setup";
+import { registerWalkIn } from "../../src/lib/clinic/queue";
+import { startVisit } from "../../src/lib/clinic/visit";
+import { signPrescription } from "../../src/lib/clinic/prescriptions";
+import { sweepReminders, TZ } from "../../src/lib/reminders/reminders";
+import { appNow } from "../../src/lib/time/clock";
+import { dayKey, zonedInstant } from "../../src/lib/time/zone";
+import { clinicCtx, clinicDoctor, platformVerifier, setupBody } from "./clinicFixture";
 import { registerAllConsumers } from "../../src/lib/runner/consumers";
 import { dispatchPendingDomainEvents } from "../../src/lib/events/dispatcher";
 import { readFileSync } from "node:fs";
@@ -68,6 +80,29 @@ async function main() {
       await linkAccountForGate(prisma, user.id, rec.id);
       await setOwnMessagingPreference(user.id, { channel: "WHATSAPP", optedIn: true });
       return out({ patientId: rec.id, facilityId: rec.facilityId });
+    }
+    case "px-parent": {
+      // A parent with their own login, seen at a clinic; they gave their child (the fixture patient) VIEW on
+      // prescriptions and labs (the household flow's result; its own journey is household.spec).
+      const child = await prisma.personAccount.findFirstOrThrow({ where: { user: { email: f.patient.email } }, select: { personId: true } });
+      const d = await clinicDoctor(await platformVerifier(), { name: `Dr. Family ${run}` });
+      const facilityId = (await setUpClinic(d.userId, setupBody(`Family Clinic ${run}`))).facilityId;
+      const name = `Kamla Devi ${run}`;
+      const reg = await registerPatientAccount({ facilityId: PUNE, fullName: name, email: `px-parent-${run}@verify.aarogya`, passwordHash: "x", sex: "F", dob: new Date("1956-02-02") });
+      if (reg.status !== "LINKED_NEW") throw new Error(reg.status);
+      const parentPersonId = (await prisma.personAccount.findUniqueOrThrow({ where: { userId: reg.userId } })).personId;
+      await prisma.person.update({ where: { id: parentPersonId }, data: { dataClassification: "SYNTHETIC" } });
+      const ctx = await clinicCtx(d.userId, facilityId);
+      const tok = await registerWalkIn(ctx, { fullName: name, sex: "FEMALE", ageYears: 70, phone: "9822200077" });
+      await linkAccountForGate(prisma, reg.userId, tok.patientId);
+      await prisma.proxyGrant.create({ data: { memberPersonId: parentPersonId, proxyPersonId: child.personId, basis: "MEMBER_CHOICE", status: "ACTIVE", grantedByPersonId: parentPersonId, permissions: ["VIEW", "BOOK"], categories: ["PRESCRIPTIONS", "LABS"] } });
+      const vis = await startVisit(ctx, { tokenId: tok.tokenId });
+      await signPrescription(ctx, vis.encounterId, { lines: [{ inn: "Metformin", strength: "500 mg", form: "TAB", dose: "1", frequency: "BD", days: 30, timing: "AFTER_FOOD" }] });
+      return out({ name, personId: parentPersonId });
+    }
+    case "px-sweep": {
+      const [h, m] = (arg ?? "09:05").split(":").map(Number);
+      return out(await sweepReminders({ now: zonedInstant(dayKey(appNow(), TZ), h * 60 + m, TZ) }));
     }
     case "drain": {
       registerAllConsumers();

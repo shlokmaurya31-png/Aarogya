@@ -135,8 +135,7 @@ test("clinic: set up under 10 minutes, a walk-in, a repeat prescription under 30
   await expect(phone.getByText(`Sharma Clinic ${f.tag}`)).toBeVisible();
   await phone.close();
 
-  // …and in the app: the "new prescription" notice (no medicine or diagnosis in it). The full prescription screen
-  // is the Patient experience PR's (/patient/prescriptions, checked in patient-home.spec).
+  // …and in the app: the "new prescription" notice (no medicine or diagnosis in it), then the prescription itself.
   await context.clearCookies();
   await signIn(page, "/patient/login", f.patient.email, f.password);
   await page.waitForURL((u) => !u.pathname.includes("login"));
@@ -147,6 +146,10 @@ test("clinic: set up under 10 minutes, a walk-in, a repeat prescription under 30
   expect(`${list[0].title} ${list[0].body}`).not.toMatch(/amlodipine|hypertension/i);
   await page.goto("/patient/share");
   await expect(page.getByText("You have a new prescription").first()).toBeVisible();
+  // The prescription itself, under this clinic's name, with the medicine as written.
+  await page.goto("/patient/prescriptions");
+  await expect(page.getByText(`Sharma Clinic ${f.tag}`).first()).toBeVisible();
+  await expect(page.getByText(/amlodipine/i).first()).toBeVisible();
 });
 
 test("clinic: a solo doctor at two clinics sees only each clinic's patients in each", async ({ page }) => {

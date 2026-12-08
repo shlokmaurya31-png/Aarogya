@@ -445,7 +445,9 @@ export function AiCommandBar({ className }: { className?: string }) {
         "focus-ring group flex h-9 items-center gap-2 rounded-full border border-cyan/30 bg-gradient-to-r from-cyan/10 to-transparent px-3.5 text-[12.5px] text-text-secondary transition-colors hover:border-cyan/50 hover:text-text-primary",
         className
       )}
-      aria-label="Open Aarogya AI"
+      // The name holds everything shown, the ⌘K hint included (WCAG 2.5.3), and names the button when the words are hidden on a phone.
+      aria-label="Ask Aarogya anything… ⌘ K"
+      aria-keyshortcuts="Meta+K Control+K"
     >
       <Sparkles size={14} className="shrink-0 text-cyan" />
       <span className="hidden truncate sm:inline">Ask Aarogya anything…</span>

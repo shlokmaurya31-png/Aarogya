@@ -181,6 +181,10 @@ async function main() {
     const CLINIC_TABLES = ["ClinicSettings", "ClinicRoom", "ClinicToken", "RxFavourite", "FollowUp", "ClinicDayClose", "BrandMedicine", "ClinicPhoneCode", "MessagingPreference", "FacilityMessagingConsent", "OutboundMessage", "MessageLinkToken"];
     const unwatched = CLINIC_TABLES.filter((t) => !after.has(t) || t in ALLOWED_AI_WRITES);
     report("W2b: the clinic and messaging tables are watched and never an AI write", unwatched.length === 0, unwatched.join(", ") || `${CLINIC_TABLES.length} tables`);
+    // Patient experience: records pulled through ABDM, reminders and their doses, and "New for you" read state.
+    const PX_TABLES = ["AbdmPull", "ExternalRecord", "ReminderPlan", "ReminderDose", "PersonNoticeSeen"];
+    const pxUnwatched = PX_TABLES.filter((t) => !after.has(t) || t in ALLOWED_AI_WRITES);
+    report("W2c: the patient experience tables are watched and never an AI write", pxUnwatched.length === 0, pxUnwatched.join(", ") || `${PX_TABLES.length} tables`);
 
     // ── W3 ──
     const events = await prisma.domainEventOutbox.findMany({ where: { seq: { gt: outboxSeq } }, select: { eventType: true } });

@@ -12,8 +12,9 @@ export const CATEGORY_LABEL: Record<string, string> = {
   PRESCRIPTIONS: "Prescriptions and medicines", LABS: "Lab results", IMAGING: "Scans and X-rays",
   DISCHARGE_SUMMARIES: "Discharge summaries", CONDITIONS: "Conditions and diagnoses", VITALS: "Vitals (blood pressure, pulse, temperature)",
   UPLOADS: "Documents you uploaded", CLINICAL_NOTES: "Doctors' clinical notes",
+  ABDM: "Records you got from other hospitals (ABDM)",
 };
-/** The pre-selected list (src/lib/sharing/categories.ts DEFAULT_SHARE_CATEGORIES). Clinical notes only if ticked. */
+/** The pre-selected list (src/lib/sharing/categories.ts DEFAULT_SHARE_CATEGORIES). Clinical notes and ABDM records only if ticked. */
 export const DEFAULT_SHARE_CHOICE = ["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "CONDITIONS", "VITALS", "UPLOADS"];
 export const SENSITIVE_LABEL: Record<string, [string, string]> = {
   MENTAL_HEALTH: ["Mental health", "counselling, psychiatric care"],

@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-/** Flagship 5, step 6 — the patient app's six busiest screens on a phone (docs/MOBILE_ACCESSIBILITY.md). */
+/** Flagship 5, step 6 — the patient app's six busiest screens on a phone (docs/MOBILE_ACCESSIBILITY.md), and the Patient experience's three new ones. */
 export const MOBILE_SCREENS: { name: string; path: string }[] = [
   { name: "home", path: "/patient" },
   { name: "timeline", path: "/patient/records" },
@@ -8,6 +8,10 @@ export const MOBILE_SCREENS: { name: string; path: string }[] = [
   { name: "booking", path: "/patient/doctors" },
   { name: "family switcher", path: "/patient/household" },
   { name: "insurance status", path: "/patient/insurance" },
+  // Patient experience: every new screen inside the same budgets, and the same 11-language accessibility checks.
+  { name: "prescriptions", path: "/patient/prescriptions" },
+  { name: "reminders", path: "/patient/reminders" },
+  { name: "hospital records", path: "/patient/hospital-records" },
 ];
 
 /** The clinic-first staff screens a doctor or desk uses on a phone (measured by perf:mobile as a clinic doctor). */

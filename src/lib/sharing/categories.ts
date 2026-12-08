@@ -12,7 +12,7 @@ import { ALL_SENSITIVE } from "@/lib/rag/scope";
  * category, uploads included, except CLINICAL_NOTES, which the patient must
  * tick; sensitive categories stay off unless opted in, per share.
  */
-export const SHARE_CATEGORIES: readonly ShareCategory[] = ["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "UPLOADS", "CONDITIONS", "VITALS", "CLINICAL_NOTES"];
+export const SHARE_CATEGORIES: readonly ShareCategory[] = ["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "UPLOADS", "CONDITIONS", "VITALS", "CLINICAL_NOTES", "ABDM"];
 /** A new share's default (a code, and what a request form starts with): every non-sensitive category but clinical notes, uploads included (§15). */
 export const DEFAULT_SHARE_CATEGORIES: readonly ShareCategory[] = ["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "UPLOADS", "CONDITIONS", "VITALS"];
 /** What a code issued before 4c reads (it has no share): the four record categories, no uploads (§4.3). Never widened. */
@@ -20,15 +20,18 @@ export const LEGACY_CODE_CATEGORIES: readonly ShareCategory[] = ["PRESCRIPTIONS"
 export const SHARE_PURPOSES: readonly SharePurpose[] = ["CONSULTATION", "SECOND_OPINION", "FOLLOW_UP", "REFERRAL", "OTHER"];
 export const SENSITIVE_CATEGORIES: readonly RagSensitiveCategory[] = ALL_SENSITIVE;
 
-/** Share category → retrieval category (the names differ only for CONDITIONS). */
-const RAG_CATEGORY: Record<ShareCategory, RagCategory> = {
+/**
+ * Share category → retrieval category (the names differ only for CONDITIONS). ABDM (records the person pulled from a
+ * hospital; off by default, ticked per share) has none: those records are never indexed for retrieval.
+ */
+const RAG_CATEGORY: Record<ShareCategory, RagCategory | null> = {
   PRESCRIPTIONS: "PRESCRIPTIONS", LABS: "LABS", IMAGING: "IMAGING", DISCHARGE_SUMMARIES: "DISCHARGE_SUMMARIES", UPLOADS: "UPLOADS",
-  CONDITIONS: "DIAGNOSES", VITALS: "VITALS", CLINICAL_NOTES: "CLINICAL_NOTES",
+  CONDITIONS: "DIAGNOSES", VITALS: "VITALS", CLINICAL_NOTES: "CLINICAL_NOTES", ABDM: null,
 };
 
 /** Retrieval categories a share admits: its own and ALLERGIES. UPLOADS stays: a person chunk needs it as well as its own category. */
 export function ragCategoriesFor(categories: readonly ShareCategory[]): RagCategory[] {
-  return [...new Set<RagCategory>([...categories.map((c) => RAG_CATEGORY[c]), "ALLERGIES"])];
+  return [...new Set<RagCategory>([...categories.flatMap((c) => RAG_CATEGORY[c] ?? []), "ALLERGIES"])];
 }
 
 /**
