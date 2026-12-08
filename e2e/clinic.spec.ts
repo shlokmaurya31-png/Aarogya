@@ -19,6 +19,13 @@ const SETUP_BUDGET_MS = 10 * 60_000;
 const REPEAT_BUDGET_MS = 30_000;
 const WHATSAPP = path.join(process.cwd(), ".data", "outbox", "whatsapp.jsonl");
 
+// Each test signs in from its own client address: the suite shares one, and sign-ins are limited to 30 per
+// address in 15 minutes, so these sign-ins would otherwise push later specs over the limit.
+let client = 0;
+test.beforeEach(async ({ context }) => {
+  await context.setExtraHTTPHeaders({ "x-forwarded-for": `10.44.${Math.floor(Math.random() * 200)}.${++client}` });
+});
+
 async function giveToken(page: Page, name: string, phone?: string) {
   await page.goto("/clinic");
   await page.getByLabel("Search by phone, name or ID").fill(name);
