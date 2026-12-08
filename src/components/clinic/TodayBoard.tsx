@@ -8,6 +8,19 @@ import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
 interface Token { tokenId: string; label: string; status: string; room: string | null; patientId: string; name: string; sex: string; age: number | null; encounterId: string | null }
 interface Hit { id: string; name: string; sex: string; age: number | null; uhid: string; phoneLast4: string | null }
 
+/** What was typed in the search becomes the new patient's name (or mobile, if it's a number) until the user types
+ *  their own there: registering a walk-in doesn't ask for the same thing twice. */
+// A name has letters; an ID (a few letters and a number, like "AAR-1042") or a phone number is not carried as one.
+const nameFrom = (x: string) => (/\p{L}/u.test(x) && !/^\p{L}{0,5}[-\s]?\d+$/u.test(x.trim()) ? x.trim() : "");
+const phoneFrom = (x: string) => (/^[+\d\s-]+$/.test(x.trim()) ? x.replace(/\D/g, "").slice(-10) : "");
+function carrySearch<T extends { fullName: string; phone: string }>(n: T, before: string, after: string): T {
+  return {
+    ...n,
+    fullName: n.fullName === nameFrom(before) ? nameFrom(after) : n.fullName,
+    phone: n.phone === phoneFrom(before) ? phoneFrom(after) : n.phone,
+  };
+}
+
 export function TodayBoard() {
   const { t } = useClinicT();
   const router = useRouter();
@@ -64,7 +77,7 @@ export function TodayBoard() {
       </div>
 
       <Panel title={t("today.newWalkIn")}>
-        <Field label={t("today.search")}><TextIn type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></Field>
+        <Field label={t("today.search")}><TextIn type="search" value={q} onChange={(e) => { const v = e.target.value; setNp((n) => carrySearch(n, q, v)); setQ(v); }} autoComplete="off" /></Field>
         {hits.length ? (
           <ul className="mt-2 divide-y divide-hairline rounded-lg border border-hairline">
             {hits.map((h) => (

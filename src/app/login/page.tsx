@@ -111,6 +111,9 @@ export default function LoginPage() {
         accountRole === "PATIENT" ? t("login.toast.welcomeBackPatient") : t("login.toast.welcomeBackHospital"),
         "emerald"
       );
+      // The server may name a narrower home (a clinic-only doctor lands on the clinic, or its set-up), loaded as a new
+      // page: the set-up's "Use my location" needs that page's own Permissions-Policy (src/lib/security/devicePolicy.ts).
+      if (typeof data.home === "string" && data.home.startsWith("/") && !data.home.startsWith("//")) { window.location.assign(data.home); return; }
       router.push(resolveLoginDestination(accountRole));
       router.refresh();
     } catch {

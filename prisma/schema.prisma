@@ -14715,3 +14715,23 @@ model LabCriticalCall {
 
   @@index([facilityId, accessionId])
 }
+
+/// Clinic pilot: a doctor's own last choice for a medicine at a clinic (dose, frequency, days, timing), so the next
+/// prescription of it needs no typing. Written when a prescription is signed, in the same transaction (covered by its
+/// PrescriptionSigned event). No patient in it: only what this doctor usually writes.
+model RxUsualLine {
+  id         String   @id @default(cuid())
+  facilityId String
+  staffId    String
+  innKey     String
+  form       String?
+  strength   String?
+  dose       String
+  frequency  String
+  days       Int?
+  timing     String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([facilityId, staffId, innKey])
+}

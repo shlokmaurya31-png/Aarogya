@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { fixture, signIn } from "./fixture";
 import { hospitalStep } from "./steps";
+import { ActionCounter, reportActions } from "./actions";
 import hi from "../src/lib/lab/i18n/hi";
 
 /**
@@ -16,7 +17,6 @@ import hi from "../src/lib/lab/i18n/hi";
  *   3. the lab screens and the booking screen pass axe, in English and Urdu (right to left).
  */
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SETUP_BUDGET_MS = 10 * 60_000;
 const setLanguage = (page: Page, code: string) => page.evaluate((c) => localStorage.setItem("aarogya-language", JSON.stringify({ state: { language: c }, version: 0 })), code);
 
 /** Its own client address per browser: the suite shares one, and sign-ins are limited to 30 per address in 15 minutes. */
@@ -52,10 +52,13 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   const f = fixture();
   const labName = `Sehgal Diagnostics ${f.tag}`;
 
-  // 1. The pathologist sets up the lab, timed.
+  // 1. The pathologist sets up the lab, counted (AGENTS.md: in taps, typed fields and screens; the clinic's set-up
+  //    budget, at most 12 typed fields and 6 screens, applies).
   const pathologist = hospitalStep<{ email: string }>("lab-doctor");
-  const t0 = Date.now();
   const path = await as(browser, pathologist.email, "/lab/setup", f.password);
+  const acts = await ActionCounter.attach(path);
+  await path.reload();
+  acts.start("lab-setup");
   await path.getByLabel("Lab name").fill(labName);
   await path.getByLabel("Address").fill("22 Hauz Khas Village");
   await path.getByLabel("Pincode", { exact: true }).fill("110016");
@@ -63,10 +66,10 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   await path.getByRole("button", { name: "Set up the lab" }).click();
   await path.waitForURL((u) => u.pathname === "/lab");
   await expect(path.getByRole("heading", { name: "Waiting for you" })).toBeVisible();
-  const setupMs = Date.now() - t0;
-  test.info().annotations.push({ type: "timed", description: `lab set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})` });
-  console.log(`TIMED lab set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})`);
-  expect(setupMs).toBeLessThan(SETUP_BUDGET_MS);
+  const labSetup = acts.stop("lab-setup");
+  reportActions("lab set-up", labSetup, "12 typed fields, 6 screens");
+  expect(labSetup.typed).toBeLessThanOrEqual(12);
+  expect(labSetup.screens).toBeLessThanOrEqual(6);
   const tech = hospitalStep<{ email: string }>("lab-tech", pathologist.email);
 
   // 2. The clinic doctor orders FBS from this lab during a visit, and prints the requisition.

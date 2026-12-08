@@ -10,6 +10,8 @@ import { BRAND_STARTER, BRAND_STARTER_VERSION } from "@/lib/medicines/brands";
  * marked "not in the list" on the screen. Reference data only: no patient data.
  */
 export interface MedicineHit { inn: string; brand?: string; strength?: string; form?: string; source: "NLEM" | "INN" | "BRAND"; review?: "PENDING_PHARMACIST_REVIEW" }
+/** A doctor's own last choice for a medicine at this clinic (RxUsualLine), keyed by the normalised INN. */
+export interface UsualLine { form?: string; strength?: string; dose: string; frequency: string; days?: number; timing: string }
 
 let cache: { at: number; generic: { name: string; key: string; source: "NLEM" | "INN" }[] } | null = null;
 
@@ -44,15 +46,38 @@ export async function searchMedicines(q: string): Promise<{ hits: MedicineHit[];
   const contains = g.filter((x) => !x.key.startsWith(key) && x.key.includes(key));
   const seen = new Set<string>();
   const hits: MedicineHit[] = [];
-  const generic: MedicineHit[] = [...starts, ...contains].map((x) => ({ inn: x.name, source: x.source }));
+  // A generic also comes in the strengths and forms its listed brands have, so a tablet can be picked by its generic
+  // name with its strength (and needs no dose typed). Only what the brand list says; never an invented strength.
+  const generic: MedicineHit[] = [...starts, ...contains].flatMap((x) => [...variantsOf(x.key).slice(0, 2).map((v) => ({ inn: x.name, ...v, source: x.source })), { inn: x.name, source: x.source }]);
   for (const h of [...brands, ...generic]) {
-    const k = `${h.brand ?? ""}|${h.inn}`;
+    const k = `${h.brand ?? ""}|${h.inn}|${h.strength ?? ""}|${h.form ?? ""}`;
     if (seen.has(k)) continue;
     seen.add(k);
     hits.push(h);
     if (hits.length >= 12) break;
   }
   return { hits, brandList: BRAND_STARTER_VERSION };
+}
+
+function variantsOf(innKey: string): { strength: string; form: string }[] {
+  const seen = new Set<string>();
+  const out: { strength: string; form: string }[] = [];
+  for (const b of BRAND_STARTER) {
+    if (normalizeMedicineName(b.inn) !== innKey || !b.strength || !b.form) continue;
+    const k = `${b.strength}|${b.form}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ strength: b.strength, form: b.form });
+  }
+  return out;
+}
+
+/** This doctor's last choice, at this clinic, for each medicine in the hits. */
+export async function usualFor(facilityId: string, staffId: string, hits: MedicineHit[]): Promise<Record<string, UsualLine>> {
+  const keys = [...new Set(hits.map((h) => normalizeMedicineName(h.inn)))];
+  if (!keys.length) return {};
+  const rows = await prisma.rxUsualLine.findMany({ where: { facilityId, staffId, innKey: { in: keys } } });
+  return Object.fromEntries(rows.map((r) => [r.innKey, { ...(r.form ? { form: r.form } : {}), ...(r.strength ? { strength: r.strength } : {}), dose: r.dose, frequency: r.frequency, ...(r.days ? { days: r.days } : {}), timing: r.timing }]));
 }
 
 /** Is this INN in the reference lists (else the screen marks it "not in the list")? */

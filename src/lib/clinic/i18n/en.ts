@@ -144,6 +144,7 @@ const en = {
   "me.showSender": "Show the sender's name",
   "me.note": "A message never contains medicines, tests or results. Only a link.",
   "me.noPhone": "Add and verify your mobile number first.",
+  "rx.usual": "Your usual",
 } as const;
 
 export type ClinicKey = keyof typeof en;

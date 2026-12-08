@@ -1,3 +1,4 @@
+import { normalizeMedicineName } from "@/lib/medicines/reference";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -121,6 +122,12 @@ export async function signPrescription(ctx: ClinicContext, encounterId: string, 
           data: { overrideReason: reason, acknowledgedByStaffId: ctx.staffId, acknowledgedAt: new Date() },
         });
       }
+    }
+    // Remember this doctor's choice for each medicine at this clinic, so the next prescription of it needs no typing.
+    for (const l of b.lines) {
+      const innKey = normalizeMedicineName(l.inn);
+      const usual = { form: l.form ?? null, strength: l.strength ?? null, dose: l.dose, frequency: l.frequency, days: l.days ?? null, timing: l.timing };
+      await tx.rxUsualLine.upsert({ where: { facilityId_staffId_innKey: { facilityId: ctx.facilityId, staffId: ctx.staffId, innKey } }, create: { facilityId: ctx.facilityId, staffId: ctx.staffId, innKey, ...usual }, update: usual });
     }
     if (b.repeated === "FAVOURITE" && b.favouriteId) {
       await tx.rxFavourite.update({ where: { id: b.favouriteId }, data: { useCount: { increment: 1 }, lastUsedAt: new Date() } });

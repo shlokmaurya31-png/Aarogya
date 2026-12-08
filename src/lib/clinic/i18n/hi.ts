@@ -143,5 +143,6 @@ const d: Record<ClinicKey, string> = {
   "me.showSender": "भेजने वाले का नाम दिखाएँ",
   "me.note": "संदेश में कभी दवा, जाँच या नतीजे नहीं होते। केवल एक लिंक।",
   "me.noPhone": "पहले अपना मोबाइल नंबर जोड़ें और सत्यापित करें।",
+  "rx.usual": "आपका सामान्य",
 };
 export default d;

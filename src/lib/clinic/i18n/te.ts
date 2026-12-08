@@ -41,5 +41,6 @@ const d: Record<ClinicKey, string> = {
   "link.expired": "ఈ లింక్ గడువు ముగిసింది.", "link.signIn": "అన్నీ చూడటానికి సైన్ ఇన్ చేయండి",
   "me.title": "సందేశాలు", "me.whatsapp": "WhatsApp", "me.sms": "SMS", "me.showSender": "పంపినవారి పేరు చూపించండి",
   "me.note": "సందేశంలో మందులు, పరీక్షలు లేదా ఫలితాలు ఎప్పుడూ ఉండవు. ఒక లింక్ మాత్రమే.", "me.noPhone": "ముందుగా మీ మొబైల్ నంబర్ జోడించి ధృవీకరించండి.",
+  "rx.usual": "మీ సాధారణం",
 };
 export default d;
