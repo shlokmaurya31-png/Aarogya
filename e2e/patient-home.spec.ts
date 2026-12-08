@@ -45,6 +45,74 @@ test("patient experience: in Hindi, a parent's prescription, a reminder for it, 
   await expect(page.getByText("Metformin")).toBeVisible();
 });
 
+/** What this phone's offline store holds, raw (the bytes at rest), read straight from IndexedDB. */
+async function offlineStore(page: Page) {
+  return page.evaluate(async () => {
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    if (!names.includes("aarogya-rx")) return { exists: false, keys: [] as string[], plaintext: "" };
+    const db = await new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open("aarogya-rx"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const all = await new Promise<{ keys: IDBValidKey[]; values: unknown[] }>((res) => {
+      const st = db.transaction("kv").objectStore("kv");
+      const k = st.getAllKeys(); const v = st.getAll();
+      v.onsuccess = () => res({ keys: k.result, values: v.result });
+    });
+    db.close();
+    // Every stored byte, as text: what someone reading the phone's storage would see.
+    const plaintext = all.values.map((x) => (x && typeof x === "object" && "data" in x ? new TextDecoder("latin1").decode((x as { data: ArrayBuffer }).data) : JSON.stringify(x))).join(" ");
+    return { exists: true, keys: all.keys.map(String), plaintext };
+  });
+}
+
+test("patient experience: prescriptions kept on the phone only when turned on, per family member, sealed, shown offline, gone at sign-out", async ({ page }) => {
+  const f = fixture();
+  const parent = hospitalStep<{ name: string; personId: string }>("px-parent");
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": `10.41.${Math.floor(Math.random() * 200)}.${Math.floor(Math.random() * 250) + 1}` });
+  await signIn(page, "/patient/login", f.patient.email, f.password);
+  await page.waitForURL((u) => u.pathname === "/patient");
+
+  // Off by default: the parent's prescriptions are on screen and nothing is kept.
+  await page.goto(`/patient/prescriptions?member=${parent.personId}`);
+  await expect(page.getByTestId("person-rx-line").filter({ hasText: "Metformin" })).toBeVisible();
+  const keepMember = page.getByTestId("keep-offline");
+  await expect(keepMember).not.toBeChecked();
+  await expect(page.getByText(`Keep ${parent.name}'s prescriptions on this phone for when there's no internet`)).toBeVisible();
+  expect((await offlineStore(page)).keys.filter((k) => k.startsWith("rx:"))).toEqual([]);
+
+  // Turning on their own doesn't keep the parent's.
+  await page.goto("/patient/prescriptions");
+  await page.getByTestId("keep-offline").check();
+  await page.goto(`/patient/prescriptions?member=${parent.personId}`);
+  await expect(page.getByTestId("person-rx-line").first()).toBeVisible();
+  expect((await offlineStore(page)).keys).not.toContain(`rx:${parent.personId}`);
+
+  // Turned on for the parent: kept, sealed (no medicine or name readable at rest).
+  await keepMember.check();
+  await expect.poll(async () => (await offlineStore(page)).keys).toContain(`rx:${parent.personId}`);
+  const atRest = await offlineStore(page);
+  expect(atRest.plaintext).not.toContain("Metformin");
+  expect(atRest.plaintext).not.toContain(parent.name);
+
+  // No internet: the banner opens the saved copy, the parent's medicine in it.
+  await page.context().setOffline(true);
+  await expect(page.getByTestId("offline-banner")).toBeVisible();
+  await page.getByTestId("offline-open").click();
+  const saved = page.getByTestId("saved-rx").filter({ hasText: parent.name });
+  await expect(saved.getByTestId("saved-rx-line").filter({ hasText: "Metformin" })).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByTestId("offline-banner")).toHaveCount(0);
+
+  // Turned off: that copy is deleted at once.
+  await keepMember.uncheck();
+  await expect.poll(async () => (await offlineStore(page)).keys).not.toContain(`rx:${parent.personId}`);
+  await keepMember.check();
+  await expect.poll(async () => (await offlineStore(page)).keys).toContain(`rx:${parent.personId}`);
+
+  // Signing out deletes the store, key and all.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/patient\/login/);
+  await expect.poll(async () => (await offlineStore(page)).exists).toBe(false);
+});
+
 test("patient experience: the new screens pass axe, Hindi and Urdu (right to left)", async ({ page }) => {
   const f = fixture();
   // Its own client address: the suite shares one, and sign-ins are limited per address (30 in 15 minutes).
