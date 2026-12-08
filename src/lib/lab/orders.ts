@@ -2,6 +2,7 @@ import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { isDemoFacility } from "@/lib/clinic/demoFlag";
 import { BadRequestError, ConflictError, NotFoundError, TooManyRequestsError } from "@/lib/auth/rbac";
 import { rateLimit } from "@/lib/auth/rateLimit";
 import { recordAuditEvent } from "@/lib/auth/audit";
@@ -56,6 +57,7 @@ async function clinicVisit(ctx: ClinicContext, encounterId: string) {
 /** The doctor orders tests from a named lab for this visit's patient; the lab is told (LabRequisitionChanged). */
 export async function orderLabTests(ctx: ClinicContext, encounterId: string, body: unknown) {
   const b = parseBody(RequisitionSchema, body);
+  if (await isDemoFacility(ctx.facilityId)) throw new ConflictError("The demo clinic doesn't send orders to a lab.");
   const rl = await rateLimit(`lab-requisition:${ctx.session.userId}`, 200, 86_400_000);
   if (!rl.allowed) throw new TooManyRequestsError(rl.retryAfterMs, "Too many lab orders today. Try again tomorrow.");
   const e = await clinicVisit(ctx, encounterId);
@@ -124,8 +126,10 @@ export async function visitRequisitions(ctx: ClinicContext, encounterId: string)
 }
 
 /** The labs and their offered tests, for the doctor's order form. */
-export async function labsForOrdering() {
+export async function labsForOrdering(clinicFacilityId?: string) {
   const { publicLabs } = await import("./setup");
+  // Clinic pilot (f): the demo clinic's synthetic patients never go to a lab.
+  if (clinicFacilityId && (await isDemoFacility(clinicFacilityId))) return { labs: [], demo: true };
   return publicLabs(null);
 }
 

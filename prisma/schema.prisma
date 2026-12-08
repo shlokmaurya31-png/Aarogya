@@ -997,6 +997,8 @@ model Organization {
   name          String
   legalName     String?
   status        OrganizationStatus @default(ACTIVE)
+  /// Clinic pilot (f): a demo organisation (synthetic data only, "Demo" on every screen, nothing sent, never listed).
+  demo          Boolean            @default(false)
   createdAt     DateTime           @default(now())
   updatedAt     DateTime           @default(now()) @updatedAt
   suspendedAt   DateTime?
@@ -14841,4 +14843,20 @@ model SampleDispatchItem {
   receivedByUserId String?
 
   @@index([dispatchId])
+}
+
+/// Clinic pilot (f): "Send feedback" from a clinic's staff, landing in the console's support queue (its SupportTicket).
+/// The optional screenshot is the app's own render of the screen with the work area's text masked, previewed by the
+/// sender before sending; kept here (at most 600 KB), shown only in the console.
+model ClinicFeedback {
+  id             String   @id @default(cuid())
+  facilityId     String
+  userId         String
+  ticketId       String   @unique
+  text           String
+  screenshot     Bytes?
+  screenshotType String?
+  createdAt      DateTime @default(now())
+
+  @@index([facilityId, createdAt])
 }

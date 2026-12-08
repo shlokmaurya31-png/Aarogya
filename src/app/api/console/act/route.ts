@@ -9,6 +9,7 @@ import { parseRange } from "@/lib/platform/metrics/query";
 import { TILE_IDS } from "@/lib/platform/tiles";
 import * as ops from "@/lib/platform/operations";
 import * as c2 from "@/lib/platform/console2";
+import { resetDemoClinic } from "@/lib/clinic/demo";
 import * as bg from "@/lib/platform/breakGlass";
 import { launchItemsFromDocs } from "@/lib/platform/launchDocs";
 import { rateLimit } from "@/lib/auth/rateLimit";
@@ -70,6 +71,8 @@ export async function POST(req: NextRequest) {
       case "launch.update": await c2.updateLaunchItem(actor, s(b, "id"), b); break;
       case "launch.sync": result = await c2.syncLaunchItems(actor, await launchItemsFromDocs()); break;
       case "ticket.create": result = await c2.createTicket(actor, b); break;
+      // Clinic pilot (f): a fresh demo clinic; its login's password is in this answer only.
+      case "demo.reset": result = await resetDemoClinic(actor); break;
       case "ticket.update": await c2.updateTicket(actor, s(b, "id"), b); break;
       case "announcement.draft": result = await c2.draftAnnouncement(actor, b); break;
       case "announcement.send": result = await c2.sendAnnouncement(actor, s(b, "id")); break;

@@ -10,6 +10,10 @@
  *   CP-C  a family member's report: each proxy with VIEW and LABS is told in the app and, on their opt-in, by
  *         WhatsApp/SMS, only "A report for a family member is ready." (no name, no detail); a proxy without LABS,
  *         without VIEW, or whose grant was revoked gets nothing.
+ *   CP-F  the pilot kit: the demo clinic (platform staff only; synthetic; nothing sent; no lab orders; never in the
+ *         pilot figures; a reset retires the old login), the first-run checklist (gone when done), "Send feedback"
+ *         (a support ticket, the masked picture kept, its size and type checked), the pilot figures (aggregates,
+ *         "<5"), and the getting-started sheet from the clinic's own set-up.
  *   CP-D  labs: a collection centre in the lab's organisation; an accession routed to it; collected there with barcode
  *         labels (one per sample, Code 128); sent on a dispatch list (UHIDs, never names); received at the lab only
  *         once dispatched, by scanning a label (or typing it), closing the item and the dispatch, each evented; another
@@ -38,6 +42,16 @@ import { verifiedPhone } from "./lib/householdFixture";
 import { setOwnMessagingPreference } from "../src/lib/messaging/preferences";
 import { clinicCtx, clinicStaff, clinicWithDoctor, linkedPatient, platformVerifier } from "./lib/clinicFixture";
 import { labCtx, labStaff, labWithPathologist } from "./lib/labFixture";
+import { resetDemoClinic } from "../src/lib/clinic/demo";
+import { clinicPilotState } from "../src/lib/clinic/pilotState";
+import { sendFeedback } from "../src/lib/clinic/feedback";
+import { gettingStarted } from "../src/lib/clinic/gettingStarted";
+import { signPrescription } from "../src/lib/clinic/prescriptions";
+import { labsForOrdering } from "../src/lib/lab/orders";
+import { pilotMetrics } from "../src/lib/platform/pilotMetrics";
+import { verifyPassword } from "../src/lib/auth/password";
+import type { ConsoleActor } from "../src/lib/platform/access";
+import type { PlatformRole } from "@prisma/client";
 
 const { report, done } = reporter();
 const facilityEvents = (facilityId: string, type: string) => prisma.domainEventOutbox.findMany({ where: { facilityId, eventType: type } });
@@ -259,6 +273,67 @@ async function main() {
   report("CP-D: a newly critical value raises the critical alert", after.critical && (await prisma.labCriticalAlert.findUnique({ where: { accessionId: r1.accessionId } }))?.status === "OPEN");
   await markClinicLabAlertRead(D1, amendedAlert!.id);
   report("CP-D: opening the amendment notice isn't acknowledging the critical alert", (await prisma.labCriticalAlert.findUniqueOrThrow({ where: { accessionId: r1.accessionId } })).status === "OPEN");
+
+  // ── CP-F: the demo clinic.
+  async function consoleMember(role: PlatformRole): Promise<ConsoleActor> {
+    const u = await prisma.user.create({ data: { email: `cp-console-${role.toLowerCase()}-${tag}@verify.aarogya`, passwordHash: "x", role: "AAROGYA_ADMIN", displayName: `Console ${role}` } });
+    const m = await prisma.platformMember.create({ data: { userId: u.id, role } });
+    return { userId: u.id, role, memberId: m.id, email: u.email, displayName: u.displayName };
+  }
+  const viewer = await consoleMember("PLATFORM_VIEWER");
+  const admin = await consoleMember("PLATFORM_ADMIN");
+  report("CP-F: a console viewer can't reset the demo clinic", await refused(resetDemoClinic(viewer)));
+  const before0 = await pilotMetrics();
+  const demo1 = await resetDemoClinic(admin);
+  await drain();
+  const demoFac = await prisma.facility.findUniqueOrThrow({ where: { id: demo1.facilityId }, select: { organizationId: true, dataClassification: true, organization: { select: { demo: true } } } });
+  const demoUser = await prisma.user.findUniqueOrThrow({ where: { email: demo1.email }, select: { id: true, passwordHash: true } });
+  const demoDoctor = await prisma.doctorProfile.findUniqueOrThrow({ where: { userId: demoUser.id }, select: { listed: true } });
+  report("CP-F: the reset makes a demo organisation of its own, its data marked synthetic, its doctor never listed", demoFac.organization?.demo === true && demoFac.dataClassification === "SYNTHETIC" && demoDoctor.listed === false && (await prisma.facility.count({ where: { organizationId: demoFac.organizationId } })) === 1);
+  report("CP-F: the demo login works with the password shown once", await verifyPassword(demo1.password, demoUser.passwordHash));
+  report("CP-F: five synthetic patients, three with a signed prescription", (await prisma.patient.count({ where: { facilityId: demo1.facilityId } })) === 5 && (await facilityEvents(demo1.facilityId, "PrescriptionSigned")).length === 3);
+  report("CP-F: DemoClinicReset, and the console action recorded", (await facilityEvents(demo1.facilityId, "DemoClinicReset")).length === 1 && (await prisma.platformAuditLog.count({ where: { action: "demo.reset", targetId: demoFac.organizationId! } })) === 1);
+  report("CP-F: nothing from the demo clinic is sent to anyone", (await prisma.outboundMessage.count({ where: { facilityId: demo1.facilityId, status: { in: ["SENT", "QUEUED"] } } })) === 0);
+  const DD = await clinicCtx(demoUser.id, demo1.facilityId);
+  report("CP-F: the demo clinic shows as demo (the banner) with no checklist (its steps are done)", (await clinicPilotState(DD)).demo && (await clinicPilotState(DD)).checklist === null);
+  const demoVisit = await prisma.encounter.findFirstOrThrow({ where: { facilityId: demo1.facilityId } });
+  report("CP-F: the demo clinic lists no labs and can't order from one", (await labsForOrdering(demo1.facilityId)).labs.length === 0 && await refused(orderLabTests(DD, demoVisit.id, { labFacilityId: L.facilityId, catalogTestIds: [fbs.id] })));
+  report("CP-F: the demo clinic is never in the pilot figures", JSON.stringify((({ generatedAt: _g, ...m }) => m)(await pilotMetrics())) === JSON.stringify((({ generatedAt: _g, ...m }) => m)(before0)));
+  const demo2 = await resetDemoClinic(admin);
+  const oldUser = await prisma.user.findUniqueOrThrow({ where: { id: demoUser.id }, select: { passwordHash: true } });
+  report("CP-F: a second reset retires the first: its login's password no longer works, its membership suspended", demo2.retiredClinics >= 1 && !(await verifyPassword(demo1.password, oldUser.passwordHash)) && (await prisma.facilityMembership.count({ where: { facilityId: demo1.facilityId, status: "ACTIVE" } })) === 0 && demo2.email !== demo1.email);
+
+  // ── CP-F: the first-run checklist.
+  const fresh = await clinicWithDoctor(v);
+  const F = await clinicCtx(fresh.userId, fresh.facilityId);
+  const st0 = await clinicPilotState(F);
+  const step = (st: typeof st0, k: string) => st.checklist?.find((x) => x.step === k)?.done;
+  report("CP-F: a new clinic's checklist: profile, timings and fee done at set-up; no patient or prescription yet", !st0.demo && step(st0, "profile") === true && step(st0, "timings") === true && step(st0, "fees") === true && step(st0, "firstPatient") === false && step(st0, "firstPrescription") === false);
+  const ftok = await registerWalkIn(F, { fullName: "Pilot Firstpatient", sex: "FEMALE", ageYears: 40, phone: "9000011111" });
+  report("CP-F: the first walk-in ticks the first patient", step(await clinicPilotState(F), "firstPatient") === true);
+  const fvis = await startVisit(F, { tokenId: ftok.tokenId });
+  await signPrescription(F, fvis.encounterId, { lines: [{ inn: "Paracetamol", strength: "500 mg", form: "TAB", dose: "1", frequency: "TDS", days: 3, timing: "AFTER_FOOD" }] });
+  report("CP-F: the first prescription completes it, and the checklist is gone", (await clinicPilotState(F)).checklist === null);
+
+  // ── CP-F: Send feedback.
+  const desk = await clinicStaff(fresh.facilityId);
+  const DK = await clinicCtx(desk.userId, fresh.facilityId);
+  const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082", "hex");
+  const fb = await sendFeedback(DK, { text: "The token screen is slow on my phone", screen: "/clinic", screenshot: `data:image/png;base64,${png.toString("base64")}` });
+  const ticket = await prisma.supportTicket.findUniqueOrThrow({ where: { id: fb.ticketId }, include: { events: true } });
+  const row = await prisma.clinicFeedback.findUniqueOrThrow({ where: { id: fb.feedbackId } });
+  report("CP-F: feedback lands in the console's support queue (source CLINIC, tagged feedback), its text the first entry", ticket.source === "CLINIC" && ticket.tags.includes("feedback") && ticket.status === "OPEN" && ticket.events.some((e) => e.text === "The token screen is slow on my phone"));
+  report("CP-F: the picture is kept with it, and ClinicFeedbackSent and the audit say a picture came", !!row.screenshot && Buffer.from(row.screenshot).equals(png) && row.screenshotType === "image/png" && (await facilityEvents(fresh.facilityId, "ClinicFeedbackSent")).some((e) => (e.payload as { screenshot: boolean }).screenshot) && (await prisma.auditEvent.count({ where: { type: "clinic.feedbackSent", detail: { path: ["feedbackId"], equals: fb.feedbackId } } })) === 1);
+  report("CP-F: a picture that isn't a PNG or JPEG, or claims the wrong type, is refused", await refused(sendFeedback(DK, { text: "Another note", screenshot: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}` })) && await refused(sendFeedback(DK, { text: "Another note", screenshot: `data:image/jpeg;base64,${png.toString("base64")}` })));
+  report("CP-F: a picture over 600 KB, or no text, is refused", await refused(sendFeedback(DK, { text: "Big", screenshot: `data:image/png;base64,${Buffer.concat([png, Buffer.alloc(700 * 1024)]).toString("base64")}` })) && await refused(sendFeedback(DK, { text: "" })));
+  report("CP-F: text alone is fine", (await sendFeedback(DK, { text: "Please add Hindi drug names" })).sent);
+
+  // ── CP-F: the pilot figures and the getting-started sheet.
+  const m = await pilotMetrics();
+  const figures = Object.entries(m).filter(([k]) => k !== "generatedAt").map(([, f]) => f as { value: string; suppressed: boolean });
+  report("CP-F: every pilot figure is an aggregate: a number, a rate or \"<5\", never an id", figures.length === 7 && figures.every((f) => /^(<5|\d+(\.\d)?%?)$/.test(f.value) && (f.value === "<5") === f.suppressed) && !JSON.stringify(m).includes(fresh.facilityId) && !JSON.stringify(m).includes(fresh.userId));
+  const gs = await gettingStarted(fresh.facilityId);
+  report("CP-F: the getting-started sheet is this clinic's: its name, phone, fee and timings in Hindi and English", gs.name.startsWith("Clinic ") && gs.phone === "+91 11 4000 0000" && gs.fee === "₹400" && gs.timings.en[0] === "Sun, Mon, Tue, Wed, Thu, Fri, Sat 00:00–24:00" && gs.timings.hi[0].startsWith("रवि, सोम"));
 
   await done();
 }

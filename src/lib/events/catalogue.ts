@@ -2311,6 +2311,16 @@ export const EVENT_CONTRACTS: EventContract[] = [
     payload: z.object({ facilityId: id, accessionId: id, requisitionId: optId, bookingId: optId }).strict(),
   }),
   contract({
+    type: "DemoClinicReset", version: 1, aggregateType: "CLINIC", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic pilot (platform staff reset the demo clinic: a fresh demo organisation with synthetic patients; the previous ones retired)",
+    payload: z.object({ facilityId: id, retiredClinics: count }).strict(),
+  }),
+  contract({
+    type: "ClinicFeedbackSent", version: 1, aggregateType: "CLINIC", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (a clinic's staff member sent feedback from the app; it lands in the console's support queue)",
+    payload: z.object({ facilityId: id, feedbackId: id, ticketId: id, screenshot: z.boolean() }).strict(),
+  }),
+  contract({
     type: "LabCentreAdded", version: 1, aggregateType: "LAB", scope: "FACILITY",
     sensitivity: "LOW", producer: "clinic pilot (a lab's admin adds a collection centre that sends its samples to the lab)",
     payload: z.object({ facilityId: id, centreFacilityId: id }).strict(),

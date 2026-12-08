@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
 import { LabAlerts } from "./LabAlerts";
+import { Checklist, usePilotState } from "./PilotKit";
 import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
 
 interface Token { tokenId: string; label: string; status: string; room: string | null; patientId: string; name: string; sex: string; age: number | null; encounterId: string | null }
@@ -24,6 +25,7 @@ function carrySearch<T extends { fullName: string; phone: string }>(n: T, before
 export function TodayBoard() {
   const { t } = useClinicT();
   const router = useRouter();
+  const pilot = usePilotState();
   const [board, setBoard] = useState<{ waiting: number; seen: number; tokens: Token[] } | null>(null);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<{ q: string; hits: Hit[] }>({ q: "", hits: [] });
@@ -70,6 +72,7 @@ export function TodayBoard() {
 
   return (
     <div className="flex flex-col gap-3">
+      <Checklist steps={pilot?.checklist ?? null} />
       <LabAlerts />
       <div className="grid grid-cols-2 gap-3">
         <Panel><p className="text-[13px] text-text-secondary">{t("today.waiting")}</p><p className="text-[28px] font-semibold" data-testid="waiting-count">{board?.waiting ?? "–"}</p></Panel>

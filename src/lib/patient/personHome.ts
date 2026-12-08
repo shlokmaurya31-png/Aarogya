@@ -91,3 +91,12 @@ export async function prescriptionPdf(userId: string, documentId: string, member
   const { url } = await getStorageAdapter().signedDownloadUrl(d.storageRef, 300);
   return { downloadUrl: url };
 }
+
+/**
+ * Clinic pilot (f): how many people opened a notice of this kind in the window: one number for the console's pilot
+ * figures (it never sees who).
+ */
+export async function peopleWhoOpened(kind: "PRESCRIPTION_READY", since: Date): Promise<number> {
+  const seen = await prisma.personNoticeSeen.groupBy({ by: ["personId"], where: { seenAt: { gte: since }, notificationId: { in: (await prisma.personNotification.findMany({ where: { kind, createdAt: { gte: since } }, select: { id: true }, take: 50_000 })).map((n) => n.id) } } });
+  return seen.length;
+}
