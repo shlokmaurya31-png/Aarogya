@@ -11920,6 +11920,9 @@ enum PersonNotificationKind {
   // Labs: a verified lab report is in the person's history; a critical self-requested result (see a doctor today).
   LAB_REPORT_READY
   LAB_CRITICAL
+  /// Clinic pilot: a critical result on a doctor's order that no doctor at the clinic acknowledged in time: the
+  /// patient is told to contact their doctor (never the test or the value).
+  LAB_CONTACT_DOCTOR
 }
 
 enum PersonNotificationStatus {
@@ -14734,4 +14737,54 @@ model RxUsualLine {
   updatedAt  DateTime @updatedAt
 
   @@unique([facilityId, staffId, innKey])
+}
+
+enum LabCriticalAlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  ESCALATED
+  PATIENT_TOLD
+}
+
+/// Clinic pilot: a critical result on a doctor's order, until a doctor at the ordering clinic acknowledges it. Raised
+/// with the release (the lab-critical-alert consumer): the ordering doctor is alerted in the app and by WhatsApp/SMS
+/// (no clinical content). Not acknowledged by escalateAfter (15 minutes): escalated once to another doctor at the
+/// clinic, or, with none, the patient is told to contact their doctor. Every step is evented and audited.
+model LabCriticalAlert {
+  id                    String                 @id @default(cuid())
+  facilityId            String
+  accessionId           String                 @unique
+  requisitionId         String
+  patientId             String
+  encounterId           String?
+  orderingStaffId       String
+  status                LabCriticalAlertStatus @default(OPEN)
+  raisedAt              DateTime
+  escalateAfter         DateTime
+  acknowledgedAt        DateTime?
+  acknowledgedByStaffId String?
+  escalatedAt           DateTime?
+  escalatedToStaffId    String?
+  patientToldAt         DateTime?
+  version               Int                    @default(1)
+  updatedAt             DateTime               @updatedAt
+
+  @@index([status, escalateAfter])
+  @@index([facilityId, status])
+}
+
+/// Clinic pilot: a staff member's own choice to get alerts (critical results) on their verified work phone
+/// (LoginPhone), by WhatsApp or SMS. Opting in needs a verified work phone; opting out wins at once (the sender
+/// re-checks). Only no-content templates go to staff (STAFF_CRITICAL_ALERT).
+model StaffAlertPreference {
+  id           String             @id @default(cuid())
+  userId       String
+  channel      MessagingChannel
+  status       MessagingOptStatus
+  loginPhoneId String
+  version      Int                @default(1)
+  recordedAt   DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([userId, channel])
 }

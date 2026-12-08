@@ -144,5 +144,16 @@ const d: Record<ClinicKey, string> = {
   "me.note": "संदेश में कभी दवा, जाँच या नतीजे नहीं होते। केवल एक लिंक।",
   "me.noPhone": "पहले अपना मोबाइल नंबर जोड़ें और सत्यापित करें।",
   "rx.usual": "आपका सामान्य",
+  "alerts.title": "मेरे फ़ोन पर गंभीर अलर्ट",
+  "alerts.note": "जब कोई लैब आपके ऑर्डर पर गंभीर नतीजा जारी करती है, तो आपको यह भी मिलता है: \"एक गंभीर नतीजे पर आपका ध्यान चाहिए। Aarogya खोलें।\" कभी मरीज़, जाँच या मान नहीं।",
+  "alerts.mobile": "आपका मोबाइल नंबर",
+  "alerts.sendCode": "कोड भेजें",
+  "alerts.code": "{to} पर भेजा गया कोड",
+  "alerts.confirm": "पुष्टि करें",
+  "alerts.phone": "फ़ोन: {phone}",
+  "alerts.whatsapp": "WhatsApp",
+  "alerts.sms": "SMS",
+  "alerts.on": "चालू",
+  "alerts.off": "बंद",
 };
 export default d;

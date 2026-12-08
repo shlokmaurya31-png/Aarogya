@@ -18,6 +18,7 @@ import { sweepShareExpiry } from "@/lib/sharing/shares";
 import { sweepAccessRequestExpiry } from "@/lib/sharing/requests";
 import { sweepAccessSummaries } from "@/lib/person/notifications";
 import { sweepFollowUpReminders } from "@/lib/clinic/followUps";
+import { sweepCriticalAlerts } from "@/lib/lab/criticalAlerts";
 import { sweepReminders } from "@/lib/reminders/reminders";
 import { purgeCollectionAddresses } from "@/lib/lab/results";
 import { sweepNextSlots } from "@/lib/doctors/slots";
@@ -179,7 +180,9 @@ async function runTickSteps(opts: RunTickOptions = {}): Promise<RunTickResult> {
   const clinics = Date.now() - started < budgetMs ? { followUpReminders: (await sweepFollowUpReminders({ now: opts.now })).queued } : { followUpReminders: 0 };
   // Patient experience: medicine reminders the person turned on (one per dose time, never in quiet hours).
   const reminders = Date.now() - started < budgetMs ? await sweepReminders({ now: opts.now }) : { sent: 0, ended: 0 };
-  const labs = { addressesPurged: Date.now() - started < budgetMs ? (await purgeCollectionAddresses({ now: opts.now })).purged : 0 };
+  // Clinic pilot: critical alerts nobody acknowledged in 15 minutes are escalated (or the patient told).
+  const criticalAlerts = Date.now() - started < budgetMs ? await sweepCriticalAlerts({ now: opts.now }) : { escalated: 0, patientsTold: 0 };
+  const labs = { addressesPurged: Date.now() - started < budgetMs ? (await purgeCollectionAddresses({ now: opts.now })).purged : 0, criticalEscalated: criticalAlerts.escalated, criticalPatientsTold: criticalAlerts.patientsTold };
   // Week 5c: card shares past their expiry, check-ins nobody arrived for, and "check-in is open" notices.
   const insurance = Date.now() - started < budgetMs
     ? { cardSharesEnded: (await sweepExpiredCardShares(opts.now)).ended, checkInsLapsed: (await sweepStaleCheckIns(opts.now)).lapsed, checkInNotices: (await sweepCheckInOpen(opts.now)).queued }

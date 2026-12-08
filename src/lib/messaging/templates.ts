@@ -7,7 +7,7 @@ import type { LanguageCode } from "@/lib/i18nShell";
  * (a link to Aarogya, a 6-digit code, a time). No variable can carry a medicine, test, value, diagnosis, specialty or
  * facility type: the unit test refuses one that could. The sender's name is a prefix the patient opts into.
  */
-export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE" | "LAB_REPORT_READY";
+export type TemplateId = "RX_READY" | "FOLLOW_UP_TOMORROW" | "ACCESS_REQUEST_WAITING" | "CONSENT_CODE" | "OPT_IN_CONFIRMED" | "REMINDER_DUE" | "LAB_REPORT_READY" | "STAFF_CRITICAL_ALERT" | "LAB_CONTACT_DOCTOR";
 export type VarKind = "link" | "code";
 export interface TemplateDef {
   version: number;
@@ -19,6 +19,42 @@ export interface TemplateDef {
 }
 
 export const TEMPLATES: Record<TemplateId, TemplateDef> = {
+  // Clinic pilot: to a doctor (their own opt-in), a critical result waits for them. No patient, test, value or link:
+  // a lock screen shows it, and the doctor opens Aarogya themselves.
+  STAFF_CRITICAL_ALERT: {
+    version: 1, vars: {}, link: null, review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "A critical result needs your attention. Open Aarogya.",
+      hi: "एक गंभीर नतीजे पर आपका ध्यान चाहिए। Aarogya खोलें।",
+      bn: "একটি গুরুতর ফলাফলে আপনার মনোযোগ দরকার। Aarogya খুলুন।",
+      mr: "एका गंभीर निकालाकडे तुमचे लक्ष हवे आहे. Aarogya उघडा.",
+      te: "ఒక తీవ్రమైన ఫలితానికి మీ శ్రద్ధ అవసరం. Aarogya తెరవండి.",
+      ta: "ஒரு தீவிர முடிவுக்கு உங்கள் கவனம் தேவை. Aarogya-வைத் திறக்கவும்.",
+      gu: "એક ગંભીર પરિણામ પર તમારું ધ્યાન જરૂરી છે. Aarogya ખોલો.",
+      ur: "ایک سنگین نتیجے پر آپ کی توجہ درکار ہے۔ Aarogya کھولیں۔",
+      kn: "ಒಂದು ಗಂಭೀರ ಫಲಿತಾಂಶಕ್ಕೆ ನಿಮ್ಮ ಗಮನ ಬೇಕು. Aarogya ತೆರೆಯಿರಿ.",
+      or: "ଏକ ଗୁରୁତର ଫଳାଫଳ ପାଇଁ ଆପଣଙ୍କ ଧ୍ୟାନ ଦରକାର। Aarogya ଖୋଲନ୍ତୁ।",
+      ml: "ഒരു ഗുരുതര ഫലത്തിന് നിങ്ങളുടെ ശ്രദ്ധ ആവശ്യമാണ്. Aarogya തുറക്കുക.",
+    },
+  },
+  // Clinic pilot: no doctor at the clinic acknowledged a critical result in time: the patient is asked to contact
+  // their doctor. Never the test, value or lab; the link needs sign-in.
+  LAB_CONTACT_DOCTOR: {
+    version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",
+    text: {
+      en: "Please contact your doctor today about a recent test result. Open Aarogya: {link}",
+      hi: "कृपया हाल के एक जाँच नतीजे के बारे में आज ही अपने डॉक्टर से संपर्क करें। Aarogya खोलें: {link}",
+      bn: "সাম্প্রতিক একটি পরীক্ষার ফলাফল নিয়ে আজই আপনার ডাক্তারের সঙ্গে যোগাযোগ করুন। Aarogya খুলুন: {link}",
+      mr: "अलीकडील एका तपासणी निकालाबद्दल कृपया आजच तुमच्या डॉक्टरांशी संपर्क साधा. Aarogya उघडा: {link}",
+      te: "ఇటీవలి ఒక పరీక్ష ఫలితం గురించి దయచేసి ఈరోజే మీ వైద్యుడిని సంప్రదించండి. Aarogya తెరవండి: {link}",
+      ta: "சமீபத்திய ஒரு பரிசோதனை முடிவு குறித்து இன்றே உங்கள் மருத்துவரைத் தொடர்பு கொள்ளுங்கள். Aarogya-வைத் திறக்கவும்: {link}",
+      gu: "તાજેતરના એક તપાસ પરિણામ વિશે કૃપા કરી આજે જ તમારા ડૉક્ટરનો સંપર્ક કરો. Aarogya ખોલો: {link}",
+      ur: "براہ کرم حالیہ ایک ٹیسٹ کے نتیجے کے بارے میں آج ہی اپنے ڈاکٹر سے رابطہ کریں۔ Aarogya کھولیں: {link}",
+      kn: "ಇತ್ತೀಚಿನ ಒಂದು ಪರೀಕ್ಷಾ ಫಲಿತಾಂಶದ ಬಗ್ಗೆ ದಯವಿಟ್ಟು ಇಂದೇ ನಿಮ್ಮ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ. Aarogya ತೆರೆಯಿರಿ: {link}",
+      or: "ସାମ୍ପ୍ରତିକ ଏକ ପରୀକ୍ଷା ଫଳାଫଳ ବିଷୟରେ ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ। Aarogya ଖୋଲନ୍ତୁ: {link}",
+      ml: "അടുത്തിടെയുള്ള ഒരു പരിശോധനാ ഫലത്തെക്കുറിച്ച് ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ഡോക്ടറെ ബന്ധപ്പെടുക. Aarogya തുറക്കുക: {link}",
+    },
+  },
   // Labs: a report is ready. Never the test, value or lab name (a lock screen shows it); the link needs sign-in.
   LAB_REPORT_READY: {
     version: 1, vars: { link: "link" }, link: "SIGN_IN", review: "PENDING_NATIVE_REVIEW",

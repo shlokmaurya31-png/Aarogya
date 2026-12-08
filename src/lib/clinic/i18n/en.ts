@@ -145,6 +145,17 @@ const en = {
   "me.note": "A message never contains medicines, tests or results. Only a link.",
   "me.noPhone": "Add and verify your mobile number first.",
   "rx.usual": "Your usual",
+  "alerts.title": "Critical alerts on my phone",
+  "alerts.note": "When a lab releases a critical result on your order, you also get: \"A critical result needs your attention. Open Aarogya.\" Never a patient, test or value.",
+  "alerts.mobile": "Your mobile number",
+  "alerts.sendCode": "Send code",
+  "alerts.code": "The code sent to {to}",
+  "alerts.confirm": "Confirm",
+  "alerts.phone": "Phone: {phone}",
+  "alerts.whatsapp": "WhatsApp",
+  "alerts.sms": "SMS",
+  "alerts.on": "on",
+  "alerts.off": "off",
 } as const;
 
 export type ClinicKey = keyof typeof en;

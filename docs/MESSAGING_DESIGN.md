@@ -60,7 +60,8 @@ A closed catalogue (`src/lib/messaging/templates.ts`), each with a version, the 
 | `MEDICINE_REMINDER` | "Medicine reminder for <time>. <link>" | time, link |
 | `ACCESS_REQUEST_WAITING` | "Someone asked to see your record. Open Aarogya to decide: <link>" | link |
 | `CONSENT_CODE` | "Your Aarogya code is <code>. Share it only with the doctor in front of you." | code |
-| `CRITICAL_RESULT_DOCTOR` (to a doctor) | "A critical result needs your attention. Ref <ref>. <link>" | ref, link (sign-in) |
+| `STAFF_CRITICAL_ALERT` (to a doctor, on their own opt-in on their verified work phone) | "A critical result needs your attention. Open Aarogya." | none (no reference or link: the doctor opens Aarogya) |
+| `LAB_CONTACT_DOCTOR` (to the patient, when no doctor at the clinic acknowledged a critical result in 15 minutes) | "Please contact your doctor today about a recent test result. Open Aarogya: <link>" | link (sign-in) |
 | `OPT_IN_CONFIRMED` | "You'll get Aarogya messages on this number. Reply STOP to end." | — |
 
 ## 5. Links

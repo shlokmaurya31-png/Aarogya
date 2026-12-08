@@ -205,6 +205,8 @@ const ORDER = [
   // Labs: orders in, the bench, release and critical alerts, home collection; the route boundary (HTTP).
   "verify-postgres-lab-core",
   "verify-postgres-lab-tenancy",
+  // Clinic pilot readiness: action budgets' services, critical alerts, proxy notices, collection centres, demo, feedback.
+  "verify-postgres-clinic-pilot",
   // §7: the core-journey replay test, extended at each spine step.
   "verify-postgres-core-journey",
   // Batch 4: bounded retries; runs after the tenancy sweep (checks its fixtures)

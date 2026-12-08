@@ -388,8 +388,13 @@ export async function clinicLabAlerts(ctx: ClinicContext) {
 
 export async function markClinicLabAlertRead(ctx: ClinicContext, id: string) {
   const { markRead } = await import("@/lib/hospital/notifications");
-  const n = await prisma.notification.findUnique({ where: { id }, select: { facilityId: true, recipientStaffId: true } });
+  const n = await prisma.notification.findUnique({ where: { id }, select: { facilityId: true, recipientStaffId: true, sourceType: true, sourceId: true } });
   if (!n || n.facilityId !== ctx.facilityId || n.recipientStaffId !== ctx.staffId) throw new NotFoundError();
   await markRead(ctx.staffId, id);
+  // Opening the alert is the doctor's acknowledgement (it stops the 15-minute escalation).
+  if (n.sourceType === "LAB_ACCESSION" && n.sourceId) {
+    const { acknowledgeCriticalAlert } = await import("@/lib/lab/criticalAlerts");
+    await acknowledgeCriticalAlert(ctx, n.sourceId);
+  }
   return { id, read: true };
 }

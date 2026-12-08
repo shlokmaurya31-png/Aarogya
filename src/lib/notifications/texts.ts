@@ -38,6 +38,8 @@ export const TEMPLATE_KEYS = [
   // Labs: a verified report is in the person's history; a critical self-requested result (see a doctor today; no value).
   "notify.LAB_REPORT_READY.title", "notify.LAB_REPORT_READY.body",
   "notify.LAB_CRITICAL.title", "notify.LAB_CRITICAL.body",
+  // Clinic pilot: a critical result on a doctor's order nobody at the clinic acknowledged in time (no value, no test).
+  "notify.LAB_CONTACT_DOCTOR.title", "notify.LAB_CONTACT_DOCTOR.body",
   "code.WORK_PHONE", "code.LINK", "code.MERGE", "code.MERGE.subject",
   "code.CHILD_ADD", "code.GUARDIAN_CHOICE", "code.DEPENDENT_CONSENT", "code.DEPENDENT_CONSENT.subject",
   "code.CLAIM", "code.CLAIM.subject",
@@ -310,6 +312,26 @@ export const TEMPLATES: Record<TemplateKey, Record<SupportedLanguage, string>> =
     ml: "നിങ്ങളുടെ ഒരു ലാബ് ഫലം ഇന്നുതന്നെ ഒരു ഡോക്ടർ കാണണം. ലാബ് നിങ്ങളെ വിളിക്കുകയും ചെയ്യും. Aarogya-ൽ നിങ്ങളുടെ റിപ്പോർട്ട് തുറക്കുക.",
     or: "ଆପଣଙ୍କ ଏକ ଲ୍ୟାବ ଫଳାଫଳ ଆଜି ହିଁ ଡାକ୍ତର ଦେଖିବା ଦରକାର। ଲ୍ୟାବ ଆପଣଙ୍କୁ ଫୋନ୍ ମଧ୍ୟ କରିବ। Aarogya ରେ ଆପଣଙ୍କ ରିପୋର୍ଟ ଖୋଲନ୍ତୁ।",
     ur: "آپ کا ایک لیب نتیجہ آج ہی ڈاکٹر کو دکھانا ضروری ہے۔ لیب آپ کو فون بھی کرے گی۔ Aarogya میں اپنی رپورٹ کھولیں۔",
+  },
+  "notify.LAB_CONTACT_DOCTOR.title": {
+    en: "Please contact your doctor today",
+    hi: "कृपया आज ही अपने डॉक्टर से संपर्क करें", bn: "আজই আপনার ডাক্তারের সঙ্গে যোগাযোগ করুন", mr: "कृपया आजच तुमच्या डॉक्टरांशी संपर्क साधा",
+    te: "దయచేసి ఈరోజే మీ వైద్యుడిని సంప్రదించండి", ta: "இன்றே உங்கள் மருத்துவரைத் தொடர்பு கொள்ளுங்கள்", gu: "કૃપા કરી આજે જ તમારા ડૉક્ટરનો સંપર્ક કરો",
+    kn: "ದಯವಿಟ್ಟು ಇಂದೇ ನಿಮ್ಮ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ", or: "ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ", ml: "ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ഡോക്ടറെ ബന്ധപ്പെടുക",
+    ur: "براہ کرم آج ہی اپنے ڈاکٹر سے رابطہ کریں",
+  },
+  "notify.LAB_CONTACT_DOCTOR.body": {
+    en: "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    hi: "हाल के एक जाँच नतीजे पर आपके डॉक्टर का ध्यान ज़रूरी है। कृपया आज ही अपने क्लिनिक को फ़ोन करें। आपकी रिपोर्ट Aarogya में है।",
+    bn: "সাম্প্রতিক একটি পরীক্ষার ফলাফলে আপনার ডাক্তারের মনোযোগ দরকার। আজই আপনার ক্লিনিকে ফোন করুন। আপনার রিপোর্ট Aarogya-তে আছে।",
+    mr: "अलीकडील एका तपासणी निकालाकडे तुमच्या डॉक्टरांचे लक्ष आवश्यक आहे. कृपया आजच तुमच्या क्लिनिकला फोन करा. तुमचा अहवाल Aarogya मध्ये आहे.",
+    te: "ఇటీవలి ఒక పరీక్ష ఫలితానికి మీ వైద్యుడి శ్రద్ధ అవసరం. దయచేసి ఈరోజే మీ క్లినిక్‌కు ఫోన్ చేయండి. మీ నివేదిక Aarogyaలో ఉంది.",
+    ta: "சமீபத்திய ஒரு பரிசோதனை முடிவுக்கு உங்கள் மருத்துவரின் கவனம் தேவை. இன்றே உங்கள் கிளினிக்கை அழைக்கவும். உங்கள் அறிக்கை Aarogya-வில் உள்ளது.",
+    gu: "તાજેતરના એક તપાસ પરિણામ પર તમારા ડૉક્ટરનું ધ્યાન જરૂરી છે. કૃપા કરી આજે જ તમારા ક્લિનિકને ફોન કરો. તમારો રિપોર્ટ Aarogya માં છે.",
+    kn: "ಇತ್ತೀಚಿನ ಒಂದು ಪರೀಕ್ಷಾ ಫಲಿತಾಂಶಕ್ಕೆ ನಿಮ್ಮ ವೈದ್ಯರ ಗಮನ ಬೇಕು. ದಯವಿಟ್ಟು ಇಂದೇ ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ. ನಿಮ್ಮ ವರದಿ Aarogya ನಲ್ಲಿದೆ.",
+    or: "ସାମ୍ପ୍ରତିକ ଏକ ପରୀକ୍ଷା ଫଳାଫଳ ପାଇଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ଧ୍ୟାନ ଦରକାର। ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ କ୍ଲିନିକକୁ ଫୋନ କରନ୍ତୁ। ଆପଣଙ୍କ ରିପୋର୍ଟ Aarogya ରେ ଅଛି।",
+    ml: "അടുത്തിടെയുള്ള ഒരു പരിശോധനാ ഫലത്തിന് നിങ്ങളുടെ ഡോക്ടറുടെ ശ്രദ്ധ ആവശ്യമാണ്. ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ക്ലിനിക്കിൽ വിളിക്കുക. നിങ്ങളുടെ റിപ്പോർട്ട് Aarogya-ൽ ഉണ്ട്.",
+    ur: "حالیہ ایک ٹیسٹ کے نتیجے پر آپ کے ڈاکٹر کی توجہ ضروری ہے۔ براہ کرم آج ہی اپنے کلینک کو فون کریں۔ آپ کی رپورٹ Aarogya میں ہے۔",
   },
   "notify.APPOINTMENT_TIME_ZONE_CHANGED.title": {
     en: "Please check the time of your visit",

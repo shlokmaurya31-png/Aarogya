@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useClinicT } from "@/lib/clinic/i18n";
 import { api, Btn, Field, Note, Panel, TextIn, rupees } from "./ui";
+import { AlertPhone } from "./AlertPhone";
 
 /** Clinic first — follow-ups, the day's close and reports, and settings. */
 
@@ -101,6 +102,7 @@ export function SettingsPage() {
           {!s.aiEnabled ? <p className="mt-3 text-[14px] text-text-secondary">{t("settings.aiOff")}</p> : null}
         </Panel>
       ) : null}
+      <AlertPhone />
       <Panel title={t("settings.team")}>
         <ul className="flex flex-col gap-2">
           {team.map((m) => (

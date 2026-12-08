@@ -2520,6 +2520,186 @@
     "reviewer": null
   },
   {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "hi",
+    "en": "Please contact your doctor today",
+    "text": "कृपया आज ही अपने डॉक्टर से संपर्क करें",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "mr",
+    "en": "Please contact your doctor today",
+    "text": "कृपया आजच तुमच्या डॉक्टरांशी संपर्क साधा",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "ta",
+    "en": "Please contact your doctor today",
+    "text": "இன்றே உங்கள் மருத்துவரைத் தொடர்பு கொள்ளுங்கள்",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "bn",
+    "en": "Please contact your doctor today",
+    "text": "আজই আপনার ডাক্তারের সঙ্গে যোগাযোগ করুন",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "gu",
+    "en": "Please contact your doctor today",
+    "text": "કૃપા કરી આજે જ તમારા ડૉક્ટરનો સંપર્ક કરો",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "te",
+    "en": "Please contact your doctor today",
+    "text": "దయచేసి ఈరోజే మీ వైద్యుడిని సంప్రదించండి",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "kn",
+    "en": "Please contact your doctor today",
+    "text": "ದಯವಿಟ್ಟು ಇಂದೇ ನಿಮ್ಮ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "ml",
+    "en": "Please contact your doctor today",
+    "text": "ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ഡോക്ടറെ ബന്ധപ്പെടുക",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "or",
+    "en": "Please contact your doctor today",
+    "text": "ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "ur",
+    "en": "Please contact your doctor today",
+    "text": "براہ کرم آج ہی اپنے ڈاکٹر سے رابطہ کریں",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "hi",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "हाल के एक जाँच नतीजे पर आपके डॉक्टर का ध्यान ज़रूरी है। कृपया आज ही अपने क्लिनिक को फ़ोन करें। आपकी रिपोर्ट Aarogya में है।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "mr",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "अलीकडील एका तपासणी निकालाकडे तुमच्या डॉक्टरांचे लक्ष आवश्यक आहे. कृपया आजच तुमच्या क्लिनिकला फोन करा. तुमचा अहवाल Aarogya मध्ये आहे.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "ta",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "சமீபத்திய ஒரு பரிசோதனை முடிவுக்கு உங்கள் மருத்துவரின் கவனம் தேவை. இன்றே உங்கள் கிளினிக்கை அழைக்கவும். உங்கள் அறிக்கை Aarogya-வில் உள்ளது.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "bn",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "সাম্প্রতিক একটি পরীক্ষার ফলাফলে আপনার ডাক্তারের মনোযোগ দরকার। আজই আপনার ক্লিনিকে ফোন করুন। আপনার রিপোর্ট Aarogya-তে আছে।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "gu",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "તાજેતરના એક તપાસ પરિણામ પર તમારા ડૉક્ટરનું ધ્યાન જરૂરી છે. કૃપા કરી આજે જ તમારા ક્લિનિકને ફોન કરો. તમારો રિપોર્ટ Aarogya માં છે.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "te",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "ఇటీవలి ఒక పరీక్ష ఫలితానికి మీ వైద్యుడి శ్రద్ధ అవసరం. దయచేసి ఈరోజే మీ క్లినిక్‌కు ఫోన్ చేయండి. మీ నివేదిక Aarogyaలో ఉంది.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "kn",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "ಇತ್ತೀಚಿನ ಒಂದು ಪರೀಕ್ಷಾ ಫಲಿತಾಂಶಕ್ಕೆ ನಿಮ್ಮ ವೈದ್ಯರ ಗಮನ ಬೇಕು. ದಯವಿಟ್ಟು ಇಂದೇ ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ. ನಿಮ್ಮ ವರದಿ Aarogya ನಲ್ಲಿದೆ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "ml",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "അടുത്തിടെയുള്ള ഒരു പരിശോധനാ ഫലത്തിന് നിങ്ങളുടെ ഡോക്ടറുടെ ശ്രദ്ധ ആവശ്യമാണ്. ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ക്ലിനിക്കിൽ വിളിക്കുക. നിങ്ങളുടെ റിപ്പോർട്ട് Aarogya-ൽ ഉണ്ട്.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "or",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "ସାମ୍ପ୍ରତିକ ଏକ ପରୀକ୍ଷା ଫଳାଫଳ ପାଇଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ଧ୍ୟାନ ଦରକାର। ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ କ୍ଲିନିକକୁ ଫୋନ କରନ୍ତୁ। ଆପଣଙ୍କ ରିପୋର୍ଟ Aarogya ରେ ଅଛି।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "ur",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "حالیہ ایک ٹیسٹ کے نتیجے پر آپ کے ڈاکٹر کی توجہ ضروری ہے۔ براہ کرم آج ہی اپنے کلینک کو فون کریں۔ آپ کی رپورٹ Aarogya میں ہے۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
     "key": "code.WORK_PHONE",
     "language": "hi",
     "en": "Aarogya: your code to verify this phone on your work login is {code}. It expires in {minutes} minutes. Don't share it.",

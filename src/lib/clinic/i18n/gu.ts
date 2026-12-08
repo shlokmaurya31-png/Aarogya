@@ -42,5 +42,16 @@ const d: Record<ClinicKey, string> = {
   "me.title": "સંદેશા", "me.whatsapp": "WhatsApp", "me.sms": "SMS", "me.showSender": "મોકલનારનું નામ બતાવો",
   "me.note": "સંદેશામાં ક્યારેય દવા, તપાસ કે પરિણામ હોતાં નથી. ફક્ત એક લિંક.", "me.noPhone": "પહેલાં તમારો મોબાઇલ નંબર ઉમેરો અને ચકાસો.",
   "rx.usual": "તમારું સામાન્ય",
+  "alerts.title": "મારા ફોન પર ગંભીર ચેતવણીઓ",
+  "alerts.note": "કોઈ લેબ તમારા ઓર્ડર પર ગંભીર પરિણામ જાહેર કરે ત્યારે તમને આ પણ મળે છે: \"એક ગંભીર પરિણામ પર તમારું ધ્યાન જરૂરી છે. Aarogya ખોલો.\" ક્યારેય દર્દી, તપાસ કે મૂલ્ય નહીં.",
+  "alerts.mobile": "તમારો મોબાઇલ નંબર",
+  "alerts.sendCode": "કોડ મોકલો",
+  "alerts.code": "{to} પર મોકલેલો કોડ",
+  "alerts.confirm": "પુષ્ટિ કરો",
+  "alerts.phone": "ફોન: {phone}",
+  "alerts.whatsapp": "WhatsApp",
+  "alerts.sms": "SMS",
+  "alerts.on": "ચાલુ",
+  "alerts.off": "બંધ",
 };
 export default d;
