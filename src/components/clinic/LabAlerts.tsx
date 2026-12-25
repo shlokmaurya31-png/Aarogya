@@ -7,7 +7,7 @@ import { api } from "./ui";
 /** Labs — the ordering doctor's critical lab alerts, at the top of the Today board (none: nothing shown). */
 export function LabAlerts() {
   const { t } = useLabT();
-  const [alerts, setAlerts] = useState<{ id: string; body: string | null; href: string | null }[]>([]);
+  const [alerts, setAlerts] = useState<{ id: string; kind?: "CRITICAL" | "AMENDED"; body: string | null; href: string | null }[]>([]);
   useEffect(() => { api<{ alerts: typeof alerts }>("/api/clinic/lab-alerts").then((r) => setAlerts(r.alerts)).catch(() => undefined); }, []);
   if (!alerts.length) return null;
   return (
@@ -16,7 +16,7 @@ export function LabAlerts() {
       <ul className="flex flex-col gap-2">
         {alerts.map((a) => (
           <li key={a.id} className="text-[14px] text-red-900">
-            {a.href ? <Link href={a.href} onClick={() => void api(`/api/clinic/lab-alerts/${a.id}`, { body: {} }).catch(() => undefined)} className="inline-flex min-h-12 items-center underline sm:min-h-10" data-testid="lab-alert">{t("alert.open")}</Link> : null}
+            {a.href ? <Link href={a.href} onClick={() => void api(`/api/clinic/lab-alerts/${a.id}`, { body: {} }).catch(() => undefined)} className="inline-flex min-h-12 items-center underline sm:min-h-10" data-testid={a.kind === "AMENDED" ? "lab-amended-alert" : "lab-alert"}>{t(a.kind === "AMENDED" ? "alert.amended" : "alert.open")}</Link> : null}
           </li>
         ))}
       </ul>

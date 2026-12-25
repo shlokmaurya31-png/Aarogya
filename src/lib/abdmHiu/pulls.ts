@@ -9,6 +9,7 @@ import { ABDM_HI_TYPES } from "@/lib/events/catalogue";
 import { requireOwnedPerson } from "@/lib/person/access";
 import { queuePersonNotificationTx } from "@/lib/person/notifications";
 import { appNow } from "@/lib/time/clock";
+import { DEFAULT_TIME_ZONE, dayKey } from "@/lib/time/zone";
 import { parseBody } from "@/lib/clinic/validate";
 import { hiuAdapter, type HiType } from "./adapter";
 
@@ -51,6 +52,9 @@ export function abdmHospitals() {
   return { hospitals: hiuAdapter().hips(), mode: hiuAdapter().mode };
 }
 
+/** Is a YYYY-MM-DD day after today in India? (Compared in UTC, "today" was refused from 00:00 to 05:30 IST.) */
+export const isFutureIndiaDay = (day: string, now: Date): boolean => day > dayKey(now, DEFAULT_TIME_ZONE);
+
 export async function startPull(userId: string, body: unknown) {
   refuseAadhaar(body);
   const b = parseBody(StartSchema, body);
@@ -62,7 +66,7 @@ export async function startPull(userId: string, body: unknown) {
   if (!hip) throw new NotFoundError();
   const from = new Date(`${b.from}T00:00:00Z`), to = new Date(`${b.to}T23:59:59Z`);
   if (to < from || to.getTime() - from.getTime() > 5 * 366 * 86_400_000) throw new BadRequestError("Choose a period of up to five years.");
-  if (to.getTime() > appNow().getTime() + 86_400_000) throw new BadRequestError("The period can't end in the future.");
+  if (isFutureIndiaDay(b.to, appNow())) throw new BadRequestError("The period can't end in the future.");
   const { consentRequestId } = await adapter.requestConsent({ abhaAddress: b.abhaAddress, hipId: hip.hipId, hiTypes: b.hiTypes, from, to });
   const pull = await prisma.$transaction(async (tx) => {
     const row = await tx.abdmPull.create({ data: { personId, abhaAddress: b.abhaAddress, hipId: hip.hipId, hipName: hip.name, hiTypes: b.hiTypes, fromDate: from, toDate: to, consentRequestId, requestedByUserId: userId } });

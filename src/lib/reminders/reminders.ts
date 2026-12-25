@@ -1,3 +1,4 @@
+import { doseWithStrength } from "@/lib/medicines/doseText";
 import { z } from "zod";
 import type { Prisma, ReminderChannel } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -125,7 +126,7 @@ export async function markDose(userId: string, doseId: string, body: unknown) {
 export async function myReminders(userId: string) {
   const own = await requireOwnedPerson(userId);
   const plans = await prisma.reminderPlan.findMany({ where: { recipientPersonId: own, status: "ACTIVE" }, orderBy: { createdAt: "asc" }, take: 50 });
-  const orders = await prisma.medicationOrder.findMany({ where: { id: { in: plans.map((p) => p.medicationOrderId).filter((x): x is string => !!x) } }, select: { id: true, drugName: true, genericName: true, dose: true, frequency: true } });
+  const orders = await prisma.medicationOrder.findMany({ where: { id: { in: plans.map((p) => p.medicationOrderId).filter((x): x is string => !!x) } }, select: { id: true, drugName: true, genericName: true, strength: true, dose: true, frequency: true } });
   const persons = await prisma.person.findMany({ where: { id: { in: [...new Set(plans.map((p) => p.personId))] } }, select: { id: true, displayName: true } });
   const today = dayKey(appNow(), TZ);
   const doses = await prisma.reminderDose.findMany({ where: { planId: { in: plans.map((p) => p.id) }, dueAt: { gte: zonedInstant(today, 0, TZ), lt: zonedInstant(addDays(today, 1), 0, TZ) } }, orderBy: { dueAt: "asc" } });
@@ -134,7 +135,7 @@ export async function myReminders(userId: string) {
       const o = orders.find((x) => x.id === p.medicationOrderId);
       return {
         id: p.id, version: p.version, medicationOrderId: p.medicationOrderId, times: p.times, channel: p.channel, endsOn: p.endsOn, forSelf: p.personId === own, forName: persons.find((x) => x.id === p.personId)?.displayName ?? "",
-        medicine: o ? { name: o.genericName ?? o.drugName, brand: o.genericName && o.drugName !== o.genericName ? o.drugName : null, dose: o.dose, frequency: o.frequency } : null,
+        medicine: o ? { name: o.genericName ?? o.drugName, brand: o.genericName && o.drugName !== o.genericName ? o.drugName : null, dose: doseWithStrength(o), frequency: o.frequency } : null,
         today: doses.filter((d) => d.planId === p.id).map((d) => ({ id: d.id, dueAt: d.dueAt.toISOString(), status: d.status })),
       };
     }),

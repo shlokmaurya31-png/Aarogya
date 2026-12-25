@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { appHomeFor } from "@/lib/auth/appHome";
 import { prisma } from "@/lib/db";
 import { createSession } from "@/lib/auth/session";
 import { clientIp, rateLimit, resetRateLimit } from "@/lib/auth/rateLimit";
@@ -35,7 +36,8 @@ export async function POST(req: NextRequest) {
   await resetRateLimit(`mfa:user:${userId}`);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, role: true, displayName: true, email: true } });
   await createSession(user.id, user.role);
-  const res = NextResponse.json({ id: user.id, role: user.role, displayName: user.displayName, email: user.email });
+  const home = await appHomeFor(user.id, user.role);
+  const res = NextResponse.json({ id: user.id, role: user.role, displayName: user.displayName, email: user.email, ...(home ? { home } : {}) });
   res.cookies.delete({ name: MFA_CHALLENGE_COOKIE, path: "/api/scholar-auth/mfa" });
   return res;
 }

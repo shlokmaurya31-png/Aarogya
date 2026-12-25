@@ -202,6 +202,7 @@ export const AGGREGATE_TYPES = [
   "LAB_REQUISITION",
   "LAB_ACCESSION",
   "LAB_BOOKING",
+  "SAMPLE_DISPATCH",
 ] as const;
 export type AggregateType = (typeof AGGREGATE_TYPES)[number];
 

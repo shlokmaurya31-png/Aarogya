@@ -21,10 +21,12 @@ import { personHome, markNoticeSeen, personPrescriptions, prescriptionPdf } from
 import { createReminder, changeReminder, stopReminder, markDose, myReminders, sweepReminders, outOfQuietHours, TZ } from "../src/lib/reminders/reminders";
 import { startPull, decidePull, revokePull, myPulls, myExternalRecords, deleteExternalRecord } from "../src/lib/abdmHiu/pulls";
 import { hiuAdapter } from "../src/lib/abdmHiu/adapter";
+import { listMedications, listPrescriptions } from "../src/lib/patient/experience/medications";
+import { buildPatientTimeline } from "../src/lib/patient/timeline";
 import { shareHistory } from "../src/lib/sharing/history";
 import type { ShareScope } from "../src/lib/sharing/resolve";
 import { appNow } from "../src/lib/time/clock";
-import { dayKey, zonedInstant } from "../src/lib/time/zone";
+import { addDays, dayKey, zonedInstant } from "../src/lib/time/zone";
 import { drain, notFound, refused, reporter, sharer, tag } from "./lib/shareFixture";
 import { clinicCtx, clinicStaff, clinicWithDoctor, linkedPatient, platformVerifier } from "./lib/clinicFixture";
 
@@ -60,6 +62,12 @@ async function main() {
   const own = await personPrescriptions(A.userId);
   const rx = own.prescriptions.find((p) => p.visitId === vis.encounterId);
   report("PX1a: the person sees their clinic prescription, every line, with the clinic and its PDF", !!rx && rx.lines.length === 3 && rx.facilityKind === "CLINIC" && !!rx.documentId);
+  const lineOf = (name: string) => (rx!.lines as { name: string; strength: string | null }[]).find((l) => l.name === name);
+  report("PX1a2: each line keeps its strength (5 mg; 500 mg)", lineOf("Amlodipine")?.strength === "5 mg" && lineOf("Metformin")?.strength === "500 mg");
+  const pscope = { patientIds: [A.patientId], allowedClasses: new Set(["PRESCRIPTIONS", "MEDICATIONS"]) } as unknown as Parameters<typeof listPrescriptions>[0];
+  report("PX1a3: …and so do the patient portal's prescription and medicine lists, and the timeline",
+    (await listPrescriptions(pscope)).some((p) => p.drug === "Amlodipine" && p.dose === "5 mg, 1") && (await listMedications(pscope)).some((m) => m.drug === "Metformin" && m.dose === "500 mg, 1")
+    && (await buildPatientTimeline(A.patientId, { kind: "PATIENT" })).some((t) => t.summary.includes("Amlodipine 5 mg, 1")));
   report("PX1b: the PDF is a short-lived link for its owner", !!(await prescriptionPdf(A.userId, rx!.documentId!)).downloadUrl);
   report("PX1c: a stranger can't open it (404, like an unknown document)", (await notFound(prescriptionPdf(X.userId, rx!.documentId!))) && (await notFound(prescriptionPdf(X.userId, `c${tag}unknown`))));
   report("PX1d: no grant: a member's prescriptions are 404", await notFound(personPrescriptions(Q.userId, A.personId)));
@@ -86,6 +94,7 @@ async function main() {
   const r1 = await createReminder(A.userId, { medicationOrderId: order("Amlodipine") });
   const r2 = await createReminder(A.userId, { medicationOrderId: order("Paracetamol") });
   report("PX3a: times come from the frequency (OD 09:00; TDS 09:00, 14:00, 21:00), in the app by default", r1.times.join() === "09:00" && r2.times.join() === "09:00,14:00,21:00" && r1.channel === "APP");
+  report("PX3a2: a reminder names the medicine with its strength", (await myReminders(A.userId)).reminders.find((r) => r.id === r1.id)?.medicine?.dose === "5 mg, 1");
   report("PX3b: turning on emits ReminderPlanChanged in the same transaction", (await eventCount(r1.id, "ReminderPlanChanged")) === 1);
   report("PX3c: the same medicine twice is refused", await refused(createReminder(A.userId, { medicationOrderId: order("Amlodipine") })));
   report("PX3d: WhatsApp without the person's opt-in is refused", await refused(createReminder(A.userId, { medicationOrderId: order("Metformin"), channel: "WHATSAPP" })));
@@ -140,6 +149,7 @@ async function main() {
   const body = { abhaAddress: `px${tag}@sbx`, hipId: hip, hiTypes: ["PRESCRIPTION", "DIAGNOSTIC_REPORT"], from: "2025-01-01", to: dayKey(appNow(), TZ) };
   report("PX4b: an Aadhaar-like number anywhere is refused whole", (await refused(startPull(A.userId, { ...body, abhaAddress: "2345 6789 0123" }))) && (await refused(startPull(A.userId, { ...body, note: "234567890123" }))));
   report("PX4c: an unknown hospital is 404; an unknown field is refused", (await notFound(startPull(A.userId, { ...body, hipId: "NOPE-HIP" }))) && (await refused(startPull(A.userId, { ...body, x: 1 }))));
+  report("PX4c2: a period that ends tomorrow is refused; today is fine at any hour (PX4d)", await refused(startPull(A.userId, { ...body, to: addDays(dayKey(appNow(), TZ), 1) })));
   const pull = await startPull(A.userId, body);
   report("PX4d: the request waits for the person's consent, with AbdmPullRequested", pull.status === "REQUESTED" && (await eventCount(pull.id, "AbdmPullRequested")) === 1);
   report("PX4e: someone else can't approve, revoke or see it", (await notFound(decidePull(X.userId, pull.id, { decision: "APPROVE" }))) && (await notFound(revokePull(X.userId, pull.id))) && !(await myPulls(X.userId)).pulls.some((p) => p.id === pull.id));

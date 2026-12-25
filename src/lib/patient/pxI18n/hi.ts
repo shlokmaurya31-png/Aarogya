@@ -23,6 +23,7 @@ const d: Record<PxKey, string> = {
   "rx.remind": "मुझे याद दिलाएँ",
   "rx.reminderOn": "रिमाइंडर चालू है",
   "rx.days": "{n} दिन",
+  "rx.noStrength": "ताक़त दर्ज नहीं है",
   "rx.stopped": "बंद",
   "freq.OD": "दिन में एक बार",
   "freq.BD": "दिन में दो बार",
@@ -84,6 +85,15 @@ const d: Record<PxKey, string> = {
   "abdm.delete": "हटाएँ",
   "abdm.source": "{hospital} से, ABDM के ज़रिए",
   "common.error": "कुछ गलत हो गया। कृपया फिर से कोशिश करें।",
+  "offline.keep": "इंटरनेट न होने पर देखने के लिए मेरी पर्चियाँ इस फ़ोन पर रखें",
+  "offline.keepMember": "इंटरनेट न होने पर देखने के लिए {name} की पर्चियाँ इस फ़ोन पर रखें",
+  "offline.hint": "केवल इस फ़ोन पर, उसी से लॉक करके रखा जाता है, और साइन आउट करने पर मिट जाता है। आप चालू न करें तो बंद रहता है।",
+  "offline.saved": "इस फ़ोन पर सहेजा गया {date}",
+  "offline.banner": "इंटरनेट नहीं है।",
+  "offline.open": "सहेजी गई पर्चियाँ खोलें",
+  "offline.title": "सहेजी गई पर्चियाँ",
+  "offline.none": "इस फ़ोन पर कोई पर्ची सहेजी नहीं है। ऑनलाइन होने पर पर्चियों में इसे चालू करें।",
+  "offline.close": "बंद करें",
 };
 
 export default d;

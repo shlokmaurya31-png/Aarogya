@@ -34,6 +34,7 @@ export const NAV: NavArea[] = [
     { href: "/console/operations", label: "Hospital operations", keywords: "opd ed admissions beds ot lab radiology pharmacy billing preauth no-show" },
     { href: "/console/records", label: "Records pipeline", keywords: "uploads ocr", key: "r" },
     { href: "/console/support", label: "Support", keywords: "tickets", key: "s" },
+    { href: "/console/pilot", label: "Clinic pilot", keywords: "demo feedback metrics clinics adoption" },
     { href: "/console/incidents", label: "Incidents", keywords: "sev outage" },
   ] },
   { area: "AI", screens: [

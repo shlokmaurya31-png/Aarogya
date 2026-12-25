@@ -6,6 +6,8 @@ import { api, Btn, Field, Note, Panel, TextIn } from "./ui";
 import { RxEditor } from "./RxEditor";
 import { ReceiptPanel } from "./ReceiptPanel";
 import { LabOrderPanel } from "./LabOrderPanel";
+import { SharedRecordSections, useSharedDict, type SharedRecordData } from "@/components/hospital-os/SharedRecordSections";
+import { pastMedicine, type PastMedicine } from "@/lib/clinic/pastMedicine";
 
 interface View {
   encounterId: string; status: string;
@@ -15,12 +17,13 @@ interface View {
   notes: { id: string; content: { text?: string } }[];
   diagnoses: { id: string; diagnosis: string }[];
   prescription: { id: string }[];
-  pastVisits: { id: string; at: string; diagnoses: string[]; medicines: { drugName: string; dose: string; frequency: string; durationDays: number | null }[] }[];
-  shared: unknown; consent: "SHARED" | "REQUESTED" | "NONE" | "NOT_LINKED"; followUpOn: string | null;
+  pastVisits: { id: string; at: string; diagnoses: string[]; medicines: PastMedicine[] }[];
+  shared: SharedRecordData | null; canRepeat: boolean; consent: "SHARED" | "REQUESTED" | "NONE" | "NOT_LINKED"; followUpOn: string | null;
 }
 
 export function VisitScreen({ encounterId }: { encounterId: string }) {
   const { t } = useClinicT();
+  const { d } = useSharedDict();
   const [v, setV] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
       </Panel>
 
       <Panel title={t("visit.shared")}>
-        {v.consent === "SHARED" ? <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-[13px]" data-testid="shared-record">{JSON.stringify(v.shared, null, 1).slice(0, 4000)}</pre>
+        {v.consent === "SHARED" && v.shared ? <div className="max-h-[32rem] overflow-auto" data-testid="shared-record" role="region" aria-label={t("visit.shared")} tabIndex={0}><SharedRecordSections data={v.shared} /></div>
           : <p className="text-text-secondary" data-testid="no-share">{v.consent === "NOT_LINKED" ? t("visit.notLinked") : t("visit.noShare")}</p>}
         {v.consent === "REQUESTED" ? <p className="mt-2 text-[14px]">{t("visit.requested")}</p> : null}
         {v.consent === "NONE" || v.consent === "REQUESTED" ? (
@@ -85,7 +88,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
         <Panel title={t("visit.past")}>
           <ul className="flex flex-col gap-2 text-[14px]">
             {v.pastVisits.map((p) => (
-              <li key={p.id}><strong>{new Date(p.at).toLocaleDateString()}</strong> · {p.diagnoses.join(", ")}<br />{p.medicines.map((m) => `${m.drugName} ${m.dose} ${m.frequency}${m.durationDays ? ` × ${m.durationDays}` : ""}`).join("; ")}</li>
+              <li key={p.id}><strong>{new Date(p.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</strong> · {p.diagnoses.join(", ")}<br />{p.medicines.map((m) => pastMedicine(d, m)).join("; ")}</li>
             ))}
           </ul>
         </Panel>
@@ -108,7 +111,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
         </Panel>
       ) : null}
 
-      <RxEditor encounterId={encounterId} signed={v.prescription.length > 0} finished={finished} onSigned={() => void load()} />
+      <RxEditor encounterId={encounterId} canRepeat={v.canRepeat} signed={v.prescription.length > 0} finished={finished} onSigned={() => void load()} />
       <LabOrderPanel encounterId={encounterId} />
 
       {!finished ? (

@@ -22,8 +22,8 @@ Separately, a patient can pull hospital records through ABDM with consent, witho
 
 | Budget | Measure |
 |---|---|
-| Clinic set-up | Under 10 minutes from a verified doctor's first click to a clinic that can take a walk-in |
-| Repeat prescription | Under 30 seconds from opening the visit to a signed prescription, for a medicine the doctor has prescribed before |
+| Clinic set-up | At most 12 typed fields and 6 screens from a verified doctor's sign-in to the first patient's token (was: under 10 minutes; budgets are now counted in actions, see `AGENTS.md`) |
+| Repeat prescription | At most 3 taps and no typing from the Today board to a signed prescription (was: under 30 seconds) |
 | Slow phones | perf:mobile budgets (mid-range Android profile, slow 4G throttling) on every new patient and clinic screen |
 | Printing | Every prescription, requisition, receipt and report prints from the browser on A4 and A5 |
 | Delivery | A prescription and a report reach the patient in the app, and a notice reaches them by WhatsApp or SMS |

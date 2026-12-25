@@ -6,14 +6,15 @@ import { recordStaffAccess } from "@/lib/audit/recordAccess";
 import { emitDomainEvent } from "@/lib/events/emit";
 import { emitFacilityEvent } from "@/lib/events/facilityEvent";
 import { parseBody } from "@/lib/clinic/validate";
-import { collectSpecimen, receiveSpecimen, acceptSpecimen } from "@/lib/hospital/specimenLifecycle";
-import { enterResult, verifyResult } from "@/lib/hospital/labResultLifecycle";
+import { collectSpecimen } from "@/lib/hospital/specimenLifecycle";
+import { amendResult, enterResult, verifyResult } from "@/lib/hospital/labResultLifecycle";
 import { computeAbnormalFlag, findApplicableReferenceRange } from "@/lib/hospital/labCatalog";
 import { queuePersonNotificationTx } from "@/lib/person/notifications";
 import { queueForPersonTx } from "@/lib/messaging/queue";
 import { generateAndStoreDocument } from "@/lib/documents/service";
 import { ageInYears } from "@/lib/patient/age";
 import { appNow } from "@/lib/time/clock";
+import { proxiesToTell, tellProxiesTx } from "@/lib/household/familyNotices";
 import { dayKey } from "@/lib/time/zone";
 import { openAddress } from "./address";
 import type { LabContext } from "./context";
@@ -56,13 +57,13 @@ export async function accessionView(ctx: LabContext, accessionId: string) {
   const p = await prisma.patient.findUniqueOrThrow({ where: { id: a.patientId }, select: { fullName: true, sex: true, dob: true, uhid: true } });
   const orders = await prisma.labOrder.findMany({
     where: { encounterId: a.encounterId }, orderBy: { orderedAt: "asc" },
-    select: { id: true, testName: true, status: true, catalogTest: { select: { unit: true, specimenType: true } }, specimens: { select: { id: true, status: true, accessionNumber: true } }, results: { where: { isCurrent: true }, select: { id: true, value: true, unit: true, referenceRange: true, abnormalFlag: true, isCritical: true, status: true } } },
+    select: { id: true, testName: true, status: true, catalogTest: { select: { unit: true, specimenType: true } }, specimens: { select: { id: true, status: true, accessionNumber: true } }, results: { orderBy: { version: "desc" }, select: { id: true, value: true, unit: true, referenceRange: true, abnormalFlag: true, isCritical: true, status: true, isCurrent: true, version: true, amendedReason: true, amendedAt: true } } },
   });
   await recordStaffAccess({ actorUserId: ctx.session.userId, actorRole: ctx.session.role, facilityId: ctx.facilityId, patientId: a.patientId, surface: "CHART" });
   return {
-    id: a.id, code: a.code, status: a.status, source: a.source, critical: a.critical, documentId: a.documentId,
+    id: a.id, code: a.code, status: a.status, source: a.source, critical: a.critical, documentId: a.documentId, amendments: a.amendments, collectionFacilityId: a.collectionFacilityId,
     patient: { name: p.fullName, uhid: p.uhid, age: ageInYears(p.dob), sex: p.sex },
-    tests: orders.map((o) => ({ orderId: o.id, name: o.testName, status: o.status, unit: o.catalogTest?.unit ?? null, sample: o.catalogTest?.specimenType ?? null, specimens: o.specimens, result: o.results[0] ?? null })),
+    tests: orders.map((o) => ({ orderId: o.id, name: o.testName, status: o.status, unit: o.catalogTest?.unit ?? null, sample: o.catalogTest?.specimenType ?? null, specimens: o.specimens, result: o.results.find((r) => r.isCurrent) ?? null, superseded: o.results.filter((r) => !r.isCurrent).map((r) => ({ id: r.id, value: r.value, version: r.version, status: r.status })) })),
   };
 }
 
@@ -128,17 +129,18 @@ export async function purgeCollectionAddresses(opts: { now?: Date } = {}) {
   return { purged: due.length };
 }
 
-/** The bench received the samples: COLLECTED → RECEIVED → ACCEPTED (the order is then IN_PROGRESS). */
+/**
+ * The bench received the samples: COLLECTED → RECEIVED → ACCEPTED (the order is then IN_PROGRESS). A sample collected
+ * at a centre is received only once the centre has dispatched it (and closes its dispatch item: clinic pilot (d)).
+ */
 export async function receiveSamples(ctx: LabContext, accessionId: string) {
   const a = await accessionAt(ctx, accessionId);
   const specimens = await prisma.specimen.findMany({ where: { encounterId: a.encounterId, status: "COLLECTED" }, select: { id: true } });
   if (!specimens.length) throw new ConflictError("Nothing collected to receive.");
-  await prisma.$transaction(async (tx) => {
-    for (const s of specimens) {
-      await receiveSpecimen(tx, s.id, ctx.staffId, ctx.session.userId);
-      await acceptSpecimen(tx, s.id, ctx.staffId);
-    }
-  });
+  const item = await prisma.sampleDispatchItem.findUnique({ where: { accessionId: a.id } });
+  if (a.collectionFacilityId && !item) throw new ConflictError("The centre hasn't sent this sample yet.");
+  const { receiveTx } = await import("./centres");
+  await prisma.$transaction(async (tx) => receiveTx(tx, ctx, a, specimens.map((s) => s.id), "BENCH", item?.dispatchId ?? null));
   return { received: specimens.length };
 }
 
@@ -190,6 +192,7 @@ export async function releaseAccession(ctx: LabContext, accessionId: string) {
   const link = await prisma.personPatientLink.findFirst({ where: { patientId: a.patientId, status: "ACTIVE" }, select: { personId: true } });
   const req = a.requisitionId ? await prisma.labRequisition.findUnique({ where: { id: a.requisitionId } }) : null;
   const booking = a.bookingId ? await prisma.labBooking.findUnique({ where: { id: a.bookingId } }) : null;
+  const proxies = link ? await proxiesToTell(link.personId, "LABS") : [];
   await prisma.$transaction(async (tx) => {
     const u = await tx.labAccession.updateMany({ where: { id: a.id, status: "OPEN", version: a.version }, data: { status: "RELEASED", critical, releasedAt: appNow(), version: { increment: 1 } } });
     if (u.count !== 1) throw new ConflictError("Already released.");
@@ -206,6 +209,8 @@ export async function releaseAccession(ctx: LabContext, accessionId: string) {
     if (link) {
       await queuePersonNotificationTx(tx, { personId: link.personId, kind: "LAB_REPORT_READY", dedupeKey: `LAB_REPORT_READY:${a.id}` });
       await queueForPersonTx(tx, { personId: link.personId, template: "LAB_REPORT_READY" });
+      // Clinic pilot (c): each proxy with VIEW and LABS for this person is told too (no name, no detail).
+      await tellProxiesTx(tx, proxies, `LAB:${a.id}`);
     }
     if (critical) {
       await emitFacilityEvent(tx, { type: "LabCriticalValueRaised", aggregateType: "LAB_ACCESSION", aggregateId: a.id, facilityId: ctx.facilityId, actorUserId: ctx.session.userId, encounterId: a.encounterId, payload: { facilityId: ctx.facilityId, accessionId: a.id, ...(req ? { requisitionId: req.id } : {}), ...(booking ? { bookingId: booking.id } : {}) } });
@@ -216,17 +221,32 @@ export async function releaseAccession(ctx: LabContext, accessionId: string) {
   await recordAuditEvent("lab.released", ctx.session.userId, { accessionId: a.id, results: results.length, critical }, { facilityId: ctx.facilityId });
 
   // The signed report (its own DocumentGenerated); a failure here leaves the released results in place.
-  const [p, settings] = await Promise.all([
+  const doc = await reportDocument(ctx, a.id);
+  return { id: a.id, status: "RELEASED", critical, documentId: doc.clinicalDocumentId, downloadUrl: doc.downloadUrl };
+}
+
+/**
+ * The signed report PDF from the current results, attached to the accession. An amended report is titled and marked
+ * AMENDED: each amended result flagged, with its reason and the value it superseded (the earlier PDF stays stored).
+ */
+async function reportDocument(ctx: LabContext, accessionId: string) {
+  const a = await prisma.labAccession.findUniqueOrThrow({ where: { id: accessionId } });
+  const [p, settings, orders] = await Promise.all([
     prisma.patient.findUniqueOrThrow({ where: { id: a.patientId }, select: { fullName: true, uhid: true, sex: true, dob: true } }),
     prisma.labSettings.findUniqueOrThrow({ where: { facilityId: ctx.facilityId } }),
+    prisma.labOrder.findMany({ where: { encounterId: a.encounterId }, orderBy: { orderedAt: "asc" }, select: { testName: true, results: { where: { isCurrent: true }, select: { value: true, unit: true, referenceRange: true, abnormalFlag: true, status: true, amendedReason: true, previousVersionId: true } } } }),
   ]);
+  const results = orders.flatMap((o) => o.results.map((r) => ({ ...r, test: o.testName })));
+  const prev = await prisma.labResult.findMany({ where: { id: { in: results.map((r) => r.previousVersionId).filter((x): x is string => !!x) } }, select: { id: true, value: true } });
   const lh = settings.letterhead as unknown as LabLetterhead;
+  const amended = a.amendments > 0;
   const doc = await generateAndStoreDocument(
     {
       type: "lab-report",
       patient: { name: p.fullName, uhid: p.uhid, ageSex: `${ageInYears(p.dob) ?? "?"} y / ${p.sex.charAt(0)}` },
-      panel: `${req ? "Ordered by a doctor" : booking ? "Self-requested" : "Walk-in"} · ${a.code}`,
-      results: results.map((r) => ({ analyte: r.test, value: r.value, unit: r.unit ?? "", range: r.referenceRange ?? "as configured by the lab", ...(r.abnormalFlag ? { flag: r.abnormalFlag.replace("_", " ").toLowerCase() } : {}) })),
+      panel: `${a.source === "REQUISITION" ? "Ordered by a doctor" : a.source === "BOOKING" ? "Self-requested" : "Walk-in"} · ${a.code}`,
+      results: results.map((r) => ({ analyte: r.test, value: r.value, unit: r.unit ?? "", range: r.referenceRange ?? "as configured by the lab", ...(r.status === "AMENDED" ? { flag: ["AMENDED", r.abnormalFlag?.replace("_", " ").toLowerCase()].filter(Boolean).join(" · ") } : r.abnormalFlag ? { flag: r.abnormalFlag.replace("_", " ").toLowerCase() } : {}) })),
+      ...(amended ? { amendments: results.filter((r) => r.status === "AMENDED").map((r) => ({ analyte: r.test, was: prev.find((x) => x.id === r.previousVersionId)?.value ?? "", reason: r.amendedReason ?? "" })) } : {}),
       verifiedBy: `${settings.pathologistName}, ${settings.pathologistRegistration}`,
     },
     {
@@ -235,7 +255,66 @@ export async function releaseAccession(ctx: LabContext, accessionId: string) {
     },
   );
   await prisma.labAccession.update({ where: { id: a.id }, data: { documentId: doc.clinicalDocumentId } });
-  return { id: a.id, status: "RELEASED", critical, documentId: doc.clinicalDocumentId, downloadUrl: doc.downloadUrl };
+  return doc;
+}
+
+const AmendSchema = z.object({ orderId: Id, value: z.string().trim().min(1).max(40), reason: z.string().trim().min(5).max(300) }).strict();
+
+/**
+ * Clinic pilot (d) — a pathologist amends a released result (docs/LAB_DESIGN.md §7): never in place. A new version
+ * (AMENDED, with the reason) becomes current and the original is kept, SUPERSEDED, still readable. One transaction:
+ * LabReportAmended, the accession's amendment count, the patient's notice and message (no detail), each proxy with
+ * VIEW and LABS, the ordering doctor's in-app notice, and — if the new value is critical and the report wasn't —
+ * LabCriticalValueRaised (the critical-alert path). Then a new report PDF, labelled AMENDED, replaces the current one
+ * (the earlier PDF stays stored).
+ */
+export async function amendLabResult(ctx: LabContext, accessionId: string, body: unknown) {
+  const b = parseBody(AmendSchema, body);
+  const a = await accessionAt(ctx, accessionId);
+  if (a.status !== "RELEASED") throw new ConflictError("Not released yet: change the entry instead.");
+  const order = await prisma.labOrder.findFirst({ where: { id: b.orderId, encounterId: a.encounterId }, select: { id: true, catalogTestId: true, results: { where: { isCurrent: true }, select: { id: true, value: true } } } });
+  const current = order?.results[0];
+  if (!order || !current) throw new NotFoundError();
+  if (current.value === b.value) throw new BadRequestError("That is the value already reported.");
+  const p = await prisma.patient.findUniqueOrThrow({ where: { id: a.patientId }, select: { sex: true, dob: true } });
+  const num = /^-?\d+(\.\d+)?$/.test(b.value) ? Number(b.value) : null;
+  const range = order.catalogTestId ? await findApplicableReferenceRange(order.catalogTestId, p.sex ? p.sex.toLowerCase() : null, ageInYears(p.dob)) : null;
+  const flag = num !== null ? computeAbnormalFlag(num, range) : null;
+  const isCritical = flag === "CRITICAL_LOW" || flag === "CRITICAL_HIGH";
+  const link = await prisma.personPatientLink.findFirst({ where: { patientId: a.patientId, status: "ACTIVE" }, select: { personId: true } });
+  const req = a.requisitionId ? await prisma.labRequisition.findUnique({ where: { id: a.requisitionId }, select: { id: true, facilityId: true, orderingStaffId: true, encounterId: true } }) : null;
+  const proxies = link ? await proxiesToTell(link.personId, "LABS") : [];
+  const lab = await prisma.facility.findUniqueOrThrow({ where: { id: ctx.facilityId }, select: { name: true } });
+  const out = await prisma.$transaction(async (tx) => {
+    const u = await tx.labAccession.updateMany({ where: { id: a.id, version: a.version, status: "RELEASED" }, data: { amendments: { increment: 1 }, amendedAt: appNow(), ...(isCritical ? { critical: true } : {}), version: { increment: 1 } } });
+    if (u.count !== 1) throw new ConflictError("This report changed in the meantime.");
+    const { amended } = await amendResult(tx, current.id, { value: b.value, numericValue: num, isCritical, reason: b.reason, amendedByStaffId: ctx.staffId }, ctx.session.userId);
+    if (flag !== amended.abnormalFlag) await tx.labResult.update({ where: { id: amended.id }, data: { abnormalFlag: flag ?? null } });
+    const n = a.amendments + 1;
+    await emitFacilityEvent(tx, { type: "LabReportAmended", aggregateType: "LAB_ACCESSION", aggregateId: a.id, facilityId: ctx.facilityId, actorUserId: ctx.session.userId, encounterId: a.encounterId, payload: { facilityId: ctx.facilityId, accessionId: a.id, patientId: a.patientId, resultId: amended.id, supersedesId: current.id, version: amended.version, amendments: n, critical: isCritical } });
+    if (link) {
+      await queuePersonNotificationTx(tx, { personId: link.personId, kind: "LAB_REPORT_AMENDED", dedupeKey: `LAB_REPORT_AMENDED:${a.id}:${n}` });
+      await queueForPersonTx(tx, { personId: link.personId, template: "LAB_REPORT_AMENDED" });
+      await tellProxiesTx(tx, proxies, `LAB:${a.id}:AMENDED:${n}`);
+    }
+    if (req) {
+      await tx.notification.create({
+        data: {
+          facilityId: req.facilityId, recipientStaffId: req.orderingStaffId, type: "LAB_AMENDED", category: "CLINICAL", priority: isCritical ? "CRITICAL" : "URGENT", title: "Lab report amended",
+          body: `${lab.name} amended a released report. Open the visit to see the amended result; the earlier one is kept.`,
+          linkHref: req.encounterId ? `/clinic/visit/${req.encounterId}` : null, patientId: a.patientId, encounterId: req.encounterId, sourceType: "LAB_AMENDMENT", sourceId: a.id,
+        },
+      });
+    }
+    if (isCritical && !a.critical) {
+      await emitFacilityEvent(tx, { type: "LabCriticalValueRaised", aggregateType: "LAB_ACCESSION", aggregateId: a.id, facilityId: ctx.facilityId, actorUserId: ctx.session.userId, encounterId: a.encounterId, payload: { facilityId: ctx.facilityId, accessionId: a.id, ...(req ? { requisitionId: req.id } : {}), ...(a.bookingId ? { bookingId: a.bookingId } : {}) } });
+      if (!req && link) await queuePersonNotificationTx(tx, { personId: link.personId, kind: "LAB_CRITICAL", dedupeKey: `LAB_CRITICAL:${a.id}` });
+    }
+    return { amendedId: amended.id, version: amended.version, n };
+  });
+  await recordAuditEvent("lab.resultAmended", ctx.session.userId, { accessionId: a.id, resultId: out.amendedId, supersedesId: current.id, version: out.version }, { facilityId: ctx.facilityId, patientId: a.patientId });
+  const doc = await reportDocument(ctx, a.id);
+  return { id: a.id, resultId: out.amendedId, version: out.version, amendments: out.n, critical: isCritical, documentId: doc.clinicalDocumentId };
 }
 
 const CallSchema = z.object({ party: z.enum(["DOCTOR", "PATIENT"]), outcome: z.enum(["REACHED", "NOT_REACHED"]) }).strict();

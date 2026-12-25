@@ -103,15 +103,17 @@ export async function setUpClinic(userId: string, body: unknown) {
 
 /** The clinic's settings for its own screens (no patient data). */
 export async function clinicSettings(facilityId: string) {
-  const [s, rooms, facility] = await Promise.all([
+  const [s, rooms, facility, location] = await Promise.all([
     prisma.clinicSettings.findUnique({ where: { facilityId } }),
     prisma.clinicRoom.findMany({ where: { facilityId, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.facility.findUnique({ where: { id: facilityId }, select: { name: true, aiSwitch: { select: { enabled: true } } } }),
+    prisma.practiceLocation.findFirst({ where: { facilityId, kind: "CLINIC" }, orderBy: { createdAt: "asc" }, select: { id: true, feeMinor: true } }),
   ]);
   if (!s || !facility) throw new NotFoundError();
   return {
     facilityId, name: facility.name, letterhead: s.letterhead as unknown as Letterhead, tokenPrefix: s.tokenPrefix, paperSize: s.paperSize,
     pharmacyEnabled: s.pharmacyEnabled, aiEnabled: facility.aiSwitch?.enabled ?? true, rooms, version: s.version,
+    location: location ? { id: location.id, feeMinor: location.feeMinor } : null,
   };
 }
 

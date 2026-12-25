@@ -23,6 +23,7 @@ const d: Record<PxKey, string> = {
   "rx.remind": "আমাকে মনে করিয়ে দিন",
   "rx.reminderOn": "রিমাইন্ডার চালু আছে",
   "rx.days": "{n} দিন",
+  "rx.noStrength": "শক্তি লেখা নেই",
   "rx.stopped": "বন্ধ",
   "freq.OD": "দিনে একবার",
   "freq.BD": "দিনে দুবার",
@@ -84,6 +85,15 @@ const d: Record<PxKey, string> = {
   "abdm.delete": "মুছুন",
   "abdm.source": "{hospital} থেকে, ABDM-এর মাধ্যমে",
   "common.error": "কিছু ভুল হয়েছে। আবার চেষ্টা করুন।",
+  "offline.keep": "ইন্টারনেট না থাকলে দেখার জন্য আমার প্রেসক্রিপশন এই ফোনে রাখুন",
+  "offline.keepMember": "ইন্টারনেট না থাকলে দেখার জন্য {name}-এর প্রেসক্রিপশন এই ফোনে রাখুন",
+  "offline.hint": "শুধু এই ফোনে, এতে লক করে রাখা হয়, সাইন আউট করলে মুছে যায়। আপনি চালু না করলে বন্ধ থাকে।",
+  "offline.saved": "এই ফোনে সংরক্ষিত {date}",
+  "offline.banner": "ইন্টারনেট নেই।",
+  "offline.open": "সংরক্ষিত প্রেসক্রিপশন খুলুন",
+  "offline.title": "সংরক্ষিত প্রেসক্রিপশন",
+  "offline.none": "এই ফোনে কোনো প্রেসক্রিপশন সংরক্ষিত নেই। অনলাইনে থাকলে প্রেসক্রিপশনে চালু করুন।",
+  "offline.close": "বন্ধ করুন",
 };
 
 export default d;

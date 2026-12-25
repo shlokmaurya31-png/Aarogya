@@ -120,6 +120,7 @@
     "vitest": "^4.1.11"
   },
   "overrides": {
+    "domutils": "^4.1.2",
     "effect": "^3.22.6",
     "tar": "^8.1.3"
   }

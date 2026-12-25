@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { appHomeFor } from "@/lib/auth/appHome";
 import { MFA_DUE_COOKIE } from "@/lib/auth/mfaReminders";
 import { prisma } from "@/lib/db";
 import { hashPassword, needsRehash, verifyPassword } from "@/lib/auth/password";
@@ -112,7 +113,8 @@ export async function POST(req: NextRequest) {
     return res;
   }
   await createSession(user.id, user.role);
-  const res = NextResponse.json({ id: user.id, role: user.role, displayName: user.displayName, email: user.email, ...(need.kind === "GRACE" ? { mfaEnrolmentDueBy: need.dueBy.toISOString() } : {}) });
+  const home = await appHomeFor(user.id, user.role);
+  const res = NextResponse.json({ id: user.id, role: user.role, displayName: user.displayName, email: user.email, ...(home ? { home } : {}), ...(need.kind === "GRACE" ? { mfaEnrolmentDueBy: need.dueBy.toISOString() } : {}) });
   // Decision 3b: the banner's hint (the due date only; no secret), so pages look the account up only for those who need it.
   if (need.kind === "GRACE") res.cookies.set(MFA_DUE_COOKIE, need.dueBy.toISOString(), { httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", expires: need.dueBy });
   else res.cookies.delete(MFA_DUE_COOKIE);

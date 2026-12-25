@@ -19,6 +19,10 @@
  * Usage: DATABASE_URL=… DIRECT_URL=… npx tsx scripts/verify-postgres-clinic-core.ts
  */
 import "./lib/gateBootstrap";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LANGUAGES } from "../src/lib/i18nShell";
+import type { SharedDict } from "../src/lib/sharing/labels";
 process.env.SMS_PROVIDER = "outbox";
 process.env.WHATSAPP_PROVIDER = "mock";
 import { prisma } from "../src/lib/db";
@@ -26,6 +30,8 @@ import { setUpClinic } from "../src/lib/clinic/setup";
 import { registerWalkIn, moveToken, todayBoard } from "../src/lib/clinic/queue";
 import { startVisit, saveVisit, visitView, finishVisit } from "../src/lib/clinic/visit";
 import { checkPrescription, signPrescription, lastPrescription, printPrescription } from "../src/lib/clinic/prescriptions";
+import { searchMedicines, usualFor } from "../src/lib/clinic/medicines";
+import { appHomeFor } from "../src/lib/auth/appHome";
 import { askForRecord, enterRecordCode } from "../src/lib/clinic/consent";
 import { issueReceipt, closeDay, daySummary } from "../src/lib/clinic/billing";
 import { dueFollowUps, sweepFollowUpReminders } from "../src/lib/clinic/followUps";
@@ -102,6 +108,15 @@ async function main() {
   report("Each line is an ACTIVE MedicationOrder", orders.length === 2 && orders.every((o) => o.status === "ACTIVE"));
   const ps = await events(F, "PrescriptionSigned");
   report("PrescriptionSigned emitted with no drug names in it", ps.length === 1 && !JSON.stringify(ps[0].payload).match(/amlodipine|paracetamol/i));
+
+  // Pilot (a): the doctor's own last choice is remembered for the next prescription, at this clinic only.
+  const usual = await usualFor(F, doc.staffId, [{ inn: "amlodipine", source: "INN" }, { inn: "paracetamol", source: "INN" }]);
+  report("Signing remembers the doctor's choice per medicine (dose, how often, days)", usual.amlodipine?.dose === "1" && usual.amlodipine.frequency === "OD" && usual.amlodipine.days === 30 && usual.paracetamol?.frequency === "SOS");
+  report("The remembered line holds no patient (only what this doctor writes)", !Object.keys((await prisma.rxUsualLine.findFirstOrThrow({ where: { facilityId: F } }))).some((k) => /patient|person|encounter/i.test(k)));
+  report("Another doctor, or this doctor at another clinic, gets none of it", Object.keys(await usualFor(F, `${doc.staffId}x`, [{ inn: "amlodipine", source: "INN" }])).length === 0 && Object.keys(await usualFor(`${F}x`, doc.staffId, [{ inn: "amlodipine", source: "INN" }])).length === 0);
+  const amloHits = (await searchMedicines("amlod")).hits;
+  report("A generic comes in its listed strength and form (from the brand list, none invented)", amloHits.some((h) => !h.brand && h.inn === "amlodipine" && h.strength === "5 mg" && h.form === "TAB") && amloHits.some((h) => !h.brand && !h.strength));
+  report("A clinic-only doctor's sign-in lands on the clinic", (await appHomeFor(d.userId, "DOCTOR")) === "/clinic");
   const docRow = await prisma.clinicalDocument.findUniqueOrThrow({ where: { id: signed.documentId } });
   report("The printed prescription is a CURRENT, patient-visible PRESCRIPTION", docRow.type === "PRESCRIPTION" && docRow.status === "CURRENT" && docRow.accessPolicy === "PATIENT_VISIBLE");
   report("DocumentGenerated emitted for it", (await events(F, "DocumentGenerated")).some((e) => (e.payload as { documentId?: string }).documentId === signed.documentId));
@@ -120,6 +135,7 @@ async function main() {
   await signPrescription(doc, vis2.encounterId, { lines: last.lines, repeated: "LAST" });
   const repeatMs = performance.now() - r0;
   report("Repeat last brings back the same medicines", last.lines.map((l) => l.inn).sort().join() === "Amlodipine,Paracetamol");
+  report("Repeat last keeps each medicine's strength, as signed", last.lines.map((l) => l.strength ?? "").sort().join() === "5 mg,650 mg", last.lines.map((l) => l.strength ?? "none").join());
   report("A repeat prescription (server share) well inside 30 s", repeatMs < 5_000, `${Math.round(repeatMs)} ms`);
 
   // 5. The record, by code.
@@ -139,6 +155,13 @@ async function main() {
   report("The code can't be used twice", await refused(enterRecordCode(doc, { codeId: asked.code!.codeId, code: right })));
   const v2view = await visitView(doc, vis2.encounterId);
   report("The visit now shows the shared record", v2view.consent === "SHARED");
+  // As the doctor sees it: the real record, in words, in every language.
+  const { SharedRecordView } = await import("../src/components/hospital-os/SharedRecordSections");
+  for (const { code } of LANGUAGES) {
+    const d = (await import(`../src/lib/sharing/i18n/${code}.ts`)).default as SharedDict;
+    const seen = renderToStaticMarkup(createElement(SharedRecordView, { data: JSON.parse(JSON.stringify(v2view.shared)), lang: code, d })).replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ");
+    report(`…in words, never codes, keys or JSON (${code})`, seen.includes("Essential hypertension") && /5 mg/.test(seen) && !/[A-Z]+_[A-Z]+|[{}]|\b(ACTIVE|PRIMARY|ORAL|SOS|OD|SEVERE|undefined|null)\b/.test(seen), (seen.match(/[A-Z]+_[A-Z]+|\b(ACTIVE|PRIMARY|ORAL|SOS|OD|SEVERE|undefined|null)\b/g) ?? []).join());
+  }
   const asked2 = await askForRecord(doc, { patientId: P.patientId, byCode: true }).catch(() => null);
   if (asked2?.code) {
     for (let i = 0; i < 5; i++) await enterRecordCode(doc, { codeId: asked2.code.codeId, code: wrong }).catch(() => undefined);
@@ -155,6 +178,9 @@ async function main() {
   report("A receipt is issued and paid; the same key replays it", rc.dueMinor === 0 && rc2.replay === true && rc2.invoiceId === rc.invoiceId);
   report("ClinicReceiptIssued emitted once", (await events(F, "ClinicReceiptIssued")).length === 1);
   const sum = await daySummary(deskCtx);
+  const dayTokens = await prisma.clinicToken.findMany({ where: { facilityId: F, day: sum.day }, select: { queueEntryId: true } });
+  const seenNow = await prisma.queueEntry.count({ where: { id: { in: dayTokens.map((t) => t.queueEntryId) }, status: { in: ["IN_SERVICE", "COMPLETED"] } } });
+  report("The day counts visits, not patients still waiting", sum.visits === seenNow && seenNow < dayTokens.length, `${sum.visits} visits of ${dayTokens.length} tokens`);
   report("The day's summary counts the UPI payment", sum.byMethod.UPI?.amountMinor === 40000);
   await closeDay(doc);
   report("The day closes once (ClinicDayClosed)", (await events(F, "ClinicDayClosed")).length === 1 && (await refused(closeDay(doc))));
