@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useClinicT } from "@/lib/clinic/i18n";
 import { useLabT, type LabKey } from "@/lib/lab/i18n";
 import { api, Btn, Field, Note, Panel, Pick, rupees } from "./ui";
 
@@ -8,19 +9,21 @@ import { api, Btn, Field, Note, Panel, Pick, rupees } from "./ui";
  * for the patient to carry, and sees the verified results of their own requisitions here (a logged read). A critical
  * result is marked; the doctor's alert arrives separately.
  */
-interface Labs { labs: { facilityId: string; name: string; city: string | null; tests: { id: string; name: string; priceMinor: number }[] }[] }
+interface Labs { demo?: boolean; labs: { facilityId: string; name: string; city: string | null; tests: { id: string; name: string; priceMinor: number }[] }[] }
 interface Reqs { requisitions: { id: string; lab: string; status: string; tests: string[]; results: { test: string; value: string; unit: string | null; range: string | null; critical: boolean }[] }[] }
 
 export function LabOrderPanel({ encounterId }: { encounterId: string }) {
   const { t } = useLabT();
+  const ct = useClinicT().t;
   const [labs, setLabs] = useState<Labs["labs"]>([]);
+  const [demo, setDemo] = useState(false);
   const [reqs, setReqs] = useState<Reqs["requisitions"]>([]);
   const [lab, setLab] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const load = useCallback(() => api<Reqs>(`/api/clinic/visits/${encounterId}/lab-orders`).then((r) => setReqs(r.requisitions)).catch(() => undefined), [encounterId]);
   useEffect(() => {
-    api<Labs>("/api/clinic/labs").then((r) => { setLabs(r.labs); if (r.labs.length === 1) setLab(r.labs[0].facilityId); }).catch(() => undefined);
+    api<Labs>("/api/clinic/labs").then((r) => { setLabs(r.labs); setDemo(Boolean(r.demo)); if (r.labs.length === 1) setLab(r.labs[0].facilityId); }).catch(() => undefined);
     void load();
   }, [load]);
   const current = labs.find((l) => l.facilityId === lab);
@@ -85,7 +88,7 @@ export function LabOrderPanel({ encounterId }: { encounterId: string }) {
             ) : null}
             <Btn disabled={!lab || !picked.length} onClick={() => void send()} data-testid="lab-send">{t("order.send")}</Btn>
           </>
-        ) : null}
+        ) : demo ? <p className="text-[15px] text-text-secondary" data-testid="lab-demo">{ct("demo.noLab")}</p> : null}
         {msg ? <Note tone={msg.tone}>{msg.text}</Note> : null}
       </div>
     </Panel>

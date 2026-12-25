@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { MessagingChannel, OutboundMessage, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { isDemoFacility } from "@/lib/clinic/demoFlag";
 import { emitDomainEvent } from "@/lib/events/emit";
 import { emitFacilityEvent } from "@/lib/events/facilityEvent";
 import { appBaseUrl } from "@/lib/auth/passwordReset";
@@ -66,12 +67,30 @@ export async function queueForFacilityPatientTx(tx: Prisma.TransactionClient, in
   return m.id;
 }
 
+/**
+ * Clinic pilot: queues a no-content template to a staff member (a doctor's critical alert) on the channel they opted
+ * into on their verified work phone (StaffAlertPreference). English: a work login has no language of its own yet.
+ */
+export async function queueForStaffTx(tx: Prisma.TransactionClient, input: { userId: string; facilityId: string; template: "STAFF_CRITICAL_ALERT" }): Promise<string | null> {
+  const rows = await tx.staffAlertPreference.findMany({ where: { userId: input.userId, status: "OPTED_IN" }, select: { channel: true } });
+  const ch = rows.map((r) => r.channel);
+  const channel: MessagingChannel | null = ch.includes("WHATSAPP") ? "WHATSAPP" : ch.includes("SMS") ? "SMS" : null;
+  if (!channel) return null;
+  const m = await tx.outboundMessage.create({
+    data: { ownerType: "STAFF", recipientUserId: input.userId, facilityId: input.facilityId, channel, template: input.template, templateVersion: TEMPLATES[input.template].version, language: "en", refs: {} },
+  });
+  await emitFacilityEvent(tx, { type: "FacilityMessageQueued", aggregateType: "OUTBOUND_MESSAGE", aggregateId: m.id, facilityId: input.facilityId, actorUserId: null, payload: { messageId: m.id, template: input.template, channel, owner: "STAFF" } });
+  return m.id;
+}
+
 export function hashLinkToken(raw: string): string {
   return createHash("sha256").update(raw).digest("hex");
 }
 
 /** Where a message goes now, and whether the channel is still opted in (opting out wins at once). */
 async function destination(m: OutboundMessage, channel: MessagingChannel): Promise<string | null> {
+  // Clinic pilot (f): nothing a demo clinic queues ever leaves (its patients are synthetic).
+  if (await isDemoFacility(m.facilityId)) return null;
   if (m.ownerType === "PERSON" && m.personId) {
     const pref = await prisma.messagingPreference.findUnique({ where: { personId_channel: { personId: m.personId, channel } }, select: { status: true, contactId: true } });
     if (pref?.status !== "OPTED_IN") return null;
@@ -80,6 +99,12 @@ async function destination(m: OutboundMessage, channel: MessagingChannel): Promi
       orderBy: { verifiedAt: "desc" }, select: { value: true },
     });
     return phone?.value ?? null;
+  }
+  if (m.ownerType === "STAFF" && m.recipientUserId) {
+    const pref = await prisma.staffAlertPreference.findUnique({ where: { userId_channel: { userId: m.recipientUserId, channel } }, select: { status: true, loginPhoneId: true } });
+    if (pref?.status !== "OPTED_IN") return null;
+    const phone = await prisma.loginPhone.findUnique({ where: { id: pref.loginPhoneId }, select: { userId: true, status: true, phone: true } });
+    return phone && phone.userId === m.recipientUserId && phone.status === "VERIFIED" ? phone.phone : null;
   }
   if (m.ownerType === "FACILITY_PATIENT" && m.facilityId && m.patientId) {
     const c = await prisma.facilityMessagingConsent.findUnique({ where: { facilityId_patientId_channel: { facilityId: m.facilityId, patientId: m.patientId, channel } }, select: { status: true } });

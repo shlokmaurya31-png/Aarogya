@@ -6,6 +6,7 @@ import { LANGUAGES, type LanguageCode } from "@/lib/i18nShell";
 import { useLanguageStore } from "@/store/useLanguageStore";
 import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
 import { api } from "./ui";
+import { DemoBanner, Feedback, usePilotState } from "./PilotKit";
 
 interface Place { facilityId: string; name: string; kind: string; surface: string }
 
@@ -21,6 +22,7 @@ export function ClinicShell({ children, userName }: { children: ReactNode; userN
   const router = useRouter();
   const [places, setPlaces] = useState<Place[]>([]);
   const [active, setActive] = useState<string | null>(null);
+  const pilot = usePilotState();
 
   useEffect(() => {
     api<{ facilities: Place[]; active: string | null }>("/api/clinic/facilities").then((r) => { setPlaces(r.facilities); setActive(r.active); }).catch(() => undefined);
@@ -44,7 +46,8 @@ export function ClinicShell({ children, userName }: { children: ReactNode; userN
 
   return (
     <div lang={lang} dir={dir} className="min-h-dvh bg-[#f6f7f6] pb-20 text-text-primary sm:pb-0">
-      <header className="sticky top-0 z-10 border-b border-hairline bg-card">
+      <header className="sticky top-0 z-10 border-b border-hairline bg-card print:hidden">
+        <DemoBanner demo={!!pilot?.demo} />
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 px-3 py-2">
           <span className="font-semibold">{t("shell.clinic")}</span>
           {clinics.length > 0 ? (
@@ -56,11 +59,12 @@ export function ClinicShell({ children, userName }: { children: ReactNode; userN
             </label>
           ) : null}
           <span className="ms-auto hidden text-[13px] text-text-secondary sm:inline">{userName}</span>
+          <Feedback />
           <select aria-label={t("shell.language")} value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className="min-h-10 rounded-md border border-hairline bg-card px-2 text-[14px]">
             {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.nativeLabel}</option>)}
           </select>
         </div>
-        <nav aria-label={t("shell.clinic")} className="fixed inset-x-0 bottom-0 border-t border-hairline bg-card sm:static sm:border-t-0">
+        <nav aria-label={t("shell.clinic")} className="fixed inset-x-0 bottom-0 border-t border-hairline bg-card sm:static sm:border-t-0 print:hidden">
           <ul className="mx-auto flex max-w-4xl">
             {tabs.map(([href, key]) => {
               const on = href === "/clinic" ? path === "/clinic" || path.startsWith("/clinic/visit") : path.startsWith(href);

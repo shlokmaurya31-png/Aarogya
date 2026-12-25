@@ -10,7 +10,7 @@ import { api, Btn, Field, Note, Panel, Pick, TextIn, rupees } from "@/components
  */
 interface Member { personId: string; name: string; permissions: string[]; categories: string[] }
 interface Lab { facilityId: string; name: string; city: string | null; nabl: boolean; homeCollection: boolean; tests: { id: string; name: string; priceMinor: number }[] }
-interface Booking { id: string; lab: string; tests: string[]; slotStart: string; homeCollection: boolean; status: string; reportReady?: boolean }
+interface Booking { id: string; lab: string; tests: string[]; slotStart: string; homeCollection: boolean; status: string; reportReady?: boolean; amended?: boolean }
 interface Order { requisitionId: string; labFacilityId: string; lab: string; doctor: string; tests: string[]; totalMinor: number }
 
 const SLOTS = Array.from({ length: 25 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
@@ -124,6 +124,7 @@ export function LabBookingScreen() {
             <li key={b.id} className="flex flex-wrap items-center gap-2 py-2 text-[14px]" data-testid="my-lab-booking">
               <span className="flex-1">{b.lab} · {when(b.slotStart)} · {b.tests.join(", ")}</span>
               <span data-testid="booking-status">{t(`status.${b.status}` as LabKey)}</span>
+              {b.amended ? <span className="rounded bg-amber-100 px-2 py-0.5 text-[13px] font-semibold text-amber-900" data-testid="report-amended">{t("book.amended")}</span> : null}
               {b.reportReady ? <Btn tone="plain" data-testid="open-report" onClick={() => void api<{ downloadUrl: string }>(`/api/patient/lab-bookings/${b.id}/report${f.forWhom ? `?memberPersonId=${encodeURIComponent(f.forWhom)}` : ""}`).then((r) => window.open(r.downloadUrl, "_blank", "noopener")).catch((x) => setMsg({ tone: "error", text: x.message }))}>{t("book.openReport")}</Btn> : null}
               {b.status === "REQUESTED" ? <Btn tone="plain" onClick={() => void api(`/api/patient/lab-bookings/${b.id}`, { method: "DELETE" }).then(() => loadMine(f.forWhom)).catch((x) => setMsg({ tone: "error", text: x.message }))}>{t("book.cancel")}</Btn> : null}
             </li>

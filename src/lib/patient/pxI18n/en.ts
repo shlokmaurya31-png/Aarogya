@@ -85,6 +85,15 @@ const en = {
   "abdm.delete": "Delete",
   "abdm.source": "From {hospital}, through ABDM",
   "common.error": "Something went wrong. Please try again.",
+  "offline.keep": "Keep my prescriptions on this phone for when there's no internet",
+  "offline.keepMember": "Keep {name}'s prescriptions on this phone for when there's no internet",
+  "offline.hint": "Kept only on this phone, locked to it, and deleted when you sign out. Off unless you turn it on.",
+  "offline.saved": "Saved on this phone {date}",
+  "offline.banner": "No internet.",
+  "offline.open": "Open saved prescriptions",
+  "offline.title": "Saved prescriptions",
+  "offline.none": "No prescriptions are saved on this phone. Turn it on in Prescriptions when you're online.",
+  "offline.close": "Close",
 } as const;
 
 export type PxKey = keyof typeof en;

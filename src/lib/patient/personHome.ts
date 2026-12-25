@@ -17,11 +17,11 @@ import { myReminders } from "@/lib/reminders/reminders";
  * "New for you" is the person's own notices of things that happened to their record, each clearing when opened. No
  * engagement tricks: nothing is invented to bring them back.
  */
-const NEW_FOR_YOU: PersonNotificationKind[] = ["PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "ACCESS_REQUESTED", "BILL_READY", "DOCUMENTS_REQUESTED", "CHECKIN_OPEN", "INSURANCE_UPDATE", "LAB_REPORT_READY", "LAB_CRITICAL"];
+const NEW_FOR_YOU: PersonNotificationKind[] = ["PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "ACCESS_REQUESTED", "BILL_READY", "DOCUMENTS_REQUESTED", "CHECKIN_OPEN", "INSURANCE_UPDATE", "LAB_REPORT_READY", "LAB_CRITICAL", "LAB_CONTACT_DOCTOR", "FAMILY_REPORT_READY", "LAB_REPORT_AMENDED"];
 const HREF: Partial<Record<PersonNotificationKind, string>> = {
   PRESCRIPTION_READY: "/patient/prescriptions", ABDM_RECORDS_ARRIVED: "/patient/hospital-records", ACCESS_REQUESTED: "/patient/share",
   BILL_READY: "/patient/billing", DOCUMENTS_REQUESTED: "/patient/insurance", CHECKIN_OPEN: "/patient/checkin", INSURANCE_UPDATE: "/patient/insurance",
-  LAB_REPORT_READY: "/patient/labs", LAB_CRITICAL: "/patient/labs",
+  LAB_REPORT_READY: "/patient/labs", LAB_CRITICAL: "/patient/labs", LAB_CONTACT_DOCTOR: "/patient/labs", FAMILY_REPORT_READY: "/patient/labs", LAB_REPORT_AMENDED: "/patient/labs",
 };
 
 export async function personHome(userId: string) {
@@ -68,13 +68,13 @@ export async function personPrescriptions(userId: string, memberPersonId?: strin
   if (!patientIds.length) return { prescriptions: [] };
   const orders = await prisma.medicationOrder.findMany({
     where: { patientId: { in: patientIds }, status: { notIn: ["CANCELLED"] } }, orderBy: { orderedAt: "desc" }, take: 300,
-    select: { id: true, encounterId: true, drugName: true, genericName: true, dose: true, frequency: true, durationDays: true, timing: true, specialInstructions: true, orderedAt: true, status: true, orderedBy: { select: { user: { select: { displayName: true } } } }, encounter: { select: { facility: { select: { name: true, kind: true } } } } },
+    select: { id: true, encounterId: true, drugName: true, genericName: true, strength: true, dose: true, frequency: true, durationDays: true, timing: true, specialInstructions: true, orderedAt: true, status: true, orderedBy: { select: { user: { select: { displayName: true } } } }, encounter: { select: { facility: { select: { name: true, kind: true } } } } },
   });
   const docs = await prisma.clinicalDocument.findMany({ where: { encounterId: { in: [...new Set(orders.map((o) => o.encounterId))] }, type: "PRESCRIPTION", status: "CURRENT", accessPolicy: "PATIENT_VISIBLE" }, select: { id: true, encounterId: true }, orderBy: { createdAt: "desc" } });
   const byVisit = new Map<string, { visitId: string; at: string; facility: string; facilityKind: string; doctor: string; documentId: string | null; lines: unknown[] }>();
   for (const o of orders) {
     const v = byVisit.get(o.encounterId) ?? { visitId: o.encounterId, at: o.orderedAt.toISOString(), facility: o.encounter.facility.name, facilityKind: o.encounter.facility.kind ?? "HOSPITAL", doctor: o.orderedBy.user?.displayName ?? "", documentId: docs.find((d) => d.encounterId === o.encounterId)?.id ?? null, lines: [] };
-    v.lines.push({ orderId: o.id, name: o.genericName ?? o.drugName, brand: o.genericName && o.genericName !== o.drugName ? o.drugName : null, dose: o.dose, frequency: o.frequency, days: o.durationDays, timing: o.timing, instructions: o.specialInstructions, active: o.status === "ACTIVE" });
+    v.lines.push({ orderId: o.id, name: o.genericName ?? o.drugName, brand: o.genericName && o.genericName !== o.drugName ? o.drugName : null, strength: o.strength, dose: o.dose, frequency: o.frequency, days: o.durationDays, timing: o.timing, instructions: o.specialInstructions, active: o.status === "ACTIVE" });
     byVisit.set(o.encounterId, v);
   }
   return { prescriptions: [...byVisit.values()] };
@@ -90,4 +90,13 @@ export async function prescriptionPdf(userId: string, documentId: string, member
   await recordAuditEvent("patient.prescriptionDownloaded", userId, { documentId: d.id, proxy: !!s.proxy });
   const { url } = await getStorageAdapter().signedDownloadUrl(d.storageRef, 300);
   return { downloadUrl: url };
+}
+
+/**
+ * Clinic pilot (f): how many people opened a notice of this kind in the window: one number for the console's pilot
+ * figures (it never sees who).
+ */
+export async function peopleWhoOpened(kind: "PRESCRIPTION_READY", since: Date): Promise<number> {
+  const seen = await prisma.personNoticeSeen.groupBy({ by: ["personId"], where: { seenAt: { gte: since }, notificationId: { in: (await prisma.personNotification.findMany({ where: { kind, createdAt: { gte: since } }, select: { id: true }, take: 50_000 })).map((n) => n.id) } } });
+  return seen.length;
 }

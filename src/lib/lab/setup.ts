@@ -86,7 +86,7 @@ export async function updateLabTest(ctx: LabContext, catalogTestId: string, body
 
 /** What anyone may see about a lab's tests: name, sample, price. Only offered tests at an ACTIVE lab. */
 export async function publicLabs(pincode?: string | null) {
-  const labs = await prisma.facility.findMany({ where: { kind: "LAB", status: "ACTIVE" }, select: { id: true, name: true, city: true }, orderBy: { name: "asc" }, take: 100 });
+  const labs = await prisma.facility.findMany({ where: { kind: "LAB", status: "ACTIVE", organization: { demo: false } }, select: { id: true, name: true, city: true }, orderBy: { name: "asc" }, take: 100 });
   const settings = await prisma.labSettings.findMany({ where: { facilityId: { in: labs.map((l) => l.id) } }, select: { facilityId: true, homePincodes: true, nablNumber: true } });
   const tests = await prisma.labTestCatalog.findMany({ where: { facilityId: { in: labs.map((l) => l.id) }, active: true, priceMinor: { not: null } }, select: { id: true, facilityId: true, name: true, specimenType: true, priceMinor: true }, orderBy: { name: "asc" } });
   return {

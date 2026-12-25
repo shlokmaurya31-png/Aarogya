@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { RecoveryCodes } from "./RecoveryCodes";
 
 /** Decision 3b: turn on an authenticator app for your own account (POST /api/account/mfa: begin, then confirm). */
 export function AuthenticatorSetup({ backHref }: { backHref: string }) {
@@ -9,6 +10,7 @@ export function AuthenticatorSetup({ backHref }: { backHref: string }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { fetch("/api/account/mfa").then((r) => r.json()).then((d) => setEnabled(!!d.enabled)).catch(() => setEnabled(false)); }, []);
   const post = (body: object) => fetch("/api/account/mfa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -22,13 +24,13 @@ export function AuthenticatorSetup({ backHref }: { backHref: string }) {
     e.preventDefault(); setError(null);
     const r = await post({ action: "confirm", code });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) { document.cookie = "aarogya_mfa_due=; Max-Age=0; path=/"; setEnabled(true); setKey(null); router.refresh(); } else setError(d?.error ?? "That code didn't work.");
+    if (r.ok) { document.cookie = "aarogya_mfa_due=; Max-Age=0; path=/"; setEnabled(true); setKey(null); if (d.recoveryCodes?.length) setCodes(d.recoveryCodes); router.refresh(); } else setError(d?.error ?? "That code didn't work.");
   }
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
       <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6">
         <h1 className="text-xl font-semibold text-slate-900">Authenticator app</h1>
-        {enabled === null ? <p className="mt-2 text-sm text-slate-600">Loading…</p> : enabled ? (
+        {enabled === null ? <p className="mt-2 text-sm text-slate-600">Loading…</p> : codes ? <RecoveryCodes codes={codes} onDone={() => setCodes(null)} /> : enabled ? (
           <p className="mt-2 text-sm text-slate-700" data-testid="mfa-on">Your authenticator app is on. Sign-in asks for its code.</p>
         ) : !key ? (
           <>

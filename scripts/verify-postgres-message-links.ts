@@ -9,6 +9,10 @@
  *   - with no opt-in nothing is sent; a patient with no account is reached only after the desk's code-confirmed
  *     opt-in (SMS), and not after the desk records their "stop";
  *   - an opt-out between queueing and sending skips the message and revokes its link;
+ *   - the medicine's strength, for a new and a repeated prescription, is on the printed PDF, in the app, and in the PDF
+ *     that the WhatsApp and SMS link opens; the text itself never carries it (no clinical detail in a message);
+ *   - an earlier prescription with no strength saved can't be repeated without one; "Repeat last" is offered only
+ *     when this clinic has an earlier prescription;
  *   - the person's own preferences: opting in without a verified phone is refused.
  *
  * Usage: DATABASE_URL=… DIRECT_URL=… npx tsx scripts/verify-postgres-message-links.ts
@@ -24,9 +28,12 @@ import { setOwnMessagingPreference, deskOptOut } from "../src/lib/messaging/pref
 import { openMessageLink } from "../src/lib/messaging/links";
 import { hashLinkToken, queueForPersonTx, sendQueuedMessage } from "../src/lib/messaging/queue";
 import { moveToken, registerWalkIn } from "../src/lib/clinic/queue";
-import { startVisit, saveVisit } from "../src/lib/clinic/visit";
-import { signPrescription, printPrescription } from "../src/lib/clinic/prescriptions";
+import { startVisit, saveVisit, visitView } from "../src/lib/clinic/visit";
+import { checkPrescription, lastPrescription, listFavourites, saveFavourite, signPrescription, printPrescription } from "../src/lib/clinic/prescriptions";
 import { startMessagingOptIn, confirmMessagingOptIn } from "../src/lib/clinic/consent";
+import { personPrescriptions, prescriptionPdf } from "../src/lib/patient/personHome";
+import { getStorageAdapter } from "../src/lib/storage";
+import { pdfText } from "./lib/pdfText";
 import { drain, refused, reporter, sharer, tag } from "./lib/shareFixture";
 import { lastSmsCode } from "./lib/householdFixture";
 import { clinicCtx, clinicStaff, clinicWithDoctor, linkedPatient, platformVerifier } from "./lib/clinicFixture";
@@ -115,6 +122,52 @@ async function main() {
   await deskOptOut({ userId: desk.userId, facilityId: c.facilityId }, { patientId: R.patientId, channel: "SMS" });
   await visit(R.patientId);
   report("After the desk records their stop, nothing more is sent", outbox(SMS_OUTBOX_FILE, phoneR).filter((m) => tokenIn(m.text)).length === 1);
+
+  // 5b. The strength, on every surface, for a new and a repeated prescription (patient safety).
+  const T = await linkedPatient(c.facilityId);
+  await setOwnMessagingPreference(T.userId, { channel: "WHATSAPP", optedIn: true });
+  const open = async (patientId: string) => (await startVisit(doc, { tokenId: (await registerWalkIn(deskCtx, { patientId })).tokenId })).encounterId;
+  const printed = async (documentId: string) => (await pdfText(new Uint8Array((await getStorageAdapter().get((await prisma.clinicalDocument.findUniqueOrThrow({ where: { id: documentId }, select: { storageRef: true } })).storageRef!)).bytes))).replace(/\s+/g, " ");
+  const viaLink = async (text: string) => {
+    const hash = hashLinkToken(tokenIn(text)!);
+    const o = await openMessageLink(tokenIn(text)!, `10.79.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`);
+    return o.ok ? printed((await prisma.messageLinkToken.findUniqueOrThrow({ where: { tokenHash: hash } })).clinicalDocumentId) : "";
+  };
+  const STRENGTH = /Amlodipine 5 mg/;
+  const e1 = await open(T.patientId);
+  report("Repeat last isn't offered with no earlier prescription at this clinic", (await visitView(doc, e1)).canRepeat === false && (await lastPrescription(doc, e1)).lines.length === 0);
+  const s1 = await signPrescription(doc, e1, { lines: [AMLO] });
+  const e2 = await open(T.patientId);
+  report("Repeat last is offered once there is one", (await visitView(doc, e2)).canRepeat === true);
+  const s2 = await signPrescription(doc, e2, { lines: (await lastPrescription(doc, e2)).lines, repeated: "LAST" });
+  await drain();
+  const app = (await personPrescriptions(T.userId)).prescriptions;
+  const texts = outbox(WHATSAPP_OUTBOX_FILE, T.phone).filter((m) => m.template === "RX_READY").map((m) => m.text);
+  report("Both prescriptions reached the patient on WhatsApp", texts.length === 2);
+  for (const [kind, s, enc2, text] of [["new", s1, e1, texts[0]], ["repeat", s2, e2, texts[1]]] as const) {
+    const onPaper = await printed(s.documentId);
+    report(`Strength (${kind}): on the printed PDF`, STRENGTH.test(onPaper), onPaper.slice(0, 200));
+    report(`The registration isn't labelled twice ("Reg. No. Reg. No.") (${kind})`, /Reg\. No\./.test(onPaper) && !/Reg\. No\.\s*Reg\. No\./.test(onPaper));
+    const v2 = app.find((p) => p.visitId === enc2);
+    report(`Strength (${kind}): in the app, with its PDF`, (v2?.lines as { strength: string | null }[] | undefined)?.[0]?.strength === "5 mg" && v2?.documentId === s.documentId && !!(await prescriptionPdf(T.userId, s.documentId)).downloadUrl);
+    report(`Strength (${kind}): in the prescription the WhatsApp link opens, and never in the text`, STRENGTH.test(await viaLink(text)) && !/amlodipine|5 ?mg/i.test(text));
+  }
+  report("Strength: in the prescription the SMS link opens (a patient with no account), and never in the text", STRENGTH.test(await viaLink(rSms[0].text)) && !/amlodipine|5 ?mg/i.test(rSms[0].text));
+
+  // An order signed before strengths were saved.
+  await prisma.medicationOrder.updateMany({ where: { patientId: T.patientId }, data: { strength: null } });
+  const e3 = await open(T.patientId);
+  const old = (await lastPrescription(doc, e3)).lines;
+  report("An old prescription comes back with no strength (never a guessed one)", old.length === 1 && old[0].strength === undefined);
+  const before3 = await prisma.medicationOrder.count({ where: { patientId: T.patientId } });
+  report("Repeating it without a strength is refused, and nothing is signed", (await refused(signPrescription(doc, e3, { lines: old, repeated: "LAST" }))) && (await refused(signPrescription(doc, e3, { lines: [{ ...old[0], strength: "  " }], repeated: "LAST" }))) && (await prisma.medicationOrder.count({ where: { patientId: T.patientId } })) === before3);
+  report("The doctor is offered the medicine's listed strengths", (await checkPrescription(doc, e3, { lines: old })).lines[0].strengths.includes("5 mg"));
+  await saveFavourite(doc, { label: `Old line ${tag}`, lines: old });
+  const fav = (await listFavourites(doc)).find((f) => f.label === `Old line ${tag}`)!;
+  report("A favourite saved from it can't be signed without one either", await refused(signPrescription(doc, e3, { lines: fav.lines, repeated: "FAVOURITE", favouriteId: fav.id })));
+  const s3 = await signPrescription(doc, e3, { lines: [{ ...old[0], strength: "5 mg" }], repeated: "LAST" });
+  report("With the strength chosen it signs, and prints it", STRENGTH.test(await printed(s3.documentId)));
+  await drain();
 
   // 6. Opted out between queueing and sending: skipped, link revoked.
   const S = await linkedPatient(c.facilityId);

@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { fixture, signIn } from "./fixture";
 import { hospitalStep } from "./steps";
+import { ActionCounter, reportActions } from "./actions";
 import hi from "../src/lib/lab/i18n/hi";
 
 /**
@@ -13,10 +14,13 @@ import hi from "../src/lib/lab/i18n/hi";
  *      marked critical, and the critical alert on their Today board);
  *   2. in Hindi, a patient books a lab test for their parent (as their proxy, with BOOK), and receives the report
  *      (the booking shows it ready; the parent's record shows the result);
- *   3. the lab screens and the booking screen pass axe, in English and Urdu (right to left).
+ *   3. a collection centre (clinic pilot (d)): the lab adds it and puts its technician there; a doctor's order is routed
+ *      to it; the centre collects, prints the barcode labels and sends the samples on a dispatch list; the lab receives
+ *      them on the camera page (by the typed code, the fallback) and releases; the pathologist amends the result with a
+ *      reason: marked Amended with the superseded value, and the doctor and the patient are told;
+ *   4. the lab screens and the booking screen pass axe, in English and Urdu (right to left).
  */
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const SETUP_BUDGET_MS = 10 * 60_000;
 const setLanguage = (page: Page, code: string) => page.evaluate((c) => localStorage.setItem("aarogya-language", JSON.stringify({ state: { language: c }, version: 0 })), code);
 
 /** Its own client address per browser: the suite shares one, and sign-ins are limited to 30 per address in 15 minutes. */
@@ -52,10 +56,13 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   const f = fixture();
   const labName = `Sehgal Diagnostics ${f.tag}`;
 
-  // 1. The pathologist sets up the lab, timed.
+  // 1. The pathologist sets up the lab, counted (AGENTS.md: in taps, typed fields and screens; the clinic's set-up
+  //    budget, at most 12 typed fields and 6 screens, applies).
   const pathologist = hospitalStep<{ email: string }>("lab-doctor");
-  const t0 = Date.now();
   const path = await as(browser, pathologist.email, "/lab/setup", f.password);
+  const acts = await ActionCounter.attach(path);
+  await path.reload();
+  acts.start("lab-setup");
   await path.getByLabel("Lab name").fill(labName);
   await path.getByLabel("Address").fill("22 Hauz Khas Village");
   await path.getByLabel("Pincode", { exact: true }).fill("110016");
@@ -63,10 +70,10 @@ test("labs: a doctor's order, collected at home, a critical value, to the patien
   await path.getByRole("button", { name: "Set up the lab" }).click();
   await path.waitForURL((u) => u.pathname === "/lab");
   await expect(path.getByRole("heading", { name: "Waiting for you" })).toBeVisible();
-  const setupMs = Date.now() - t0;
-  test.info().annotations.push({ type: "timed", description: `lab set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})` });
-  console.log(`TIMED lab set-up ${setupMs} ms (budget ${SETUP_BUDGET_MS})`);
-  expect(setupMs).toBeLessThan(SETUP_BUDGET_MS);
+  const labSetup = acts.stop("lab-setup");
+  reportActions("lab set-up", labSetup, "12 typed fields, 6 screens");
+  expect(labSetup.typed).toBeLessThanOrEqual(12);
+  expect(labSetup.screens).toBeLessThanOrEqual(6);
   const tech = hospitalStep<{ email: string }>("lab-tech", pathologist.email);
 
   // 2. The clinic doctor orders FBS from this lab during a visit, and prints the requisition.
@@ -166,9 +173,96 @@ test("labs: in Hindi, a patient books a lab test for their parent and receives t
   await expect(parentRow.getByTestId("booking-status")).toHaveText(hi["status.REPORTED"]);
   // The proxy opens the parent's signed report (logged in the parent's access log; checked in lab-core).
   await printsPdf(page, () => parentRow.getByRole("button", { name: hi["book.openReport"] }).click(), /^\/api\/patient\/lab-bookings\/[^/]+\/report$/);
+  // The proxy (VIEW and LABS) was told too: in their own notices, with no name or detail (clinic pilot (c)).
+  const notices = await page.request.get("/api/patient/person/notifications?limit=20");
+  const fam = ((await notices.json()) as { notifications: { kind: string; title: string; body: string }[] }).notifications.filter((n) => n.kind === "FAMILY_REPORT_READY");
+  expect(fam.length).toBeGreaterThanOrEqual(1);
+  expect(`${fam[0].title} ${fam[0].body}`).not.toContain(parent.name);
   const rec = await page.request.get(`/api/patient/members/${parent.personId}/record`);
   expect(rec.status()).toBe(200);
   expect(await rec.text()).toContain("12.4");
+});
+
+test("labs: a collection centre collects with barcode labels and dispatches; the lab receives by code; an amended result reaches the doctor and the patient", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const f = fixture();
+  const pathologist = hospitalStep<{ email: string }>("lab-new");
+  const lab = await as(browser, pathologist.email, "/lab/settings", f.password);
+  const tech = hospitalStep<{ email: string }>("lab-tech", pathologist.email);
+
+  // The admin adds a centre and puts the technician there.
+  const centreName = `Saket Collection ${f.tag}`;
+  const add = lab.getByTestId("add-centre");
+  await add.getByLabel("Centre name").fill(centreName);
+  await add.getByLabel("Pincode").fill("110017");
+  await add.getByRole("button", { name: "Add a centre" }).click();
+  const centreRow = lab.getByTestId("lab-centre").filter({ hasText: centreName });
+  await expect(centreRow).toBeVisible();
+  await centreRow.getByLabel(`Add a lab team member to ${centreName} by email`).fill(tech.email);
+  await centreRow.getByRole("button", { name: "Add" }).click();
+  await expect(lab.getByText("Saved.").first()).toBeVisible();
+
+  // A doctor's order: the lab accepts it and routes its collection to the centre.
+  const { encounterId } = hospitalStep<{ encounterId: string }>("lab-visit");
+  hospitalStep("lab-order-at", `${encounterId} ${pathologist.email}`);
+  await lab.goto("/lab");
+  await lab.getByTestId("lab-requisition").filter({ hasText: "Glucose, fasting" }).first().getByRole("button", { name: "Accept" }).click();
+  await lab.waitForURL(/\/lab\/accession\//);
+  const accessionUrl = lab.url();
+  await lab.getByTestId("acc-route").selectOption({ label: centreName });
+  await expect(lab.getByTestId("acc-routed")).toBeVisible();
+  await expect(lab.getByTestId("acc-received")).toHaveCount(0);
+
+  // The centre: collect, print the labels, send on a dispatch list (UHID and codes, no name).
+  const centre = await as(browser, tech.email, "/lab/centre", f.password);
+  const item = centre.getByTestId("centre-accession").filter({ hasText: "Glucose, fasting" }).first();
+  await item.getByTestId("centre-collected").click();
+  const labelsPdf = centre.context().waitForEvent("response", (r) => /\/api\/lab\/centre\/accessions\/[^/]+\/labels$/.test(new URL(r.url()).pathname));
+  const popup = centre.waitForEvent("popup");
+  await item.getByTestId("centre-labels").click();
+  const [lr, tab] = await Promise.all([labelsPdf, popup]);
+  expect(lr.status()).toBe(200);
+  expect(lr.headers()["content-type"]).toContain("application/pdf");
+  await tab.close();
+  await item.getByTestId("centre-pick").check();
+  await centre.getByTestId("centre-send").click();
+  const list = centre.getByTestId("dispatch-list");
+  await expect(list).toBeVisible();
+  const sampleCode = ((await list.locator("td").first().textContent()) ?? "").split(" ")[0];
+  expect(sampleCode).toMatch(/^LAB-\d{8}-[A-Z0-9]+$/);
+
+  // The lab's receipt page (a full load: the only lab page allowed the camera). The typed code is the fallback.
+  const recv = await lab.goto("/lab/receive");
+  expect(recv?.headers()["permissions-policy"]).toContain("camera=(self)");
+  await expect(lab.getByTestId("recv-dispatch").filter({ hasText: centreName })).toBeVisible();
+  await lab.getByTestId("recv-code").fill(sampleCode.toLowerCase());
+  await lab.getByTestId("recv-submit").click();
+  await expect(lab.getByText(`Received ${sampleCode}.`)).toBeVisible();
+  await expect(lab.getByTestId("recv-dispatch").filter({ hasText: centreName })).toHaveCount(0);
+
+  // The bench enters 96; the pathologist releases, then amends to 104 with a reason.
+  await lab.goto(accessionUrl);
+  await lab.getByTestId("acc-value").first().fill("96");
+  await lab.getByTestId("acc-save").click();
+  await lab.getByTestId("acc-release").click();
+  await expect(lab.getByText("Report released.")).toBeVisible();
+  const amend = lab.getByTestId("acc-amend");
+  await amend.getByLabel("Corrected result").fill("104");
+  await amend.getByLabel("Reason for the amendment").fill("Transcription error at the bench");
+  await amend.getByTestId("acc-amend-submit").click();
+  await expect(lab.getByText("Amended. The patient and the ordering doctor are told; the earlier result is kept.")).toBeVisible();
+  await expect(lab.getByTestId("acc-amended")).toBeVisible();
+  await expect(lab.getByTestId("acc-superseded")).toContainText("96");
+  await printsPdf(lab, () => lab.getByTestId("acc-print").click(), /^\/api\/lab\/accessions\/[^/]+\/pdf$/);
+  hospitalStep("drain");
+
+  // The ordering doctor's Today board has the amendment; the patient is told (no value, no reason).
+  const doc = await as(browser, f.clinic.doctor.email, "/clinic", f.password);
+  await expect(doc.getByTestId("lab-amended-alert").first()).toBeVisible();
+  const pat = await as(browser, f.patient.email, "/patient", f.password);
+  const card = pat.getByTestId("new-card").filter({ hasText: "Your lab report was updated" }).first();
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText("104");
 });
 
 test("labs: the lab and booking screens pass WCAG 2.2 AA (axe), English and Urdu (right to left)", async ({ browser }) => {
@@ -192,13 +286,28 @@ test("labs: the lab and booking screens pass WCAG 2.2 AA (axe), English and Urdu
   await page.waitForURL((u) => u.pathname === "/lab");
   for (const lang of ["en", "ur"]) {
     await setLanguage(page, lang);
-    for (const url of ["/lab", "/lab/visits", "/lab/settings", "/lab/dashboard"]) {
+    for (const url of ["/lab", "/lab/visits", "/lab/settings", "/lab/dashboard", "/lab/receive"]) {
       await page.goto(url);
       await page.waitForLoadState("networkidle");
       if (lang === "ur") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       expect(r.violations.map((v) => `${url} ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
     }
+  }
+  // The collection centre's screen (clinic pilot (d)): the admin adds a centre and is on its team.
+  await setLanguage(page, "en");
+  await page.goto("/lab/settings");
+  await page.getByTestId("add-centre").getByLabel("Centre name").fill(`Axe Centre ${f.tag}`);
+  await page.getByTestId("add-centre").getByLabel("Pincode").fill("110017");
+  await page.getByRole("button", { name: "Add a centre" }).click();
+  await expect(page.getByTestId("lab-centre")).toHaveCount(1);
+  for (const lang of ["en", "ur"]) {
+    await setLanguage(page, lang);
+    await page.goto("/lab/centre");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByTestId("centre-screen")).toBeVisible();
+    const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+    expect(r.violations.map((v) => `/lab/centre ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
   }
   const pat = await as(browser, f.patient.email, "/patient/labs", f.password);
   for (const lang of ["en", "ur"]) {

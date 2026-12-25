@@ -2520,6 +2520,546 @@
     "reviewer": null
   },
   {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "hi",
+    "en": "Please contact your doctor today",
+    "text": "कृपया आज ही अपने डॉक्टर से संपर्क करें",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "mr",
+    "en": "Please contact your doctor today",
+    "text": "कृपया आजच तुमच्या डॉक्टरांशी संपर्क साधा",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "ta",
+    "en": "Please contact your doctor today",
+    "text": "இன்றே உங்கள் மருத்துவரைத் தொடர்பு கொள்ளுங்கள்",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "bn",
+    "en": "Please contact your doctor today",
+    "text": "আজই আপনার ডাক্তারের সঙ্গে যোগাযোগ করুন",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "gu",
+    "en": "Please contact your doctor today",
+    "text": "કૃપા કરી આજે જ તમારા ડૉક્ટરનો સંપર્ક કરો",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "te",
+    "en": "Please contact your doctor today",
+    "text": "దయచేసి ఈరోజే మీ వైద్యుడిని సంప్రదించండి",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "kn",
+    "en": "Please contact your doctor today",
+    "text": "ದಯವಿಟ್ಟು ಇಂದೇ ನಿಮ್ಮ ವೈದ್ಯರನ್ನು ಸಂಪರ್ಕಿಸಿ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "ml",
+    "en": "Please contact your doctor today",
+    "text": "ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ഡോക്ടറെ ബന്ധപ്പെടുക",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "or",
+    "en": "Please contact your doctor today",
+    "text": "ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ସହ ଯୋଗାଯୋଗ କରନ୍ତୁ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.title",
+    "language": "ur",
+    "en": "Please contact your doctor today",
+    "text": "براہ کرم آج ہی اپنے ڈاکٹر سے رابطہ کریں",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "hi",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "हाल के एक जाँच नतीजे पर आपके डॉक्टर का ध्यान ज़रूरी है। कृपया आज ही अपने क्लिनिक को फ़ोन करें। आपकी रिपोर्ट Aarogya में है।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "mr",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "अलीकडील एका तपासणी निकालाकडे तुमच्या डॉक्टरांचे लक्ष आवश्यक आहे. कृपया आजच तुमच्या क्लिनिकला फोन करा. तुमचा अहवाल Aarogya मध्ये आहे.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "ta",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "சமீபத்திய ஒரு பரிசோதனை முடிவுக்கு உங்கள் மருத்துவரின் கவனம் தேவை. இன்றே உங்கள் கிளினிக்கை அழைக்கவும். உங்கள் அறிக்கை Aarogya-வில் உள்ளது.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "bn",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "সাম্প্রতিক একটি পরীক্ষার ফলাফলে আপনার ডাক্তারের মনোযোগ দরকার। আজই আপনার ক্লিনিকে ফোন করুন। আপনার রিপোর্ট Aarogya-তে আছে।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "gu",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "તાજેતરના એક તપાસ પરિણામ પર તમારા ડૉક્ટરનું ધ્યાન જરૂરી છે. કૃપા કરી આજે જ તમારા ક્લિનિકને ફોન કરો. તમારો રિપોર્ટ Aarogya માં છે.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "te",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "ఇటీవలి ఒక పరీక్ష ఫలితానికి మీ వైద్యుడి శ్రద్ధ అవసరం. దయచేసి ఈరోజే మీ క్లినిక్‌కు ఫోన్ చేయండి. మీ నివేదిక Aarogyaలో ఉంది.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "kn",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "ಇತ್ತೀಚಿನ ಒಂದು ಪರೀಕ್ಷಾ ಫಲಿತಾಂಶಕ್ಕೆ ನಿಮ್ಮ ವೈದ್ಯರ ಗಮನ ಬೇಕು. ದಯವಿಟ್ಟು ಇಂದೇ ನಿಮ್ಮ ಕ್ಲಿನಿಕ್‌ಗೆ ಕರೆ ಮಾಡಿ. ನಿಮ್ಮ ವರದಿ Aarogya ನಲ್ಲಿದೆ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "ml",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "അടുത്തിടെയുള്ള ഒരു പരിശോധനാ ഫലത്തിന് നിങ്ങളുടെ ഡോക്ടറുടെ ശ്രദ്ധ ആവശ്യമാണ്. ദയവായി ഇന്നുതന്നെ നിങ്ങളുടെ ക്ലിനിക്കിൽ വിളിക്കുക. നിങ്ങളുടെ റിപ്പോർട്ട് Aarogya-ൽ ഉണ്ട്.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "or",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "ସାମ୍ପ୍ରତିକ ଏକ ପରୀକ୍ଷା ଫଳାଫଳ ପାଇଁ ଆପଣଙ୍କ ଡାକ୍ତରଙ୍କ ଧ୍ୟାନ ଦରକାର। ଦୟାକରି ଆଜି ହିଁ ଆପଣଙ୍କ କ୍ଲିନିକକୁ ଫୋନ କରନ୍ତୁ। ଆପଣଙ୍କ ରିପୋର୍ଟ Aarogya ରେ ଅଛି।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_CONTACT_DOCTOR.body",
+    "language": "ur",
+    "en": "A recent test result needs your doctor's attention. Please call your clinic today. Your report is in Aarogya.",
+    "text": "حالیہ ایک ٹیسٹ کے نتیجے پر آپ کے ڈاکٹر کی توجہ ضروری ہے۔ براہ کرم آج ہی اپنے کلینک کو فون کریں۔ آپ کی رپورٹ Aarogya میں ہے۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "hi",
+    "en": "A report for a family member is ready",
+    "text": "परिवार के एक सदस्य की रिपोर्ट तैयार है",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "mr",
+    "en": "A report for a family member is ready",
+    "text": "कुटुंबातील एका सदस्याचा अहवाल तयार आहे",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "ta",
+    "en": "A report for a family member is ready",
+    "text": "குடும்ப உறுப்பினர் ஒருவரின் அறிக்கை தயார்",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "bn",
+    "en": "A report for a family member is ready",
+    "text": "পরিবারের একজন সদস্যের রিপোর্ট তৈরি",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "gu",
+    "en": "A report for a family member is ready",
+    "text": "પરિવારના એક સભ્યનો રિપોર્ટ તૈયાર છે",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "te",
+    "en": "A report for a family member is ready",
+    "text": "కుటుంబ సభ్యుని నివేదిక సిద్ధంగా ఉంది",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "kn",
+    "en": "A report for a family member is ready",
+    "text": "ಕುಟುಂಬದ ಸದಸ್ಯರೊಬ್ಬರ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "ml",
+    "en": "A report for a family member is ready",
+    "text": "ഒരു കുടുംബാംഗത്തിന്റെ റിപ്പോർട്ട് തയ്യാറാണ്",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "or",
+    "en": "A report for a family member is ready",
+    "text": "ପରିବାରର ଜଣେ ସଦସ୍ୟଙ୍କ ରିପୋର୍ଟ ପ୍ରସ୍ତୁତ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.title",
+    "language": "ur",
+    "en": "A report for a family member is ready",
+    "text": "خاندان کے ایک فرد کی رپورٹ تیار ہے",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "hi",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "देखने के लिए Aarogya में उन पर स्विच करें।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "mr",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "पाहण्यासाठी Aarogya मध्ये त्यांच्या प्रोफाइलवर जा.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "ta",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "பார்க்க Aarogya-வில் அவர்களின் சுயவிவரத்திற்கு மாறுங்கள்.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "bn",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "দেখতে Aarogya-তে তাঁর প্রোফাইলে যান।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "gu",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "જોવા માટે Aarogya માં તેમની પ્રોફાઇલ પર જાઓ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "te",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "చూడటానికి Aarogyaలో వారి ప్రొఫైల్‌కు మారండి.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "kn",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "ನೋಡಲು Aarogya ನಲ್ಲಿ ಅವರ ಪ್ರೊಫೈಲ್‌ಗೆ ಬದಲಿಸಿ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "ml",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "കാണാൻ Aarogya-ൽ അവരുടെ പ്രൊഫൈലിലേക്ക് മാറുക.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "or",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "ଦେଖିବାକୁ Aarogya ରେ ସେମାନଙ୍କ ପ୍ରୋଫାଇଲକୁ ଯାଆନ୍ତୁ।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.FAMILY_REPORT_READY.body",
+    "language": "ur",
+    "en": "Switch to them in Aarogya to see it.",
+    "text": "دیکھنے کے لیے Aarogya میں ان کی پروفائل پر جائیں۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "hi",
+    "en": "Your lab report was updated",
+    "text": "आपकी लैब रिपोर्ट अपडेट हुई",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "mr",
+    "en": "Your lab report was updated",
+    "text": "तुमचा लॅब अहवाल अद्ययावत झाला",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "ta",
+    "en": "Your lab report was updated",
+    "text": "உங்கள் ஆய்வக அறிக்கை புதுப்பிக்கப்பட்டது",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "bn",
+    "en": "Your lab report was updated",
+    "text": "আপনার ল্যাব রিপোর্ট আপডেট হয়েছে",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "gu",
+    "en": "Your lab report was updated",
+    "text": "તમારો લેબ રિપોર્ટ અપડેટ થયો",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "te",
+    "en": "Your lab report was updated",
+    "text": "మీ ల్యాబ్ నివేదిక నవీకరించబడింది",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "kn",
+    "en": "Your lab report was updated",
+    "text": "ನಿಮ್ಮ ಲ್ಯಾಬ್ ವರದಿ ನವೀಕರಿಸಲಾಗಿದೆ",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "ml",
+    "en": "Your lab report was updated",
+    "text": "നിങ്ങളുടെ ലാബ് റിപ്പോർട്ട് പുതുക്കി",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "or",
+    "en": "Your lab report was updated",
+    "text": "ଆପଣଙ୍କ ଲ୍ୟାବ ରିପୋର୍ଟ ଅପଡେଟ ହୋଇଛି",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.title",
+    "language": "ur",
+    "en": "Your lab report was updated",
+    "text": "آپ کی لیب رپورٹ اپ ڈیٹ ہوئی",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "hi",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "लैब ने एक नतीजा सुधारा है। रिपोर्ट पर 'संशोधित' लिखा है; पिछला संस्करण भी रखा गया है।",
+    "status": "pending native-speaker review",
+    "source": "existing translation (Weeks 4c, 5c)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "mr",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "लॅबने एक निकाल दुरुस्त केला. अहवालावर 'सुधारित' लिहिले आहे; आधीची आवृत्ती ठेवली आहे.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "ta",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ஆய்வகம் ஒரு முடிவைத் திருத்தியது. அறிக்கையில் 'திருத்தப்பட்டது' எனக் குறிக்கப்பட்டுள்ளது; முந்தைய பதிப்பு வைக்கப்பட்டுள்ளது.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "bn",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ল্যাব একটি ফলাফল সংশোধন করেছে। রিপোর্টে 'সংশোধিত' লেখা আছে; আগের সংস্করণও রাখা আছে।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "gu",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "લેબે એક પરિણામ સુધાર્યું છે. રિપોર્ટ પર 'સુધારેલ' લખેલું છે; પહેલાંનું સંસ્કરણ રાખવામાં આવ્યું છે.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "te",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ల్యాబ్ ఒక ఫలితాన్ని సరిదిద్దింది. నివేదికపై 'సవరించబడింది' అని ఉంది; మునుపటి సంస్కరణ ఉంచబడింది.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "kn",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ಲ್ಯಾಬ್ ಒಂದು ಫಲಿತಾಂಶವನ್ನು ಸರಿಪಡಿಸಿದೆ. ವರದಿಯಲ್ಲಿ 'ತಿದ್ದುಪಡಿ' ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ; ಹಿಂದಿನ ಆವೃತ್ತಿಯನ್ನು ಇರಿಸಲಾಗಿದೆ.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "ml",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ലാബ് ഒരു ഫലം തിരുത്തി. റിപ്പോർട്ടിൽ 'തിരുത്തിയത്' എന്ന് അടയാളപ്പെടുത്തിയിട്ടുണ്ട്; മുമ്പത്തെ പതിപ്പ് സൂക്ഷിച്ചിട്ടുണ്ട്.",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "or",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "ଲ୍ୟାବ ଗୋଟିଏ ଫଳାଫଳ ସଂଶୋଧନ କରିଛି। ରିପୋର୍ଟରେ 'ସଂଶୋଧିତ' ଲେଖାଅଛି; ପୂର୍ବ ସଂସ୍କରଣ ରଖାଯାଇଛି।",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
+    "key": "notify.LAB_REPORT_AMENDED.body",
+    "language": "ur",
+    "en": "The lab corrected a result. The report is marked Amended; the earlier version is kept.",
+    "text": "لیب نے ایک نتیجہ درست کیا ہے۔ رپورٹ پر 'ترمیم شدہ' لکھا ہے؛ پچھلا ورژن محفوظ ہے۔",
+    "status": "pending native-speaker review",
+    "source": "machine translation (Flagship 1b, 2026-10-28)",
+    "reviewer": null
+  },
+  {
     "key": "code.WORK_PHONE",
     "language": "hi",
     "en": "Aarogya: your code to verify this phone on your work login is {code}. It expires in {minutes} minutes. Don't share it.",
