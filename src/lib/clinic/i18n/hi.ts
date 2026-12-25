@@ -179,5 +179,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "परामर्श फ़ीस (₹)",
   "settings.save": "सहेजें",
   "settings.saved": "सहेजा गया।",
+  "rx.strength": "दवा की ताक़त (जैसे 5 mg)",
+  "rx.strengthNeeded": "पिछली पर्ची में ताक़त दर्ज नहीं है। हस्ताक्षर से पहले चुनें या लिखें।",
 };
 export default d;

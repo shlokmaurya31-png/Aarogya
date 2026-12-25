@@ -12,7 +12,8 @@ import type { Letterhead as PdfLetterhead } from "@/lib/documents/pdf/layout";
 import { ageInYears } from "@/lib/patient/age";
 import { parseBody } from "./validate";
 import { medicineLabel } from "@/lib/medicines/doseText";
-import { innKnown } from "./medicines";
+import { innKnown, listedStrengths } from "./medicines";
+import { carriedMedicines, linesWithoutStrength } from "./rxStrength";
 import type { Letterhead } from "./setup";
 import type { ClinicContext } from "./context";
 
@@ -65,11 +66,11 @@ async function visitAt(ctx: ClinicContext, encounterId: string) {
 }
 
 
-/** The safety check for a draft (no write): per line, its flags, and whether the INN is in the reference lists. */
+/** The safety check for a draft (no write): per line, its flags, whether the INN is in the reference lists, and its listed strengths. */
 export async function checkPrescription(ctx: ClinicContext, encounterId: string, body: unknown) {
   const { lines } = parseBody(CheckSchema, body);
   const e = await visitAt(ctx, encounterId);
-  return { lines: await flagsFor(e.patientId, lines) };
+  return { lines: (await flagsFor(e.patientId, lines)).map((c) => ({ ...c, strengths: listedStrengths(lines[c.index].inn) })) };
 }
 
 async function flagsFor(patientId: string, lines: RxLine[]) {
@@ -92,10 +93,15 @@ export async function signPrescription(ctx: ClinicContext, encounterId: string, 
   if (await prisma.medicationOrder.findFirst({ where: { encounterId: e.id, status: { not: "CANCELLED" } }, select: { id: true } })) {
     throw new ConflictError("This visit already has a signed prescription.");
   }
+  let carried: string[] = [];
+  if (b.repeated === "LAST") carried = carriedMedicines((await lastPrescription(ctx, e.id)).lines);
   if (b.repeated === "FAVOURITE") {
-    const f = b.favouriteId ? await prisma.rxFavourite.findUnique({ where: { id: b.favouriteId }, select: { facilityId: true, staffId: true, active: true } }) : null;
+    const f = b.favouriteId ? await prisma.rxFavourite.findUnique({ where: { id: b.favouriteId }, select: { facilityId: true, staffId: true, active: true, items: true } }) : null;
     if (!f || f.facilityId !== ctx.facilityId || f.staffId !== ctx.staffId || !f.active) throw new NotFoundError();
+    carried = carriedMedicines(f.items as unknown as RxLine[]);
   }
+  const unclear = linesWithoutStrength(b.lines, carried);
+  if (unclear.length) throw new BadRequestError(`Choose a strength for ${unclear.map((i) => b.lines[i].inn).join(", ")} before signing: the earlier prescription has none saved.`, { lines: unclear });
   const checked = await flagsFor(e.patientId, b.lines);
   for (const c of checked) {
     if (c.flags.some((f) => f.severity === "danger") && !b.overrides[String(c.index)]) {
@@ -197,11 +203,19 @@ function linesFromOrders(orders: { genericName: string | null; drugName: string;
   }));
 }
 
+const earlierPrescription = (ctx: ClinicContext, e: { id: string; patientId: string }): Prisma.EncounterWhereInput =>
+  ({ facilityId: ctx.facilityId, patientId: e.patientId, id: { not: e.id }, type: "OPD", medicationOrders: { some: { status: { not: "CANCELLED" } } } });
+
+/** Is there anything to repeat: an earlier signed prescription for this patient AT THIS CLINIC? */
+export async function hasEarlierPrescription(ctx: ClinicContext, e: { id: string; patientId: string }): Promise<boolean> {
+  return (await prisma.encounter.count({ where: earlierPrescription(ctx, e), take: 1 })) > 0;
+}
+
 /** "Repeat last": the lines of this patient's most recent signed prescription AT THIS CLINIC (never elsewhere). */
 export async function lastPrescription(ctx: ClinicContext, encounterId: string) {
   const e = await visitAt(ctx, encounterId);
   const prev = await prisma.encounter.findFirst({
-    where: { facilityId: ctx.facilityId, patientId: e.patientId, id: { not: e.id }, type: "OPD", medicationOrders: { some: { status: { not: "CANCELLED" } } } },
+    where: earlierPrescription(ctx, e),
     orderBy: { registeredAt: "desc" }, select: { id: true, registeredAt: true },
   });
   if (!prev) return { from: null, lines: [] as RxLine[] };

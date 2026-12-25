@@ -6,6 +6,7 @@ import { api, Btn, Field, Note, Panel, TextIn } from "./ui";
 import { RxEditor } from "./RxEditor";
 import { ReceiptPanel } from "./ReceiptPanel";
 import { LabOrderPanel } from "./LabOrderPanel";
+import { SharedRecordSections, type SharedRecordData } from "@/components/hospital-os/SharedRecordSections";
 
 interface View {
   encounterId: string; status: string;
@@ -16,7 +17,7 @@ interface View {
   diagnoses: { id: string; diagnosis: string }[];
   prescription: { id: string }[];
   pastVisits: { id: string; at: string; diagnoses: string[]; medicines: { drugName: string; dose: string; frequency: string; durationDays: number | null }[] }[];
-  shared: unknown; consent: "SHARED" | "REQUESTED" | "NONE" | "NOT_LINKED"; followUpOn: string | null;
+  shared: SharedRecordData | null; canRepeat: boolean; consent: "SHARED" | "REQUESTED" | "NONE" | "NOT_LINKED"; followUpOn: string | null;
 }
 
 export function VisitScreen({ encounterId }: { encounterId: string }) {
@@ -64,7 +65,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
       </Panel>
 
       <Panel title={t("visit.shared")}>
-        {v.consent === "SHARED" ? <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-[13px]" data-testid="shared-record">{JSON.stringify(v.shared, null, 1).slice(0, 4000)}</pre>
+        {v.consent === "SHARED" && v.shared ? <div className="max-h-[32rem] overflow-auto" data-testid="shared-record" role="region" aria-label={t("visit.shared")} tabIndex={0}><SharedRecordSections data={v.shared} /></div>
           : <p className="text-text-secondary" data-testid="no-share">{v.consent === "NOT_LINKED" ? t("visit.notLinked") : t("visit.noShare")}</p>}
         {v.consent === "REQUESTED" ? <p className="mt-2 text-[14px]">{t("visit.requested")}</p> : null}
         {v.consent === "NONE" || v.consent === "REQUESTED" ? (
@@ -108,7 +109,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
         </Panel>
       ) : null}
 
-      <RxEditor encounterId={encounterId} signed={v.prescription.length > 0} finished={finished} onSigned={() => void load()} />
+      <RxEditor encounterId={encounterId} canRepeat={v.canRepeat} signed={v.prescription.length > 0} finished={finished} onSigned={() => void load()} />
       <LabOrderPanel encounterId={encounterId} />
 
       {!finished ? (

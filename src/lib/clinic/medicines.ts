@@ -72,6 +72,11 @@ function variantsOf(innKey: string): { strength: string; form: string }[] {
   return out;
 }
 
+/** The strengths the brand list has for a generic, to choose from (never an invented one). */
+export function listedStrengths(inn: string): string[] {
+  return [...new Set(variantsOf(normalizeMedicineName(inn)).map((v) => v.strength))];
+}
+
 /** This doctor's last choice, at this clinic, for each medicine in the hits. */
 export async function usualFor(facilityId: string, staffId: string, hits: MedicineHit[]): Promise<Record<string, UsualLine>> {
   const keys = [...new Set(hits.map((h) => normalizeMedicineName(h.inn)))];

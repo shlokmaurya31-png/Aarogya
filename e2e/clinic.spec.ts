@@ -101,6 +101,8 @@ test("clinic: set-up, a walk-in, a new and a repeat prescription within their ac
   await startVisit(page, walkIn);
   await page.getByLabel("Diagnosis").fill("Essential hypertension");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("sign-print")).toBeVisible();
+  await expect(page.getByTestId("repeat-last")).toHaveCount(0); // nothing to repeat yet
   acts.start("newrx");
   await page.getByLabel("Add a medicine").fill("Amlodip");
   // The generic in its listed strength: a tablet, so the dose starts at 1 and nothing is typed; once a day.
@@ -133,6 +135,20 @@ test("clinic: set-up, a walk-in, a new and a repeat prescription within their ac
   // Printing: the signed PDF opens (a PDF, from the clinic's own storage link).
   expect(res.headers()["content-type"] ?? "").toContain("pdf");
   await pdf.close();
+
+  // An older prescription, from before strengths were saved: repeating it asks for the strength, highlighted, first.
+  hospitalStep("rx-old-strength", walkIn);
+  await giveToken(page, walkIn);
+  await startVisit(page, walkIn);
+  await expect(page.locator("li strong", { hasText: /^\d{1,2} \p{L}{3,4} \d{4}$/u }).first()).toBeVisible(); // an earlier visit's date, day first
+  await page.getByTestId("repeat-last").click();
+  await expect(page.getByTestId("strength-needed")).toContainText("The earlier prescription has no strength saved.");
+  await expect(page.getByLabel("Strength")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByTestId("sign-print")).toBeDisabled();
+  await page.getByTestId("strength-needed").getByRole("button", { name: "5 mg", exact: true }).click();
+  await expect(page.getByLabel("Strength")).toHaveValue("5 mg");
+  await expect(page.getByTestId("strength-needed")).toHaveCount(0);
+  await expect(page.getByTestId("sign-print")).toBeEnabled();
 
   // 4. Delivered: by mock WhatsApp, a link to this one prescription.
   // The send follows the outbox drain; wait for it rather than reading the file once.

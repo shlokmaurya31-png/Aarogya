@@ -33,6 +33,8 @@
  *   pilot-second-doctor <fac>  Clinic pilot: a second doctor at that clinic (the critical alert's escalation)
  *   pilot-lab-critical <req>   Clinic pilot: the lab accepts the requisition, collects, enters FBS 480, releases
  *   pilot-escalate             Clinic pilot: the critical-alert sweep, 16 minutes on
+ *   rx-old-strength <name>     Clinic pilot: that patient's orders as they were before strengths were saved (none)
+ *   console-no-mfa             a console member with no authenticator app yet
  *   demo-reset                 Clinic pilot: a console admin resets the demo clinic (its login and one-time password)
  *   drain                      the outbox dispatched (consumers run now, as the worker would within a tick)
  */
@@ -232,6 +234,15 @@ async function main() {
     }
     case "pilot-escalate": {
       return out(await sweepCriticalAlerts({ now: new Date(appNow().getTime() + 16 * 60_000) }));
+    }
+    case "rx-old-strength": {
+      return out(await prisma.medicationOrder.updateMany({ where: { patient: { fullName: arg } }, data: { strength: null } }));
+    }
+    case "console-no-mfa": {
+      const passwordHash = (await prisma.user.findUniqueOrThrow({ where: { email: f.patient.email }, select: { passwordHash: true } })).passwordHash;
+      const u = await prisma.user.create({ data: { email: `e2e-console-new-${run}-${Date.now().toString(36)}@verify.aarogya`, passwordHash, role: "AAROGYA_ADMIN", displayName: `Console new ${run}` } });
+      await prisma.platformMember.create({ data: { userId: u.id, role: "PLATFORM_ADMIN" } });
+      return out({ email: u.email });
     }
     case "demo-reset": {
       const u = await prisma.user.create({ data: { email: `e2e-console-${run}-${Date.now().toString(36)}@verify.aarogya`, passwordHash: "x", role: "AAROGYA_ADMIN", displayName: `Console ${run}` } });

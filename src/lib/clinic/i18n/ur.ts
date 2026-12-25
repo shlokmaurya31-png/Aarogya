@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "مشاورتی فیس (₹)",
   "settings.save": "محفوظ کریں",
   "settings.saved": "محفوظ ہو گیا۔",
+  "rx.strength": "دوا کی طاقت (مثلاً 5 mg)",
+  "rx.strengthNeeded": "پچھلے نسخے میں طاقت درج نہیں ہے۔ دستخط سے پہلے منتخب کریں یا لکھیں۔",
 };
 export default d;

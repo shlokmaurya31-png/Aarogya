@@ -19,6 +19,10 @@
  * Usage: DATABASE_URL=… DIRECT_URL=… npx tsx scripts/verify-postgres-clinic-core.ts
  */
 import "./lib/gateBootstrap";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { LANGUAGES } from "../src/lib/i18nShell";
+import type { SharedDict } from "../src/lib/sharing/labels";
 process.env.SMS_PROVIDER = "outbox";
 process.env.WHATSAPP_PROVIDER = "mock";
 import { prisma } from "../src/lib/db";
@@ -151,6 +155,13 @@ async function main() {
   report("The code can't be used twice", await refused(enterRecordCode(doc, { codeId: asked.code!.codeId, code: right })));
   const v2view = await visitView(doc, vis2.encounterId);
   report("The visit now shows the shared record", v2view.consent === "SHARED");
+  // As the doctor sees it: the real record, in words, in every language.
+  const { SharedRecordView } = await import("../src/components/hospital-os/SharedRecordSections");
+  for (const { code } of LANGUAGES) {
+    const d = (await import(`../src/lib/sharing/i18n/${code}.ts`)).default as SharedDict;
+    const seen = renderToStaticMarkup(createElement(SharedRecordView, { data: JSON.parse(JSON.stringify(v2view.shared)), lang: code, d })).replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, " ");
+    report(`…in words, never codes, keys or JSON (${code})`, seen.includes("Essential hypertension") && /5 mg/.test(seen) && !/[A-Z]+_[A-Z]+|[{}]|\b(ACTIVE|PRIMARY|ORAL|SOS|OD|SEVERE|undefined|null)\b/.test(seen), (seen.match(/[A-Z]+_[A-Z]+|\b(ACTIVE|PRIMARY|ORAL|SOS|OD|SEVERE|undefined|null)\b/g) ?? []).join());
+  }
   const asked2 = await askForRecord(doc, { patientId: P.patientId, byCode: true }).catch(() => null);
   if (asked2?.code) {
     for (let i = 0; i < 5; i++) await enterRecordCode(doc, { codeId: asked2.code.codeId, code: wrong }).catch(() => undefined);

@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "సంప్రదింపు ఫీజు (₹)",
   "settings.save": "సేవ్ చేయండి",
   "settings.saved": "సేవ్ అయింది.",
+  "rx.strength": "మందు శక్తి (ఉదా. 5 mg)",
+  "rx.strengthNeeded": "మునుపటి ప్రిస్క్రిప్షన్‌లో మందు శక్తి నమోదు కాలేదు. సంతకం చేసే ముందు ఎంచుకోండి లేదా టైప్ చేయండి.",
 };
 export default d;

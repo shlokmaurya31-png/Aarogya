@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "ಸಮಾಲೋಚನೆ ಶುಲ್ಕ (₹)",
   "settings.save": "ಉಳಿಸಿ",
   "settings.saved": "ಉಳಿಸಲಾಗಿದೆ.",
+  "rx.strength": "ಔಷಧದ ಶಕ್ತಿ (ಉದಾ. 5 mg)",
+  "rx.strengthNeeded": "ಹಿಂದಿನ ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್‌ನಲ್ಲಿ ಶಕ್ತಿ ದಾಖಲಾಗಿಲ್ಲ. ಸಹಿ ಮಾಡುವ ಮೊದಲು ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.",
 };
 export default d;

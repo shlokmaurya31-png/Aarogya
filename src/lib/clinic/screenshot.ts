@@ -7,6 +7,9 @@
 const MASK = /[\p{L}\p{N}]/gu;
 export const maskText = (s: string) => s.replace(MASK, "•");
 
+/** The live fields the copy also has, in the same order, so each value is paired with its own field. */
+export const keptFields = <T extends { closest(selector: string): unknown }>(live: T[], skip?: string): T[] => live.filter((e) => !(skip && e.closest(skip)));
+
 function inButton(n: Node | null): boolean {
   for (let e = n instanceof Element ? n : n?.parentElement ?? null; e; e = e.parentElement) {
     if (e.tagName === "BUTTON" || e.getAttribute("role") === "button") return true;
@@ -32,7 +35,7 @@ export function maskedClone(root: HTMLElement, opts: { skip?: string } = {}): { 
   const main = clone.querySelector("main") ?? clone;
   // Form values: the copy doesn't carry what was typed, so set them, masked.
   // Paired by position, so leave out what the copy left out (else the feedback text lands in another field).
-  const live = [...root.querySelectorAll("input, textarea, select")].filter((e) => !(opts.skip && e.closest(opts.skip)));
+  const live = keptFields([...root.querySelectorAll("input, textarea, select")], opts.skip);
   const copies = clone.querySelectorAll("input, textarea, select");
   live.forEach((el, i) => {
     const c = copies[i] as HTMLInputElement | undefined;

@@ -24,6 +24,11 @@ function flatten(v: unknown): string[] {
   return [];
 }
 
+/** The parts of a patient-provided entry the shared view shows, each labelled there in the reader's language. */
+const ENTRY_PARTS = ["form", "name", "strength", "dose", "frequency", "text", "substance", "reaction", "analyte", "value", "unit"];
+const entryParts = (value: unknown): Record<string, string> =>
+  Object.fromEntries(Object.entries((value ?? {}) as Record<string, unknown>).filter((x): x is [string, string] => ENTRY_PARTS.includes(x[0]) && typeof x[1] === "string"));
+
 export function sensitiveAllowed(allowed: readonly RagSensitiveCategory[], input: { code?: string | null; texts: string[] }): boolean {
   const cat = sensitiveCategoryOf(input);
   return !cat || allowed.includes(cat);
@@ -76,7 +81,7 @@ export async function shareHistory(scope: ShareScope) {
       orderBy: { reportedAt: "desc" }, take: 50, include: { imagingOrder: { select: { modality: true, studyDescription: true } } },
     }))
       .filter((r) => when(r.reportedAt) && ok(texts(r.imagingOrder.studyDescription, r.findings, r.impression)))
-      .map((r) => ({ id: r.id, study: [r.imagingOrder.modality, r.imagingOrder.studyDescription].filter(Boolean).join(" · "), impression: r.impression, reportedAt: r.reportedAt.toISOString() }))
+      .map((r) => ({ id: r.id, modality: r.imagingOrder.modality, description: r.imagingOrder.studyDescription, study: [r.imagingOrder.modality, r.imagingOrder.studyDescription].filter(Boolean).join(" · "), impression: r.impression, reportedAt: r.reportedAt.toISOString() }))
     : undefined;
 
   const dischargeSummaries = has("DISCHARGE_SUMMARIES")
@@ -110,7 +115,7 @@ export async function shareHistory(scope: ShareScope) {
     : undefined;
 
   // The person's own uploads and confirmed entries: only with UPLOADS, and each entry only with its own category too.
-  let uploads: { documents: { id: string; title: string; type: string; uploadedAt: string }[]; entries: { id: string; kind: string; text: string; date: string }[] } | undefined;
+  let uploads: { documents: { id: string; title: string; type: string; uploadedAt: string }[]; entries: { id: string; kind: string; text: string; parts: Record<string, string>; handwritten: boolean; byProxy: boolean; date: string }[] } | undefined;
   if (has("UPLOADS") && scope.personId) {
     const docs = await prisma.personDocument.findMany({ where: { personId: scope.personId, status: "CURRENT", type: { not: "ID_PROOF" } }, orderBy: { uploadedAt: "desc" }, take: 50 });
     const entries = await prisma.patientProvidedRecord.findMany({ where: { personId: scope.personId, status: "ACTIVE" }, orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }], take: 100 });
@@ -121,7 +126,7 @@ export async function shareHistory(scope: ShareScope) {
           const need = PROVIDED_KIND_CATEGORY[e.kind];
           return need !== null && need !== undefined && (need === "ALWAYS" || has(need)) && when(e.effectiveDate ?? e.createdAt) && ok(flatten(e.value));
         })
-        .map((e) => ({ id: e.id, kind: e.kind, text: describePatientProvided(e), date: (e.effectiveDate ?? e.createdAt).toISOString() })),
+        .map((e) => ({ id: e.id, kind: e.kind, text: describePatientProvided(e), parts: entryParts(e.value), handwritten: e.handwritten, byProxy: e.confirmedByProxy, date: (e.effectiveDate ?? e.createdAt).toISOString() })),
     };
   }
 

@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "ପରାମର୍ଶ ଶୁଳ୍କ (₹)",
   "settings.save": "ସଞ୍ଚୟ କରନ୍ତୁ",
   "settings.saved": "ସଞ୍ଚିତ।",
+  "rx.strength": "ଔଷଧର ଶକ୍ତି (ଯେପରି 5 mg)",
+  "rx.strengthNeeded": "ପୂର୍ବ ପ୍ରେସକ୍ରିପସନରେ ଶକ୍ତି ଲେଖାଯାଇନାହିଁ। ଦସ୍ତଖତ ପୂର୍ବରୁ ବାଛନ୍ତୁ କିମ୍ବା ଲେଖନ୍ତୁ।",
 };
 export default d;

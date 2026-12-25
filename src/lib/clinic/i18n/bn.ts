@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "পরামর্শ ফি (₹)",
   "settings.save": "সংরক্ষণ",
   "settings.saved": "সংরক্ষিত।",
+  "rx.strength": "ওষুধের শক্তি (যেমন 5 mg)",
+  "rx.strengthNeeded": "আগের প্রেসক্রিপশনে শক্তি লেখা নেই। সই করার আগে বেছে নিন বা লিখুন।",
 };
 export default d;

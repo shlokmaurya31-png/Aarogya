@@ -191,6 +191,9 @@ async function contextChunks(scope: RetrievalScope, types: RagSourceType[], take
   return (await prisma.ragChunk.findMany({ where: { id: { in: ids.map((r) => r.id) } }, select: CHUNK_SELECT })).map(toRow);
 }
 
+/** A current medicine as the assistants read it: its name, then its strength and dose. */
+export const activeMedicine = (o: { drugName: string; strength?: string | null; dose: string }): string => `Active medicine: ${o.drugName} ${doseWithStrength(o)}`;
+
 async function liveFacts(access: AiAccess): Promise<LiveFact[]> {
   const out: LiveFact[] = [];
   const { patientIds, facilityIds } = access.live;
@@ -208,17 +211,17 @@ async function liveFacts(access: AiAccess): Promise<LiveFact[]> {
       if (!ok(`${o.drugName} ${o.genericName ?? ""}`)) continue;
       // Week 4c: a share's period limits the live medicines too.
       if ((from && o.orderedAt < from) || (to && o.orderedAt > to)) continue;
-      out.push({ chunkId: `live:med:${o.id}`, context: `[Active medicine · ${o.drugName} · ${isoDay(o.orderedAt)} · verified]`, text: `Active medicine: ${o.drugName} ${doseWithStrength(o)} ${o.route.toLowerCase()} ${o.frequency} (ordered ${isoDay(o.orderedAt)}, ${o.status.toLowerCase().replace(/_/g, " ")}).`, origin: "VERIFIED", sourceType: "MEDICATION_ORDER", sourceId: o.id, recordedAt: o.orderedAt });
+      out.push({ chunkId: `live:med:${o.id}`, context: `[Active medicine · ${o.drugName} · ${isoDay(o.orderedAt)} · verified]`, text: `${activeMedicine(o)} ${o.route.toLowerCase()} ${o.frequency} (ordered ${isoDay(o.orderedAt)}, ${o.status.toLowerCase().replace(/_/g, " ")}).`, origin: "VERIFIED", sourceType: "MEDICATION_ORDER", sourceId: o.id, recordedAt: o.orderedAt });
     }
     if (access.live.nurseView) {
       const since = new Date(Date.now() - 12 * 3_600_000), until = new Date(Date.now() + 12 * 3_600_000);
       const doses = await prisma.medicationAdministration.findMany({
         where: { medicationOrder: { patientId: { in: patientIds }, encounter: { facilityId: { in: facilityIds } } }, status: { in: ["DUE", "MISSED"] }, scheduledAt: { gte: since, lte: until } },
-        orderBy: { scheduledAt: "asc" }, take: 30, select: { id: true, status: true, scheduledAt: true, medicationOrder: { select: { drugName: true, dose: true } } },
+        orderBy: { scheduledAt: "asc" }, take: 30, select: { id: true, status: true, scheduledAt: true, medicationOrder: { select: { drugName: true, strength: true, dose: true } } },
       });
       for (const d of doses) {
         if (!ok(d.medicationOrder.drugName)) continue;
-        out.push({ chunkId: `live:dose:${d.id}`, context: `[Medicine dose · ${d.medicationOrder.drugName} · ${isoDay(d.scheduledAt)} · verified]`, text: `Dose ${d.status === "MISSED" ? "missed" : "due"}: ${d.medicationOrder.drugName} ${d.medicationOrder.dose} at ${d.scheduledAt.toISOString().slice(11, 16)} UTC on ${isoDay(d.scheduledAt)}.`, origin: "VERIFIED", sourceType: "MEDICATION_DOSE", sourceId: d.id, recordedAt: d.scheduledAt });
+        out.push({ chunkId: `live:dose:${d.id}`, context: `[Medicine dose · ${d.medicationOrder.drugName} · ${isoDay(d.scheduledAt)} · verified]`, text: `Dose ${d.status === "MISSED" ? "missed" : "due"}: ${d.medicationOrder.drugName} ${doseWithStrength(d.medicationOrder)} at ${d.scheduledAt.toISOString().slice(11, 16)} UTC on ${isoDay(d.scheduledAt)}.`, origin: "VERIFIED", sourceType: "MEDICATION_DOSE", sourceId: d.id, recordedAt: d.scheduledAt });
       }
     }
   }

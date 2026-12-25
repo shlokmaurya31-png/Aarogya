@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "सल्ला फी (₹)",
   "settings.save": "जतन करा",
   "settings.saved": "जतन केले.",
+  "rx.strength": "औषधाची क्षमता (उदा. 5 mg)",
+  "rx.strengthNeeded": "आधीच्या प्रिस्क्रिप्शनमध्ये क्षमता नोंदलेली नाही. सही करण्यापूर्वी निवडा किंवा लिहा.",
 };
 export default d;

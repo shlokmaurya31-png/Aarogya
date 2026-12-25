@@ -180,6 +180,8 @@ const en = {
   "settings.fee": "Consultation fee (₹)",
   "settings.save": "Save",
   "settings.saved": "Saved.",
+  "rx.strength": "Strength",
+  "rx.strengthNeeded": "The earlier prescription has no strength saved. Choose or type it before signing.",
 } as const;
 
 export type ClinicKey = keyof typeof en;

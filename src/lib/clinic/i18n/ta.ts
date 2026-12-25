@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "ஆலோசனைக் கட்டணம் (₹)",
   "settings.save": "சேமி",
   "settings.saved": "சேமிக்கப்பட்டது.",
+  "rx.strength": "மருந்தின் வலிமை (எ.கா. 5 mg)",
+  "rx.strengthNeeded": "முந்தைய மருந்துச் சீட்டில் வலிமை பதிவாகவில்லை. கையொப்பமிடும் முன் தேர்ந்தெடுக்கவும் அல்லது உள்ளிடவும்.",
 };
 export default d;

@@ -77,5 +77,7 @@ const d: Record<ClinicKey, string> = {
   "settings.fee": "കൺസൾട്ടേഷൻ ഫീസ് (₹)",
   "settings.save": "സേവ് ചെയ്യുക",
   "settings.saved": "സേവ് ചെയ്തു.",
+  "rx.strength": "മരുന്നിന്റെ ശക്തി (ഉദാ. 5 mg)",
+  "rx.strengthNeeded": "മുൻ കുറിപ്പടിയിൽ ശക്തി രേഖപ്പെടുത്തിയിട്ടില്ല. ഒപ്പിടുന്നതിനു മുമ്പ് തിരഞ്ഞെടുക്കുകയോ എഴുതുകയോ ചെയ്യുക.",
 };
 export default d;

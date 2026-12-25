@@ -14,6 +14,7 @@ import { ageInYears } from "@/lib/patient/age";
 import { addDays, parseDayKey } from "@/lib/time/zone";
 import { parseBody } from "./validate";
 import { clinicToday } from "./queue";
+import { hasEarlierPrescription } from "./prescriptions";
 import type { ClinicContext } from "./context";
 
 /**
@@ -95,7 +96,7 @@ export async function visitView(ctx: ClinicContext, encounterId: string) {
     prisma.followUp.findFirst({ where: { encounterId: e.id, status: "DUE" }, select: { dueOn: true } }),
     prisma.accessRequest.findFirst({ where: { patientId: e.patientId, requesterUserId: ctx.session.userId, status: "REQUESTED" }, select: { id: true, expiresAt: true } }),
   ]);
-  const shareRef = await liveShareRef(ctx, e.patientId);
+  const [shareRef, canRepeat] = await Promise.all([liveShareRef(ctx, e.patientId), hasEarlierPrescription(ctx, e)]);
   let shared: unknown = null;
   if (shareRef) {
     try {
@@ -107,7 +108,7 @@ export async function visitView(ctx: ClinicContext, encounterId: string) {
   return {
     encounterId: e.id, status: e.status,
     patient: { id: patient.id, name: patient.fullName, sex: patient.sex, age: ageInYears(patient.dob), uhid: patient.uhid, linked: Boolean(link) },
-    allergies, vitals: vitals[0] ?? null, notes, diagnoses, prescription: meds, followUpOn: followUp?.dueOn ?? null,
+    allergies, vitals: vitals[0] ?? null, notes, diagnoses, prescription: meds, canRepeat, followUpOn: followUp?.dueOn ?? null,
     pastVisits: pastVisits.map((v) => ({ id: v.id, at: v.registeredAt, diagnoses: v.diagnoses.map((d) => d.diagnosis), medicines: v.medicationOrders.map(({ strength, ...m }) => ({ ...m, dose: doseWithStrength({ dose: m.dose, strength }) })) })),
     shared, consent: shared ? "SHARED" : openRequest ? "REQUESTED" : link ? "NONE" : "NOT_LINKED",
   };
