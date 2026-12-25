@@ -43,6 +43,7 @@ import { PREBUILT_ENV } from "./lib/appServer";
 import { assertGateDatabase } from "./lib/gateGuard";
 import { GATE_TZ, RUN_START_ENV } from "./lib/testClock";
 import { resolveVerifyTarget } from "./lib/verifyTarget";
+import { failingSteps } from "./lib/gateFailures";
 
 const ROOT = path.resolve(__dirname, "..");
 const SCRIPTS_DIR = path.join(ROOT, "scripts");
@@ -553,6 +554,7 @@ async function main() {
     results.push(result);
     writeGateLog(name, r, durationMs, status);
     console.log(`  ${status} (${fmt(durationMs)}${r.peakRssBytes !== null ? `, ${fmtBytes(r.peakRssBytes)}` : ""})`);
+    if (status !== "PASS") for (const step of failingSteps(r.output)) console.log(`    ${step}`);
     if (status !== "PASS" && silent) {
       console.log(`  !!!! ${name} exited with NO OUTPUT — exit code ${r.code ?? "none"}, signal ${r.signal ?? "none"}${r.timedOut ? " (timeout)" : ""}. See ${path.relative(ROOT, runDir)}/${name}.log`);
     }
