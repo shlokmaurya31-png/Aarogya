@@ -128,7 +128,7 @@ export async function addClinicLocation(userId: string, body: Record<string, unk
   const city = typeof body.city === "string" ? body.city.trim().slice(0, 80) || null : null;
   const loc = await prisma.$transaction(async (tx) => {
     const org = await tx.organization.create({ data: { name, slug: `clinic-${d.id}-${Date.now().toString(36)}`, status: "ACTIVE" } });
-    const facility = await tx.facility.create({ data: { name, city, organizationId: org.id, status: "ACTIVE" } });
+    const facility = await tx.facility.create({ data: { name, city, organizationId: org.id, status: "ACTIVE", kind: "CLINIC" } });
     const dept = await tx.department.create({ data: { facilityId: facility.id, name: "Clinic" } });
     let staff = await tx.hospitalStaffProfile.findUnique({ where: { userId } });
     if (!staff) staff = await tx.hospitalStaffProfile.create({ data: { userId, departmentId: dept.id, displayRole: "Doctor" } });

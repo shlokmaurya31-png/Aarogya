@@ -254,6 +254,38 @@ async function mergePersonsTx(tx: Tx, req: { id: string; personId: string; sourc
   await tx.insuranceCard.updateMany({ where: { personId: from }, data: { personId: to } });
   await tx.cardShare.updateMany({ where: { personId: from }, data: { personId: to } });
   await tx.preArrivalCheckIn.updateMany({ where: { personId: from }, data: { personId: to } });
+  // Clinic first: messaging choices. Where both persons chose for a channel, opting out wins (never silently opt in);
+  // the merged-away row is then removed, as the channel holds one choice per person. Messages and link tokens follow.
+  for (const m of await tx.messagingPreference.findMany({ where: { personId: from } })) {
+    const mine = await tx.messagingPreference.findUnique({ where: { personId_channel: { personId: to, channel: m.channel } } });
+    if (!mine) continue;
+    if (m.status === "OPTED_OUT" && mine.status === "OPTED_IN") {
+      await tx.messagingPreference.update({ where: { id: mine.id }, data: { status: "OPTED_OUT", recordedAt: new Date(), version: { increment: 1 } } });
+    }
+    await tx.messagingPreference.delete({ where: { id: m.id } });
+  }
+  await tx.messagingPreference.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.outboundMessage.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.messageLinkToken.updateMany({ where: { personId: from }, data: { personId: to } });
+  // Patient experience: ABDM pulls and their records, reminders (about and for the person), and "New for you" read
+  // state follow the surviving Person. A merged-away reminder for a medicine the survivor already has one for stops
+  // (never two reminders for one dose).
+  await tx.abdmPull.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.externalRecord.updateMany({ where: { personId: from }, data: { personId: to } });
+  const survivorPlans = await tx.reminderPlan.findMany({ where: { recipientPersonId: to, status: "ACTIVE" }, select: { medicationOrderId: true } });
+  const held = survivorPlans.map((p) => p.medicationOrderId).filter((x): x is string => !!x);
+  for (const dup of held.length ? await tx.reminderPlan.findMany({ where: { recipientPersonId: from, status: "ACTIVE", medicationOrderId: { in: held } } }) : []) {
+    await tx.reminderPlan.update({ where: { id: dup.id }, data: { status: "STOPPED", version: { increment: 1 } } });
+    await tx.reminderDose.updateMany({ where: { planId: dup.id, status: "DUE" }, data: { status: "CANCELLED" } });
+    const member = dup.personId === from ? to : dup.personId;
+    await emitDomainEvent(tx, { type: "ReminderPlanChanged", aggregateId: dup.id, personId: to, actorUserId: null, payload: { planId: dup.id, personId: member, recipientPersonId: to, kind: dup.kind, action: "STOPPED" } });
+  }
+  await tx.reminderPlan.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.reminderPlan.updateMany({ where: { recipientPersonId: from }, data: { recipientPersonId: to } });
+  await tx.personNoticeSeen.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.labBooking.updateMany({ where: { personId: from }, data: { personId: to } });
+  await tx.labBooking.updateMany({ where: { bookedByPersonId: from }, data: { bookedByPersonId: to } });
+  await tx.labRequisition.updateMany({ where: { personId: from }, data: { personId: to } });
   // Choices: the same choice carries; two different choices both lapse, so the
   // person is asked again (never silently pick one).
   const now = new Date();

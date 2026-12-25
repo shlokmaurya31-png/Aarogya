@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { SESSION_COOKIE } from "./src/lib/auth/sessionCookie";
 import { ABDM_CALLBACK_PATHS } from "./src/lib/hospital/interoperability/abdm/contract";
+import { DEVICE_SCREENS, permissionsPolicy } from "./src/lib/security/devicePolicy";
 
 // Security headers on every response. The pages' Content-Security-Policy (nonce-based, per request) is set in
 // src/proxy.ts (RAG Phase 7); the API's lock-down policy is below.
@@ -8,8 +9,9 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Microphone: voice input in the AI assistant. Nothing uses camera/geolocation.
-  { key: "Permissions-Policy", value: "camera=(), geolocation=(), microphone=(self)" },
+  // Microphone: voice input in the AI assistant. Camera and geolocation: none, except on the screens listed in
+  // src/lib/security/devicePolicy.ts (set below, after this, so they override it there).
+  { key: "Permissions-Policy", value: permissionsPolicy() },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   // RAG Phase 8a (the ZAP baseline, security/zap-triage.json): no other origin's window keeps a handle on ours (popups
   // allowed: a hospital's payment checkout may open one), and no other origin may load our responses.
@@ -38,6 +40,8 @@ const nextConfig: NextConfig = {
       { source: "/((?!_next/static|_next/image).*)", has: [{ type: "cookie", key: SESSION_COOKIE }], headers: [{ key: "Cache-Control", value: "private, no-store" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       // Flagship 4c: the ward tablet's service worker is always fetched fresh (node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md §8).
+      // The few screens that use a device feature (the last matching header wins).
+      ...Object.entries(DEVICE_SCREENS).map(([source, allow]) => ({ source, headers: [{ key: "Permissions-Policy", value: permissionsPolicy(allow) }] })),
       { source: "/ward-sw.js", headers: [{ key: "Content-Type", value: "application/javascript; charset=utf-8" }, { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];
   },

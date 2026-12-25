@@ -161,8 +161,11 @@ test("6. the event explorer shows a dead-letter event and retries it", async () 
   await expect(row).toBeVisible();
   await axe(page, "event explorer");
   await row.getByLabel("Reason (the fix)").fill("E2E: the consumer was fixed");
+  // "Done." shows, then the page refreshes and the row leaves the list, taking the message with it: watch for it from
+  // before the click (polled every frame in the page), so the check doesn't depend on how fast the refresh lands.
+  const done = row.getByRole("status").filter({ hasText: /^Done\.$/ }).waitFor({ state: "visible", timeout: 30_000 });
   await row.getByRole("button", { name: "Retry" }).click();
-  await expect(row.getByRole("status")).toHaveText("Done.");
+  await done;
   await page.reload();
   await expect(page.getByTestId("dead-letter-row").filter({ hasText: eventId })).toHaveCount(0);
 });

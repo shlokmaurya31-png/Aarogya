@@ -1,3 +1,4 @@
+import { doseOrNotRecorded } from "@/lib/medicines/doseText";
 import { prisma } from "@/lib/db";
 import { patientLanguage as L } from "./language";
 import { assertClass, type PatientAccessScope } from "../context";
@@ -47,7 +48,7 @@ export async function listPrescriptions(scope: PatientAccessScope): Promise<Pres
   return orders.map((o) => ({
     id: o.id,
     drug: o.drugName,
-    dose: o.dose,
+    dose: doseOrNotRecorded(o),
     frequency: o.frequency,
     route: o.route,
     durationDays: o.durationDays,
@@ -67,7 +68,7 @@ export async function listMedications(scope: PatientAccessScope): Promise<Medica
   return orders.map((o) => ({
     id: o.id,
     drug: o.drugName,
-    dose: o.dose,
+    dose: doseOrNotRecorded(o),
     frequency: o.frequency,
     statusLabel: L.medicationStatus(o.status),
     // "Active" reflects canonical status ONLY — never inferred adherence.

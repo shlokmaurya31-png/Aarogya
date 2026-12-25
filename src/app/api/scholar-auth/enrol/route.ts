@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     if (err instanceof PasskeyError) return NextResponse.json({ error: "That passkey couldn't be set up. Try again.", code: err.code }, { status: 400 });
-    if (err instanceof TotpError) return NextResponse.json({ error: err.code === "INVALID_CODE" ? "That code didn't work. Enter the current code from the app." : "Start again." }, { status: 400 });
+    if (err instanceof TotpError) return NextResponse.json({ error: err.code === "INVALID_CODE" ? "That code didn't work. Enter the current code from the app." : "Start again.", code: err.code }, { status: 400 });
     throw err;
   }
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });

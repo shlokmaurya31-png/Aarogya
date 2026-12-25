@@ -28,6 +28,9 @@ import { appNow } from "../../src/lib/time/clock";
 import { hashPassword } from "../../src/lib/auth/password";
 import { registerPatientAccount } from "../../src/lib/patient/selfRegistration";
 import { dispatchPendingDomainEvents } from "../../src/lib/events/dispatcher";
+import { setUpClinic } from "../../src/lib/clinic/setup";
+import { registerWalkIn } from "../../src/lib/clinic/queue";
+import { clinicCtx, clinicDoctor, platformVerifier, setupBody } from "./clinicFixture";
 import { registerAllConsumers } from "../../src/lib/runner/consumers";
 import { emitFacilityEvent } from "../../src/lib/events/facilityEvent";
 import { recordAllergy } from "../../src/lib/hospital/clinicalRecords";
@@ -85,6 +88,8 @@ export interface E2eFixture {
   patientUpload: { title: string };
   parent: { name: string; personId: string };
   knowledge: { clinical: string; formulary: string; billing: string; allStaff: string; critical: string };
+  /** Clinic first: a verified doctor with no clinic yet (sets one up in the journey); a solo doctor at two clinics. */
+  clinic: { doctor: { email: string }; solo: { email: string; clinicOne: string; clinicTwo: string; patientOne: string; patientTwo: string } };
 }
 
 async function drain() {
@@ -282,6 +287,16 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   await registerDoctor(pendUser.id, { registrationNumber: `PEND${tag}`.toUpperCase(), stateCouncil: "MMC", registrationYear: 2012, specialties: ["GENERAL_MEDICINE"], languages: ["en"] });
   await submitVerification(pendUser.id, [{ bytes: Buffer.from("%PDF-1.4\n%%EOF\n"), contentType: "application/pdf", originalName: "registration.pdf" }]);
 
+  // Clinic first: a verified doctor with no clinic, and a solo doctor at two clinics with a waiting patient in each.
+  const clinicVerifier = await platformVerifier();
+  const clinicDoc = await clinicDoctor(clinicVerifier, { passwordHash: hash, name: `Dr. Clinic ${tag}` });
+  const solo = await clinicDoctor(clinicVerifier, { passwordHash: hash, name: `Dr. Solo ${tag}` });
+  const clinicOne = (await setUpClinic(solo.userId, setupBody(`Solo One ${tag}`))).facilityId;
+  const clinicTwo = (await setUpClinic(solo.userId, setupBody(`Solo Two ${tag}`))).facilityId;
+  const [patientOne, patientTwo] = [`Clinic One Patient ${tag}`, `Clinic Two Patient ${tag}`];
+  await registerWalkIn(await clinicCtx(solo.userId, clinicOne), { fullName: patientOne, sex: "FEMALE", ageYears: 41, phone: "9822200001" });
+  await registerWalkIn(await clinicCtx(solo.userId, clinicTwo), { fullName: patientTwo, sex: "MALE", ageYears: 52, phone: "9822200002" });
+
   mkdirSync(outDir, { recursive: true });
   const samplePdf = path.join(outDir, "sample-report.pdf");
   writeFileSync(samplePdf, await fixturePdf(fixtureById("lab-en-cbc")!));
@@ -294,6 +309,7 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
     importReview: { renamedFrom: `Imported Person ${tag}`, renamedTo: reviewNames[0], phoneChanged: reviewNames[1] },
     billing: { email: billingUser.email }, radiologyTech: { email: radiologyUser.email }, knowledge,
     patientUpload: { title: uploadTitle }, parent: { name: parentName, personId: parentPersonId },
+    clinic: { doctor: { email: clinicDoc.email }, solo: { email: solo.email, clinicOne, clinicTwo, patientOne, patientTwo } },
   };
   writeFileSync(path.join(outDir, "fixture.json"), JSON.stringify(fixture, null, 2));
   return fixture;

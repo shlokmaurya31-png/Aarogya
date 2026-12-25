@@ -50,7 +50,7 @@ export async function people() {
 }
 
 /** Environment settings shown by value (none of them a secret). */
-const SHOWN = ["ADMIN_HOST", "AI_REAL_DATA_ENABLED", "AI_PHI_ALLOWED_ANTHROPIC", "AI_PHI_ALLOWED_VOYAGE", "EVENT_IMPORT_LANE_CONCURRENCY", "EMAIL_PROVIDER", "SMS_PROVIDER", "STORAGE_DRIVER", "NODE_ENV"] as const;
+const SHOWN = ["ADMIN_HOST", "AI_REAL_DATA_ENABLED", "AI_PHI_ALLOWED_ANTHROPIC", "AI_PHI_ALLOWED_VOYAGE", "EVENT_IMPORT_LANE_CONCURRENCY", "EMAIL_PROVIDER", "SMS_PROVIDER", "WHATSAPP_PROVIDER", "STORAGE_DRIVER", "NODE_ENV"] as const;
 /** Settings shown only as set or not set. */
 const SECRETS = ["AUTH_SECRET", "DATABASE_URL", "ANTHROPIC_API_KEY", "VOYAGE_API_KEY", "RESEND_API_KEY", "INSURANCE_CARD_KEY_1", "AI_TEXT_KEY_1", "CRON_SECRET", "MSG91_AUTH_KEY", "S3_SECRET_ACCESS_KEY"] as const;
 
@@ -145,7 +145,7 @@ export async function integrations() {
     interop, payments: gateways, note: "Payments go to each hospital's own account; the console never moves money.",
     providers: [
       { name: "Storage", set: !!(env.STORAGE_DRIVER || env.S3_BUCKET) }, { name: "Email (Resend)", set: !!env.RESEND_API_KEY },
-      { name: "SMS", set: !!(env.MSG91_AUTH_KEY || env.SMS_PROVIDER) }, { name: "ABDM", set: false, note: "mock" }, { name: "NHCX", set: false, note: "mock" },
+      { name: "SMS", set: !!(env.MSG91_AUTH_KEY || env.SMS_PROVIDER) }, { name: "WhatsApp", set: false, note: env.WHATSAPP_PROVIDER === "mock" ? "mock" : "not configured" }, { name: "ABDM", set: false, note: "mock" }, { name: "NHCX", set: false, note: "mock" },
     ],
   };
 }

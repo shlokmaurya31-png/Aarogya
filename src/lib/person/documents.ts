@@ -150,7 +150,7 @@ export async function withdrawPersonDocument(userId: string, documentId: string)
  * responses). A moved row must have none of them in use. Keep in step with
  * the schema (documents.test.ts checks every `documentId` column is listed).
  */
-export const CLINICAL_DOCUMENT_REFERENCES = ["ComplianceEvidence", "Credential", "StaffPrivilege", "ClaimSubmissionDocument"] as const;
+export const CLINICAL_DOCUMENT_REFERENCES = ["ComplianceEvidence", "Credential", "StaffPrivilege", "ClaimSubmissionDocument", "LabAccession"] as const;
 
 async function isReferenced(documentId: string): Promise<boolean> {
   const counts = await Promise.all([
@@ -158,6 +158,7 @@ async function isReferenced(documentId: string): Promise<boolean> {
     prisma.credential.count({ where: { documentId } }),
     prisma.staffPrivilege.count({ where: { documentId } }),
     prisma.claimSubmissionDocument.count({ where: { documentId } }),
+    prisma.labAccession.count({ where: { documentId } }),
     prisma.claimQuery.count({ where: { responseDocumentIds: { contains: documentId } } }),
   ]);
   return counts.some((n) => n > 0);

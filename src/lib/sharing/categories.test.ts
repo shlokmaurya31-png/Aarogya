@@ -4,7 +4,9 @@ import { DEFAULT_SHARE_CHOICE } from "@/components/patient-portal/ShareChoices";
 
 describe("share categories (4c fix)", () => {
   it("defaults to every non-sensitive category, uploads included, clinical notes left out", () => {
-    expect([...DEFAULT_SHARE_CATEGORIES].sort()).toEqual(SHARE_CATEGORIES.filter((c) => c !== "CLINICAL_NOTES").sort());
+    // Patient experience: records pulled through ABDM are off by default too (the person ticks them, per share).
+    expect([...DEFAULT_SHARE_CATEGORIES].sort()).toEqual(SHARE_CATEGORIES.filter((c) => c !== "CLINICAL_NOTES" && c !== "ABDM").sort());
+    expect(DEFAULT_SHARE_CATEGORIES).not.toContain("ABDM");
     expect(DEFAULT_SHARE_CATEGORIES).toContain("UPLOADS");
     expect(DEFAULT_SHARE_CATEGORIES).toContain("CONDITIONS");
     expect(DEFAULT_SHARE_CATEGORIES).toContain("VITALS");

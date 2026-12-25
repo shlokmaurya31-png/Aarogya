@@ -4,6 +4,8 @@
  *
  *   H1  every response: Strict-Transport-Security (two years, subdomains), X-Content-Type-Options nosniff,
  *       Referrer-Policy, Permissions-Policy (no camera, no geolocation), X-Frame-Options DENY
+ *   H1b the Permissions-Policy on every page and API route: no camera and no geolocation, except exactly the feature a
+ *       screen in src/lib/security/devicePolicy.ts needs, for our own origin only
  *   H2  every page: a CSP with a fresh per-request nonce, 'strict-dynamic', no 'unsafe-inline' and no 'unsafe-eval' for
  *       scripts, frame-ancestors 'none', object-src 'none', base-uri 'self'; the nonce differs between two requests
  *   H3  every <script> in a page's HTML carries the request's nonce (nothing inline runs without it)
@@ -16,6 +18,7 @@ import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { prisma } from "../src/lib/db";
 import { startServer } from "./lib/appServer";
+import { DEVICE_SCREENS, policyMatches } from "../src/lib/security/devicePolicy";
 
 let pass = 0, fail = 0;
 function report(name: string, ok: boolean, detail?: string) {
@@ -44,13 +47,13 @@ const BASE_HEADERS: [string, (v: string | null) => boolean][] = [
   ["strict-transport-security", (v) => !!v && /max-age=(\d+)/.test(v) && Number(v.match(/max-age=(\d+)/)![1]) >= 31_536_000 && /includeSubDomains/i.test(v)],
   ["x-content-type-options", (v) => v === "nosniff"],
   ["referrer-policy", (v) => !!v && /strict-origin|no-referrer/.test(v)],
-  ["permissions-policy", (v) => !!v && /camera=\(\)/.test(v) && /geolocation=\(\)/.test(v)],
   ["x-frame-options", (v) => v === "DENY"],
 ];
 
 async function main() {
   const { pages, apis } = routes();
   const { base, child } = await startServer();
+  const devices: string[] = [];
   const missing: string[] = [], weakCsp: string[] = [], unnonced: string[] = [], apiBad: string[] = [];
   let checkedPages = 0, htmlPages = 0;
   const nonces = new Set<string>();
@@ -58,6 +61,7 @@ async function main() {
     for (const route of [...new Set(pages)]) {
       const r = await fetch(base + route, { redirect: "manual" });
       for (const [h, ok] of BASE_HEADERS) if (!ok(r.headers.get(h))) missing.push(`${route}: ${h}`);
+      if (!policyMatches(r.headers.get("permissions-policy"), DEVICE_SCREENS[route])) devices.push(`${route}: ${r.headers.get("permissions-policy")}`);
       const csp = r.headers.get("content-security-policy") ?? "";
       const script = csp.split(";").map((d) => d.trim()).find((d) => d.startsWith("script-src")) ?? "";
       const nonce = script.match(/'nonce-([^']+)'/)?.[1];
@@ -76,11 +80,15 @@ async function main() {
       const r = await fetch(base + route, { redirect: "manual" });
       await r.arrayBuffer().catch(() => undefined);
       for (const [h, ok] of BASE_HEADERS) if (!ok(r.headers.get(h))) missing.push(`${route}: ${h}`);
+      if (!policyMatches(r.headers.get("permissions-policy"))) devices.push(`${route}: ${r.headers.get("permissions-policy")}`);
       const csp = r.headers.get("content-security-policy") ?? "";
       if (!/default-src 'none'/.test(csp) || !/frame-ancestors 'none'/.test(csp) || !/no-store/.test(r.headers.get("cache-control") ?? "")) apiBad.push(`${route} (${r.status})`);
     }
   } finally { child.kill(); }
   report("H1: the security headers on every response", missing.length === 0, missing.length ? missing.slice(0, 8).join("; ") : `${checkedPages} pages, ${new Set(apis).size} API routes`);
+  const listed = Object.keys(DEVICE_SCREENS).filter((r) => pages.includes(r));
+  report("H1b: no camera or geolocation, except exactly the feature each listed screen needs (our origin only)", devices.length === 0 && listed.length === Object.keys(DEVICE_SCREENS).length,
+    devices.length ? devices.slice(0, 8).join("; ") : `${listed.length} listed screens; none elsewhere`);
   report("H2: every page: a nonce CSP ('strict-dynamic'; no 'unsafe-inline' or 'unsafe-eval' for scripts; frame-ancestors, object-src, base-uri), a fresh nonce per request",
     weakCsp.length === 0 && nonces.size === checkedPages, weakCsp.length ? weakCsp.slice(0, 8).join("; ") : `${nonces.size} distinct nonces over ${checkedPages} pages`);
   report("H3: every <script> in a page carries the request's nonce", unnonced.length === 0 && htmlPages > 0, unnonced.length ? unnonced.slice(0, 8).join("; ") : `${htmlPages} HTML pages`);

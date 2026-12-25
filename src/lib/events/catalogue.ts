@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { EventContract } from "./types";
 import { PERSON_SOURCES, PERSON_LINK_METHODS } from "@/lib/person/vocab";
+/** Patient experience: the ABDM health-information types a person may pull, and a pull's states. */
+export const ABDM_HI_TYPES = ["PRESCRIPTION", "DIAGNOSTIC_REPORT", "DISCHARGE_SUMMARY", "OP_CONSULTATION"] as const;
+export const ABDM_PULL_STATUSES = ["REQUESTED", "GRANTED", "DENIED", "FETCHED", "FAILED", "REVOKED", "EXPIRED"] as const;
 
 /**
  * Phase D6 — the event catalogue (in-code schema registry).
@@ -41,7 +44,7 @@ const shareKind = z.enum(["CODE", "REQUEST"]);
 const shareKindV2 = z.enum(["CODE", "REQUEST", "BOOKING"]);
 const shareStatus = z.enum(["PENDING", "ACTIVE", "ENDED", "EXPIRED", "REVOKED"]);
 // Widened in v1 before the 4c events ever shipped to main (PR #7 unmerged): no consumer has seen v1.
-const shareCategory = z.enum(["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "UPLOADS", "CONDITIONS", "VITALS", "CLINICAL_NOTES"]);
+const shareCategory = z.enum(["PRESCRIPTIONS", "LABS", "IMAGING", "DISCHARGE_SUMMARIES", "UPLOADS", "CONDITIONS", "VITALS", "CLINICAL_NOTES", "ABDM"]);
 const sharePurpose = z.enum(["CONSULTATION", "SECOND_OPINION", "FOLLOW_UP", "REFERRAL", "OTHER"]);
 const shareEndReason = z.enum(["VISIT_ENDED", "EXPIRED", "PATIENT_ENDED", "REVOKE_ALL", "PERSON_CLOSED"]);
 const shareEndReasonV2 = z.enum(["VISIT_ENDED", "EXPIRED", "PATIENT_ENDED", "REVOKE_ALL", "PERSON_CLOSED", "APPOINTMENT_CANCELLED"]);
@@ -1713,7 +1716,7 @@ export const EVENT_CONTRACTS: EventContract[] = [
   contract({
     type: "PersonNotificationQueued", version: 3, aggregateType: "PERSON_NOTIFICATION", scope: "PERSON",
     sensitivity: "SENSITIVE", producer: "person notifications (the access-summary, coming-of-age and check-in sweeps; the person-notifier; patient-insurance-notify)",
-    payload: z.object({ notificationId: id, personId: id, kind: z.enum(["ACCESS_SUMMARY", "BREAK_GLASS_ACCESS", "ACCESS_REQUESTED", "COMING_OF_AGE", "CHECKIN_OPEN", "INSURANCE_UPDATE", "DOCUMENTS_REQUESTED", "BILL_READY", "APPOINTMENT_TIME_ZONE_CHANGED"]) }).strict(),
+    payload: z.object({ notificationId: id, personId: id, kind: z.enum(["ACCESS_SUMMARY", "BREAK_GLASS_ACCESS", "ACCESS_REQUESTED", "COMING_OF_AGE", "CHECKIN_OPEN", "INSURANCE_UPDATE", "DOCUMENTS_REQUESTED", "BILL_READY", "APPOINTMENT_TIME_ZONE_CHANGED", "PRESCRIPTION_READY", "ABDM_RECORDS_ARRIVED", "REMINDER_DUE", "LAB_REPORT_READY", "LAB_CRITICAL", "LAB_CONTACT_DOCTOR", "FAMILY_REPORT_READY", "LAB_REPORT_AMENDED"]) }).strict(),
   }),
   contract({
     type: "InsuranceCardChanged", version: 1, aggregateType: "INSURANCE_CARD", scope: "PERSON",
@@ -2134,6 +2137,248 @@ export const EVENT_CONTRACTS: EventContract[] = [
     type: "FacilityContactRemoved", version: 1, aggregateType: "FACILITY", scope: "FACILITY",
     sensitivity: "LOW", producer: "knowledge contacts (removeFacilityContact: the number leaves the published list; the row is kept with who removed it)",
     payload: z.object({ contactId: id }).strict(),
+  }),  // ── Clinic first (docs/CLINIC_DESIGN.md §9, docs/MESSAGING_DESIGN.md §6). Ids, closed codes and counts only. ──
+  contract({
+    type: "ClinicSetUp", version: 1, aggregateType: "CLINIC", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic (setUpClinic: a verified doctor's clinic made in one step: settings, rooms, sessions, AI off)",
+    payload: z.object({ facilityId: id, doctorId: id, rooms: count, timings: count }).strict(),
+  }),
+  contract({
+    type: "ClinicSettingsChanged", version: 1, aggregateType: "CLINIC", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic (updateClinicSettings and the AI/pharmacy switches: which settings changed)",
+    payload: z.object({ facilityId: id, fields: z.array(z.enum(["letterhead", "tokenPrefix", "paperSize", "pharmacyEnabled", "rooms", "sessions", "fee", "aiEnabled"])).min(1) }).strict(),
+  }),
+  contract({
+    type: "ClinicStaffChanged", version: 1, aggregateType: "CLINIC", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic (addClinicStaff / removeClinicStaff: a doctor or an assistant joins or leaves the clinic)",
+    payload: z.object({ facilityId: id, membershipId: id, role: z.enum(["DOCTOR", "FRONT_DESK", "BILLING_STAFF", "PHARMACIST"]), to: z.enum(["ACTIVE", "REMOVED"]) }).strict(),
+  }),
+  contract({
+    type: "ClinicTokenIssued", version: 1, aggregateType: "CLINIC_TOKEN", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic (issueToken: a walk-in or an arrived appointment gets the day's next token)",
+    payload: z.object({ ticketId: id, queueEntryId: id, patientId: id, source: z.enum(["WALK_IN", "APPOINTMENT"]) }).strict(),
+  }),
+  contract({
+    type: "ClinicQueueChanged", version: 1, aggregateType: "CLINIC_TOKEN", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic (moveToken: a token is called, seen, finished or skipped)",
+    payload: z.object({ ticketId: id, queueEntryId: id, from: z.enum(["WAITING", "CALLED", "IN_SERVICE", "COMPLETED", "SKIPPED", "CANCELLED"]), to: z.enum(["CALLED", "IN_SERVICE", "COMPLETED", "SKIPPED", "CANCELLED"]) }).strict(),
+  }),
+  contract({
+    type: "PrescriptionSigned", version: 1, aggregateType: "CLINIC_VISIT", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic (signPrescription: the visit's medication orders, all lines in one transaction)",
+    payload: z.object({ encounterId: id, patientId: id, lines: z.number().int().min(1).max(20), repeated: z.enum(["NONE", "LAST", "FAVOURITE"]), overridden: count }).strict(),
+  }),
+  contract({
+    type: "ClinicVisitFinished", version: 1, aggregateType: "CLINIC_VISIT", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic (finishVisit: what the visit produced, as counts)",
+    payload: z.object({ encounterId: id, patientId: id, prescriptionLines: count, labTests: count, followUp: z.boolean(), vitals: z.boolean(), diagnoses: count }).strict(),
+  }),
+  contract({
+    type: "RxFavouriteChanged", version: 1, aggregateType: "RX_FAVOURITE", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic (saveFavourite / removeFavourite: a doctor's favourite prescription at this clinic)",
+    payload: z.object({ favouriteId: id, staffId: id, action: z.enum(["CREATED", "REMOVED"]), lines: count }).strict(),
+  }),
+  contract({
+    type: "FollowUpChanged", version: 1, aggregateType: "FOLLOW_UP", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic (a follow-up set at a visit, done or cancelled; the reminder queued)",
+    payload: z.object({ followUpId: id, patientId: id, encounterId: id, from: z.enum(["DUE", "DONE", "CANCELLED"]).nullable(), to: z.enum(["DUE", "DONE", "CANCELLED", "REMINDER_QUEUED"]) }).strict(),
+  }),
+  contract({
+    type: "ClinicReceiptIssued", version: 1, aggregateType: "CLINIC_RECEIPT", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic (issueReceipt: the visit's charges, invoice and payments in one transaction; cash or UPI marked by hand)",
+    payload: z.object({ invoiceId: id, encounterId: id, patientId: id, lines: z.number().int().min(1), methods: z.array(z.enum(["CASH", "UPI"])) }).strict(),
+  }),
+  contract({
+    type: "ClinicDayClosed", version: 1, aggregateType: "CLINIC_DAY_CLOSE", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic (closeDay: the day's receipts totalled and locked)",
+    payload: z.object({ closeId: id, receipts: count, payments: count }).strict(),
+  }),
+  contract({
+    type: "ClinicPhoneCodeChanged", version: 1, aggregateType: "CLINIC_PHONE_CODE", scope: "FACILITY",
+    sensitivity: "SENSITIVE", producer: "clinic (a code to the patient's own phone: sent, confirmed by the patient, expired or voided after 5 wrong tries)",
+    payload: z.object({ codeId: id, patientId: id, purpose: z.enum(["RECORD_ACCESS", "MESSAGING_OPT_IN"]), from: z.enum(["SENT", "CONFIRMED", "EXPIRED", "VOID"]).nullable(), to: z.enum(["SENT", "CONFIRMED", "EXPIRED", "VOID"]) }).strict(),
+  }),
+  contract({
+    type: "MessagingPreferenceChanged", version: 1, aggregateType: "MESSAGING_PREFERENCE", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "messaging (the person's own choice in the app, or their spoken choice recorded at a desk)",
+    payload: z.object({ preferenceId: id, personId: id, channel: z.enum(["WHATSAPP", "SMS"]), from: z.enum(["OPTED_IN", "OPTED_OUT"]).nullable(), to: z.enum(["OPTED_IN", "OPTED_OUT"]), source: z.enum(["APP", "CLINIC_DESK", "LAB_DESK"]), showSenderName: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "FacilityMessagingConsentChanged", version: 1, aggregateType: "FACILITY_MESSAGING_CONSENT", scope: "FACILITY",
+    sensitivity: "SENSITIVE", producer: "messaging (a patient with no account opts in or out at a desk, after the phone is verified by a code)",
+    payload: z.object({ consentId: id, patientId: id, channel: z.enum(["WHATSAPP", "SMS"]), from: z.enum(["OPTED_IN", "OPTED_OUT"]).nullable(), to: z.enum(["OPTED_IN", "OPTED_OUT"]) }).strict(),
+  }),
+  contract({
+    type: "PersonMessageQueued", version: 1, aggregateType: "OUTBOUND_MESSAGE", scope: "PERSON",
+    sensitivity: "INTERNAL", producer: "messaging (queueMessage: a template to a person's opted-in channel; the text is made only when it is sent)",
+    payload: z.object({ messageId: id, personId: id, template: z.string().regex(/^[A-Z][A-Z_]{1,39}$/), channel: z.enum(["WHATSAPP", "SMS"]) }).strict(),
+  }),
+  contract({
+    type: "FacilityMessageQueued", version: 1, aggregateType: "OUTBOUND_MESSAGE", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "messaging (queueMessage: a template to a facility patient with no account, or to a staff member, on an opted-in channel)",
+    payload: z.object({ messageId: id, template: z.string().regex(/^[A-Z][A-Z_]{1,39}$/), channel: z.enum(["WHATSAPP", "SMS"]), owner: z.enum(["FACILITY_PATIENT", "STAFF"]) }).strict(),
+  }),
+  contract({
+    type: "OutboundMessageStatusChanged", version: 1, aggregateType: "OUTBOUND_MESSAGE", scope: "PLATFORM",
+    sensitivity: "INTERNAL", producer: "messaging (the message-sender consumer: sent, failed, fell back to SMS, or skipped because the choice changed)",
+    payload: z.object({ messageId: id, from: z.enum(["QUEUED"]), to: z.enum(["SENT", "FAILED", "FELL_BACK", "SKIPPED"]), channel: z.enum(["WHATSAPP", "SMS"]) }).strict(),
+  }),
+  contract({
+    type: "MessageLinkOpened", version: 1, aggregateType: "MESSAGE_LINK_TOKEN", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "messaging (openMessageLink: a short-lived link opened its one prescription)",
+    payload: z.object({ linkId: id, documentId: id, opens: z.number().int().min(1).max(3) }).strict(),
+  }),
+  // Patient experience (docs/PATIENT_EXPERIENCE_DESIGN.md §9): person-scoped, ids and closed codes only.
+  contract({
+    type: "AbdmPullRequested", version: 1, aggregateType: "ABDM_PULL", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the person asks a hospital for their records through ABDM; the mock consent manager)",
+    payload: z.object({ pullId: id, personId: id, hipId: z.string().regex(/^[A-Za-z0-9_.-]{2,64}$/), hiTypes: z.array(z.enum(ABDM_HI_TYPES)).min(1), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
+  }),
+  contract({
+    type: "AbdmPullChanged", version: 1, aggregateType: "ABDM_PULL", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the consent is granted, denied, revoked or expires; the records are fetched or the fetch failed)",
+    payload: z.object({ pullId: id, personId: id, from: z.enum(ABDM_PULL_STATUSES), to: z.enum(ABDM_PULL_STATUSES) }).strict(),
+  }),
+  contract({
+    type: "ExternalRecordsReceived", version: 1, aggregateType: "ABDM_PULL", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (records arrive from the hospital through ABDM: person-owned, labelled, read-only)",
+    payload: z.object({ pullId: id, personId: id, count: z.number().int().min(0), hiTypes: z.array(z.enum(ABDM_HI_TYPES)) }).strict(),
+  }),
+  contract({
+    type: "ExternalRecordDeleted", version: 1, aggregateType: "EXTERNAL_RECORD", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the person deletes a record that came through ABDM)",
+    payload: z.object({ recordId: id, personId: id, pullId: id }).strict(),
+  }),
+  contract({
+    type: "ReminderPlanChanged", version: 1, aggregateType: "REMINDER_PLAN", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (a reminder turned on, changed, stopped, or ended with the course)",
+    payload: z.object({ planId: id, personId: id, recipientPersonId: id, kind: z.enum(["MEDICINE", "FOLLOW_UP"]), action: z.enum(["CREATED", "CHANGED", "STOPPED", "ENDED"]) }).strict(),
+  }),
+  contract({
+    type: "ReminderDue", version: 1, aggregateType: "REMINDER_PLAN", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the reminder sweep: a dose time came; at most one per plan per dose time; never in quiet hours)",
+    payload: z.object({ planId: id, doseId: id, personId: id, channel: z.enum(["APP", "WHATSAPP", "SMS"]) }).strict(),
+  }),
+  contract({
+    type: "ReminderDoseMarked", version: 1, aggregateType: "REMINDER_PLAN", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "patient experience (the person marks a dose taken or skipped; a missed dose is never chased)",
+    payload: z.object({ planId: id, doseId: id, personId: id, to: z.enum(["TAKEN", "SKIPPED"]) }).strict(),
+  }),
+  // Labs (docs/LAB_DESIGN.md §11): FACILITY scope unless noted; ids and closed codes only.
+  contract({
+    type: "LabSetUp", version: 1, aggregateType: "LAB", scope: "FACILITY",
+    sensitivity: "LOW", producer: "labs (setUpLab: a pathologist's lab made in one step: settings, starter catalogue, AI off)",
+    payload: z.object({ facilityId: id, kind: z.enum(["LAB", "COLLECTION_CENTRE"]), tests: count }).strict(),
+  }),
+  contract({
+    type: "LabStaffChanged", version: 1, aggregateType: "LAB", scope: "FACILITY",
+    sensitivity: "LOW", producer: "labs (the lab's admin adds or removes a technician, desk or pathologist login)",
+    payload: z.object({ facilityId: id, membershipId: id, role: z.enum(["DOCTOR", "LAB_TECHNICIAN", "FRONT_DESK"]), to: z.enum(["ACTIVE", "REMOVED"]) }).strict(),
+  }),
+  contract({
+    type: "LabCatalogueChanged", version: 1, aggregateType: "LAB", scope: "FACILITY",
+    sensitivity: "LOW", producer: "labs (a test's price or availability changed)",
+    payload: z.object({ facilityId: id, catalogTestId: id, action: z.enum(["PRICE", "ENABLED", "DISABLED"]) }).strict(),
+  }),
+  contract({
+    type: "LabRequisitionChanged", version: 1, aggregateType: "LAB_REQUISITION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "labs (a doctor orders tests from a named lab; the lab accepts or declines; the report is released)",
+    payload: z.object({ requisitionId: id, orderingFacilityId: id, labFacilityId: id, from: z.enum(["REQUESTED", "ACCEPTED", "DECLINED", "REPORTED", "CANCELLED"]).nullable(), to: z.enum(["REQUESTED", "ACCEPTED", "DECLINED", "REPORTED", "CANCELLED"]), tests: count }).strict(),
+  }),
+  contract({
+    type: "LabAccessionCreated", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "labs (a lab accepts a requisition or booking, or registers a walk-in: its record, visit and orders)",
+    payload: z.object({ facilityId: id, accessionId: id, patientId: id, source: z.enum(["REQUISITION", "BOOKING", "WALK_IN"]), tests: count }).strict(),
+  }),
+  contract({
+    type: "LabBookingChanged", version: 1, aggregateType: "LAB_BOOKING", scope: "PERSON",
+    sensitivity: "SENSITIVE", producer: "labs (a person or their proxy books a test; the lab accepts, collects or declines; the report is released)",
+    payload: z.object({ bookingId: id, personId: id, labFacilityId: id, from: z.enum(["REQUESTED", "ACCEPTED", "COLLECTED", "NOT_COLLECTED", "REPORTED", "DECLINED", "CANCELLED"]).nullable(), to: z.enum(["REQUESTED", "ACCEPTED", "COLLECTED", "NOT_COLLECTED", "REPORTED", "DECLINED", "CANCELLED"]), homeCollection: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "HomeCollectionChanged", version: 1, aggregateType: "LAB_BOOKING", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "labs (the phlebotomist collected the samples at home, or couldn't; the address was purged)",
+    payload: z.object({ facilityId: id, bookingId: id, to: z.enum(["COLLECTED", "NOT_COLLECTED", "ADDRESS_PURGED"]) }).strict(),
+  }),
+  contract({
+    type: "LabReportReleased", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "labs (a pathologist verified every result: released to the patient and the ordering doctor)",
+    payload: z.object({ facilityId: id, accessionId: id, patientId: id, results: count, critical: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "LabCriticalValueRaised", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "labs (a released report has a critical value: the ordering doctor is alerted, or the patient for a self-requested test; never the value)",
+    payload: z.object({ facilityId: id, accessionId: id, requisitionId: optId, bookingId: optId }).strict(),
+  }),
+  contract({
+    type: "DemoClinicReset", version: 1, aggregateType: "CLINIC", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic pilot (platform staff reset the demo clinic: a fresh demo organisation with synthetic patients; the previous ones retired)",
+    payload: z.object({ facilityId: id, retiredClinics: count }).strict(),
+  }),
+  contract({
+    type: "ClinicFeedbackSent", version: 1, aggregateType: "CLINIC", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (a clinic's staff member sent feedback from the app; it lands in the console's support queue)",
+    payload: z.object({ facilityId: id, feedbackId: id, ticketId: id, screenshot: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "LabCentreAdded", version: 1, aggregateType: "LAB", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic pilot (a lab's admin adds a collection centre that sends its samples to the lab)",
+    payload: z.object({ facilityId: id, centreFacilityId: id }).strict(),
+  }),
+  contract({
+    type: "LabAccessionRouted", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (the lab sends an accession's collection to one of its centres)",
+    payload: z.object({ facilityId: id, accessionId: id, centreFacilityId: id }).strict(),
+  }),
+  contract({
+    type: "SampleDispatchSent", version: 1, aggregateType: "SAMPLE_DISPATCH", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (a collection centre sends its collected samples to its lab, on a dispatch list)",
+    payload: z.object({ dispatchId: id, labFacilityId: id, centreFacilityId: id, accessions: count }).strict(),
+  }),
+  contract({
+    type: "SampleReceived", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (the lab receives a sample by scanning its label, or typing its code)",
+    payload: z.object({ facilityId: id, accessionId: id, specimens: count, via: z.enum(["SCAN", "TYPED", "BENCH"]), dispatchId: optId }).strict(),
+  }),
+  contract({
+    type: "SampleDispatchReceived", version: 1, aggregateType: "SAMPLE_DISPATCH", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (every sample on a dispatch list has been received at the lab)",
+    payload: z.object({ dispatchId: id, labFacilityId: id, centreFacilityId: id, accessions: count }).strict(),
+  }),
+  contract({
+    type: "LabReportAmended", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (a pathologist amends a released result: a new version with a reason, the original kept as superseded; the patient and ordering doctor told)",
+    payload: z.object({ facilityId: id, accessionId: id, patientId: id, resultId: id, supersedesId: id, version: count, amendments: count, critical: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "StaffAlertPreferenceChanged", version: 1, aggregateType: "MESSAGING_PREFERENCE", scope: "FACILITY",
+    sensitivity: "LOW", producer: "clinic pilot (a doctor turns critical alerts on their verified work phone on or off, per channel)",
+    payload: z.object({ preferenceId: id, channel: z.enum(["WHATSAPP", "SMS"]), from: z.enum(["OPTED_IN", "OPTED_OUT"]).nullable(), to: z.enum(["OPTED_IN", "OPTED_OUT"]) }).strict(),
+  }),
+  contract({
+    type: "LabCriticalAlertRaised", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (a critical result on a doctor's order: the ordering doctor is alerted in the app and, on their opt-in, by a no-content WhatsApp/SMS)",
+    payload: z.object({ alertId: id, facilityId: id, accessionId: id, staffId: id, messaged: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "LabCriticalAlertAcknowledged", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (the ordering doctor, or the doctor it was escalated to, opened the alert)",
+    payload: z.object({ alertId: id, facilityId: id, accessionId: id, staffId: id, from: z.enum(["OPEN", "ESCALATED", "PATIENT_TOLD"]), minutes: z.number().int().min(0) }).strict(),
+  }),
+  contract({
+    type: "LabCriticalAlertEscalated", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (not acknowledged in 15 minutes: another doctor at the clinic is alerted)",
+    payload: z.object({ alertId: id, facilityId: id, accessionId: id, fromStaffId: id, toStaffId: id, messaged: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "LabCriticalAlertPatientTold", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "clinic pilot (not acknowledged in 15 minutes and no other doctor at the clinic: the patient is asked to contact their doctor; no test or value)",
+    payload: z.object({ alertId: id, facilityId: id, accessionId: id, inApp: z.boolean(), messaged: z.boolean() }).strict(),
+  }),
+  contract({
+    type: "LabCriticalCallRecorded", version: 1, aggregateType: "LAB_ACCESSION", scope: "FACILITY",
+    sensitivity: "INTERNAL", producer: "labs (the lab records its telephone call about a critical value)",
+    payload: z.object({ facilityId: id, accessionId: id, party: z.enum(["DOCTOR", "PATIENT"]), outcome: z.enum(["REACHED", "NOT_REACHED"]) }).strict(),
   }),
 ];
 

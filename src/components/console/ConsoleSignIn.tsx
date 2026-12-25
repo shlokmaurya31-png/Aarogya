@@ -18,6 +18,8 @@ export function ConsoleSignIn() {
       : await fetch("/api/scholar-auth/mfa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
     const d = await r.json().catch(() => ({}));
     setBusy(false);
+    // No authenticator yet: no session either, so the console's own set-up page takes it from here (15 minutes).
+    if (d?.code === "MFA_ENROLMENT_REQUIRED") { router.push("/console/enrol"); return; }
     if (!r.ok) { setError(d?.error ?? "Sign-in failed."); return; }
     if (d?.mfaRequired) { setStep("code"); setPassword(""); return; }
     router.push("/console");

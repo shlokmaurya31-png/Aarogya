@@ -32,6 +32,20 @@ export const PERMISSIONS = [
   // built — STUDENT/PATIENT are never granted any of these.
   "hospital:command-center:view",
   "hospital:admin:manage",
+  // Clinic first (docs/CLINIC_DESIGN.md): checked only by the /clinic routes, so no Hospital OS permission changes.
+  //   clinic:manage  — settings, rooms, staff, letterhead, AI and pharmacy switches (the clinic's admin also checked);
+  //   clinic:run     — the day's tokens, walk-ins and receipts;
+  //   clinic:closing — closing the day and the clinic's simple reports.
+  "clinic:manage",
+  "clinic:run",
+  "clinic:closing",
+  // Labs (docs/LAB_DESIGN.md): checked only by the /lab routes, at a facility of kind LAB, so no Hospital OS changes.
+  //   lab:manage — set-up, the catalogue and prices, settings (the lab's admin also checked);
+  //   lab:run    — the inbox, accessions, collection, result entry, receipts, critical calls;
+  //   lab:verify — a pathologist's verification and release (a verified DOCTOR at the lab).
+  "lab:manage",
+  "lab:run",
+  "lab:verify",
   "patient:read",
   // Phase 4 Milestone E hardening — patient:read was being reused as the
   // read gate for the ENTIRE clinical chart (notes, diagnoses, medication
@@ -528,6 +542,14 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   PATIENT: ["patient:self:read", "patient:self:manage"],
   DOCTOR: [
     "ai:knowledge:ask",
+    // Clinic first — a doctor runs their own clinic (docs/CLINIC_DESIGN.md).
+    "clinic:manage",
+    "clinic:run",
+    "clinic:closing",
+    // Labs — a pathologist runs and signs for a lab (docs/LAB_DESIGN.md §1).
+    "lab:manage",
+    "lab:run",
+    "lab:verify",
     // Week 5a — their own directory profile, verification and practice locations.
     "doctor:profile:manage",
     // Phase C1 — a treating clinician sees interoperability state for their
@@ -724,6 +746,8 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   ],
   LAB_TECHNICIAN: [
     "ai:knowledge:ask",
+    // Labs — a standalone lab's technician or phlebotomist (only at a LAB facility).
+    "lab:run",
     "hospital:command-center:view",
     "patient:read",
     "clinical:chart:read",
@@ -1128,6 +1152,11 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
   ],
   FRONT_DESK: [
     "ai:knowledge:ask",
+    // Clinic first — a clinic's assistant: tokens, walk-ins and receipts, and closing the day (docs/PROVIDER_MODEL_DESIGN.md §8).
+    "clinic:run",
+    "clinic:closing",
+    // Labs — a lab's front desk: the inbox, accessions and receipts.
+    "lab:run",
     // Phase C1 — the registration desk is where an ABHA is captured and a
     // sharing consent is recorded. No export, no exchange authorisation.
     "interop:overview:view",
@@ -1258,7 +1287,7 @@ export const ROLE_PERMISSIONS: Record<Role, ReadonlyArray<Permission>> = {
 };
 
 /** Reads of patient-level or clinical data: never granted to, and refused for, platform staff (AAROGYA_ADMIN). */
-export const CLINICAL_READ_PERMISSIONS: readonly Permission[] = ["patient:read", "clinical:chart:read", "encounter:read", "insurance:claim:review", "quality:incident:read", "billing:view", "hospital:command-center:view"];
+export const CLINICAL_READ_PERMISSIONS: readonly Permission[] = ["patient:read", "clinical:chart:read", "encounter:read", "insurance:claim:review", "quality:incident:read", "billing:view", "hospital:command-center:view", "clinic:run", "clinic:manage", "lab:run", "lab:manage", "lab:verify"];
 
 export function roleHasPermission(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
