@@ -15,6 +15,7 @@ const en = {
   "ui.to": "records up to {date}",
   "ui.until": "open until {date}",
   "ui.sensitive": "includes sensitive records the patient chose: {list}",
+  "ui.noStrength": "strength not recorded",
   "ui.none": "Nothing in what was shared.",
   "ui.noAllergies": "No known allergies recorded.",
   "ui.more": "Show {n} more",

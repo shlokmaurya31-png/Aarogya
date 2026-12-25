@@ -18,6 +18,7 @@ const d: Record<SharedKey, string> = {
   "ui.to": "{date} వరకు రికార్డులు",
   "ui.until": "{date} వరకు తెరిచి ఉంటుంది",
   "ui.sensitive": "రోగి ఎంచుకున్న సున్నితమైన రికార్డులు ఉన్నాయి: {list}",
+  "ui.noStrength": "మందు శక్తి నమోదు కాలేదు",
   "ui.none": "పంచుకున్న దానిలో ఏదీ లేదు.",
   "ui.noAllergies": "అలర్జీలు ఏవీ నమోదు కాలేదు.",
   "ui.more": "మరో {n} చూపించు",

@@ -35,6 +35,7 @@ const FULL: SharedRecordData = {
   allergies: [...all("sev", (severity, id) => ({ id, substance: "Penicillin", reaction: "Rash", severity, verification: "CONFIRMED" })), { id: "a", substance: "Dust", reaction: null, severity: null, verification: "UNCONFIRMED" }],
   medicationOrders: [
     ...all("med", (status, id) => ({ id, drugName: "Amlodipine", dose: "5 mg, 1", route: "ORAL", frequency: "OD", status, createdAt: at })),
+    { id: "old", drugName: "Atenolol", dose: "1", noStrength: true, route: "ORAL", frequency: "OD", status: "ACTIVE", createdAt: at },
     ...all("freq", (frequency, id) => ({ id, drugName: "Metformin", dose: "500 mg, 1", route: "PO", frequency, status: "ACTIVE", createdAt: at })),
     ...all("route", (route, id) => ({ id, drugName: "Ceftriaxone", dose: "1 g", route, frequency: "QID PRN, max 3g/day", status: "ACTIVE", createdAt: at })),
   ],
@@ -81,6 +82,7 @@ describe("a shared record is shown in words, in all 11 languages", () => {
         expect(new RegExp(`(^|[^\\p{L}\\p{N}_])${v}($|[^\\p{L}\\p{N}_])`, "mu").test(text), `${lang} shows ${group} ${v}`).toBe(false);
       }
       expect(text).not.toMatch(/[A-Z]+_[A-Z]+|[{}[\]]|undefined|null|NaN|\[object|subjective|painScore|cmxjdeyx9|4548-4|\bI10\b|\bE11\b|\d{4}-\d\d-\d\dT|1-0-1|\bPRN\b/);
+      expect(text).toContain(`Atenolol, ${d["ui.noStrength"]}, 1`);
       for (const clinical of ["Amlodipine 5 mg, 1", "Essential hypertension", "Headache.", "Telmisartan 40 mg", "HbA1c 7.4 %", "My old report", "Dressing changed.", "Seen on round."]) expect(text).toContain(clinical);
     });
     if (lang !== "en") it(`${lang}: every label is translated, with the same placeholders, marked for native review`, async () => {

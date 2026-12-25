@@ -141,6 +141,7 @@ test("clinic: set-up, a walk-in, a new and a repeat prescription within their ac
   await giveToken(page, walkIn);
   await startVisit(page, walkIn);
   await expect(page.locator("li strong", { hasText: /^\d{1,2} \p{L}{3,4} \d{4}$/u }).first()).toBeVisible(); // an earlier visit's date, day first
+  await expect(page.getByText(/, strength not recorded, 1, (once|twice) a day \((OD|BD)\)/).first()).toBeVisible();
   await page.getByTestId("repeat-last").click();
   await expect(page.getByTestId("strength-needed")).toContainText("The earlier prescription has no strength saved.");
   await expect(page.getByLabel("Strength")).toHaveAttribute("aria-invalid", "true");

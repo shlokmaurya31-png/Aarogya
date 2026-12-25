@@ -21,8 +21,6 @@ export default async function ConsoleEnrolPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-cc-surface-2 p-4">
       <div className="w-full max-w-md rounded-lg border border-cc-line bg-cc-surface p-6">
-        <h1 className="text-xl font-semibold text-cc-ink">Turn on your authenticator app</h1>
-        <p className="mt-1 text-sm text-cc-ink-2">The console needs a second factor for every account. Add Aarogya to an authenticator app, then enter the code it shows.</p>
         <ConsoleEnrol signedIn={signedIn} />
       </div>
     </main>

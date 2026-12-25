@@ -83,7 +83,7 @@ export function PersonHomeCards() {
   );
 }
 
-interface RxLine { orderId: string; name: string; brand: string | null; strength?: string | null; dose: string; frequency: string; days: number | null; timing: string | null; instructions: string | null; active: boolean }
+interface RxLine { orderId: string; name: string; brand: string | null; strength?: string | null; noStrength?: boolean; dose: string; frequency: string; days: number | null; timing: string | null; instructions: string | null; active: boolean }
 interface Rx { visitId: string; at: string; facility: string; doctor: string; documentId: string | null; lines: RxLine[] }
 interface Reminder { id: string; version: number; medicationOrderId: string | null; times: string[]; channel: string; endsOn: string | null; forSelf: boolean; forName: string; medicine: { name: string; brand: string | null } | null; today: { id: string; dueAt: string; status: string }[] }
 
@@ -145,7 +145,7 @@ export function PrescriptionsScreen({ member }: { member: string | null }) {
           <ul className="flex flex-col gap-2">
             {p.lines.map((l) => (
               <li key={l.orderId} className="rounded-lg border border-hairline p-2" data-testid="person-rx-line">
-                <p className="font-medium" dir="ltr"><bdi>{l.name}</bdi>{l.strength ? ` ${l.strength}` : ""}{l.brand ? ` (${l.brand})` : ""}</p>
+                <p className="font-medium" dir="ltr"><bdi>{l.name}</bdi>{l.strength ? ` ${l.strength}` : l.noStrength ? `, ${t("rx.noStrength")}` : ""}{l.brand ? ` (${l.brand})` : ""}</p>
                 <p className="text-[14px]">{words(l)}</p>
                 {l.instructions ? <p className="text-[13px] text-text-secondary">{l.instructions}</p> : null}
                 <div className="mt-2">

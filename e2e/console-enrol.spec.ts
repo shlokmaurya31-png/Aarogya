@@ -18,10 +18,18 @@ test("console: a member with no authenticator sets one up on the console and is 
   await page.getByLabel("Password").fill(fixture().password);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL((u) => u.pathname === "/console/enrol");
+  // The page follows its language picker; Hindi here, then back to English for the rest.
+  await page.getByTestId("authenticator-language").selectOption("hi");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("अपना ऑथेंटिकेटर ऐप सेट करें");
+  await expect(page.getByRole("button", { name: "मेरी सेटअप कुंजी दिखाएँ" })).toBeVisible();
+  await page.getByTestId("authenticator-language").selectOption("en");
   const begun = page.waitForResponse((r) => r.url().endsWith("/api/scholar-auth/enrol"));
   await page.getByRole("button", { name: "Show my setup key" }).click();
   expect((await begun).status()).toBe(200);
   const secret = (await page.locator("form p.font-mono").innerText()).replace(/\s/g, "");
+  await page.locator("form input").first().fill("12");
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText("That code didn't work. Enter the current code from the app.");
   await page.locator("form input").first().fill(totp(secret));
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByTestId("recovery-codes").getByRole("listitem")).toHaveCount(10);

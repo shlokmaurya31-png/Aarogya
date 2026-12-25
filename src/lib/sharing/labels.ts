@@ -40,6 +40,12 @@ export function frequencyText(d: SharedDict, value: string | null | undefined): 
   return whole ?? plainWords(value).replace(/\b(OD|BD|TDS|TID|QID|QDS|HS|SOS|PRN|STAT|WEEKLY)\b/g, (c) => labelOf(d, "freq", c));
 }
 
+/** How often, for a doctor: in words, with the code they know in brackets ("twice a day (BD)"). */
+export function frequencyForDoctor(d: SharedDict, value: string | null | undefined): string {
+  const words = frequencyText(d, value);
+  return !value || words === value ? words : `${words} (${value})`;
+}
+
 export function fillText(text: string, vars: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }

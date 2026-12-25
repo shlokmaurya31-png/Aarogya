@@ -24,6 +24,7 @@ const en = {
   "rx.remind": "Remind me",
   "rx.reminderOn": "Reminder is on",
   "rx.days": "{n} days",
+  "rx.noStrength": "strength not recorded",
   "rx.stopped": "Stopped",
   "freq.OD": "Once a day",
   "freq.BD": "Twice a day",

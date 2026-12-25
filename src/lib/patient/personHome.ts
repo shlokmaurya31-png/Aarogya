@@ -1,3 +1,4 @@
+import { noStrength } from "@/lib/medicines/doseText";
 import type { PersonNotificationKind } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { NotFoundError } from "@/lib/auth/rbac";
@@ -74,7 +75,7 @@ export async function personPrescriptions(userId: string, memberPersonId?: strin
   const byVisit = new Map<string, { visitId: string; at: string; facility: string; facilityKind: string; doctor: string; documentId: string | null; lines: unknown[] }>();
   for (const o of orders) {
     const v = byVisit.get(o.encounterId) ?? { visitId: o.encounterId, at: o.orderedAt.toISOString(), facility: o.encounter.facility.name, facilityKind: o.encounter.facility.kind ?? "HOSPITAL", doctor: o.orderedBy.user?.displayName ?? "", documentId: docs.find((d) => d.encounterId === o.encounterId)?.id ?? null, lines: [] };
-    v.lines.push({ orderId: o.id, name: o.genericName ?? o.drugName, brand: o.genericName && o.genericName !== o.drugName ? o.drugName : null, strength: o.strength, dose: o.dose, frequency: o.frequency, days: o.durationDays, timing: o.timing, instructions: o.specialInstructions, active: o.status === "ACTIVE" });
+    v.lines.push({ orderId: o.id, name: o.genericName ?? o.drugName, brand: o.genericName && o.genericName !== o.drugName ? o.drugName : null, strength: o.strength, noStrength: noStrength(o), dose: o.dose, frequency: o.frequency, days: o.durationDays, timing: o.timing, instructions: o.specialInstructions, active: o.status === "ACTIVE" });
     byVisit.set(o.encounterId, v);
   }
   return { prescriptions: [...byVisit.values()] };

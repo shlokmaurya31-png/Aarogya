@@ -18,6 +18,7 @@ const d: Record<SharedKey, string> = {
   "ui.to": "{date} ପର୍ଯ୍ୟନ୍ତ ରେକର୍ଡ",
   "ui.until": "{date} ପର୍ଯ୍ୟନ୍ତ ଖୋଲା",
   "ui.sensitive": "ରୋଗୀ ବାଛିଥିବା ସମ୍ବେଦନଶୀଳ ରେକର୍ଡ ଅଛି: {list}",
+  "ui.noStrength": "ଶକ୍ତି ଲେଖାଯାଇନାହିଁ",
   "ui.none": "ସେୟାର ହୋଇଥିବାରେ କିଛି ନାହିଁ।",
   "ui.noAllergies": "କୌଣସି ଆଲର୍ଜି ଲେଖାଯାଇନାହିଁ।",
   "ui.more": "ଆଉ {n}ଟି ଦେଖାନ୍ତୁ",
