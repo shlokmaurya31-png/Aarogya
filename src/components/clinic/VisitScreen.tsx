@@ -6,7 +6,8 @@ import { api, Btn, Field, Note, Panel, TextIn } from "./ui";
 import { RxEditor } from "./RxEditor";
 import { ReceiptPanel } from "./ReceiptPanel";
 import { LabOrderPanel } from "./LabOrderPanel";
-import { SharedRecordSections, type SharedRecordData } from "@/components/hospital-os/SharedRecordSections";
+import { SharedRecordSections, useSharedDict, type SharedRecordData } from "@/components/hospital-os/SharedRecordSections";
+import { pastMedicine, type PastMedicine } from "@/lib/clinic/pastMedicine";
 
 interface View {
   encounterId: string; status: string;
@@ -16,12 +17,13 @@ interface View {
   notes: { id: string; content: { text?: string } }[];
   diagnoses: { id: string; diagnosis: string }[];
   prescription: { id: string }[];
-  pastVisits: { id: string; at: string; diagnoses: string[]; medicines: { drugName: string; dose: string; frequency: string; durationDays: number | null }[] }[];
+  pastVisits: { id: string; at: string; diagnoses: string[]; medicines: PastMedicine[] }[];
   shared: SharedRecordData | null; canRepeat: boolean; consent: "SHARED" | "REQUESTED" | "NONE" | "NOT_LINKED"; followUpOn: string | null;
 }
 
 export function VisitScreen({ encounterId }: { encounterId: string }) {
   const { t } = useClinicT();
+  const { d } = useSharedDict();
   const [v, setV] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -86,7 +88,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
         <Panel title={t("visit.past")}>
           <ul className="flex flex-col gap-2 text-[14px]">
             {v.pastVisits.map((p) => (
-              <li key={p.id}><strong>{new Date(p.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</strong> · {p.diagnoses.join(", ")}<br />{p.medicines.map((m) => `${m.drugName} ${m.dose} ${m.frequency}${m.durationDays ? ` × ${m.durationDays}` : ""}`).join("; ")}</li>
+              <li key={p.id}><strong>{new Date(p.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</strong> · {p.diagnoses.join(", ")}<br />{p.medicines.map((m) => pastMedicine(d, m)).join("; ")}</li>
             ))}
           </ul>
         </Panel>

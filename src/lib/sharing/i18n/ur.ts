@@ -18,6 +18,7 @@ const d: Record<SharedKey, string> = {
   "ui.to": "{date} تک کے ریکارڈ",
   "ui.until": "{date} تک کھلا",
   "ui.sensitive": "مریض کے منتخب حساس ریکارڈ شامل: {list}",
+  "ui.noStrength": "طاقت درج نہیں ہے",
   "ui.none": "شیئر کیے گئے میں کچھ نہیں۔",
   "ui.noAllergies": "کوئی الرجی درج نہیں۔",
   "ui.more": "مزید {n} دکھائیں",

@@ -23,6 +23,7 @@ const d: Record<PxKey, string> = {
   "rx.remind": "ನನಗೆ ನೆನಪಿಸಿ",
   "rx.reminderOn": "ಜ್ಞಾಪನೆ ಆನ್ ಆಗಿದೆ",
   "rx.days": "{n} ದಿನಗಳು",
+  "rx.noStrength": "ಶಕ್ತಿ ದಾಖಲಾಗಿಲ್ಲ",
   "rx.stopped": "ನಿಲ್ಲಿಸಲಾಗಿದೆ",
   "freq.OD": "ದಿನಕ್ಕೆ ಒಮ್ಮೆ",
   "freq.BD": "ದಿನಕ್ಕೆ ಎರಡು ಬಾರಿ",

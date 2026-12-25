@@ -9,7 +9,7 @@ import { Btn, Panel } from "@/components/clinic/ui";
  * person's own switch, per person (themselves, or each family member they can see), off by default; the saved copy
  * shown when the network is gone. Never anything kept without the switch.
  */
-export interface OfflineRxLine { orderId: string; name: string; brand: string | null; strength?: string | null; dose: string; frequency: string; days: number | null; timing: string | null; instructions: string | null; active: boolean }
+export interface OfflineRxLine { orderId: string; name: string; brand: string | null; strength?: string | null; noStrength?: boolean; dose: string; frequency: string; days: number | null; timing: string | null; instructions: string | null; active: boolean }
 export interface OfflineRxVisit { visitId: string; at: string; facility: string; doctor: string; lines: OfflineRxLine[] }
 
 const FREQ = ["OD", "BD", "TDS", "QID", "HS", "SOS", "STAT", "WEEKLY"];
@@ -63,7 +63,7 @@ export function SavedRxList({ copy }: { copy: SavedRx<OfflineRxVisit[]> }) {
           <ul className="flex flex-col gap-2">
             {p.lines.filter((l) => l.active).map((l) => (
               <li key={l.orderId} className="rounded-lg border border-hairline p-2" data-testid="saved-rx-line">
-                <p className="font-medium" dir="ltr"><bdi>{l.name}</bdi>{l.strength ? ` ${l.strength}` : ""}{l.brand ? ` (${l.brand})` : ""}</p>
+                <p className="font-medium" dir="ltr"><bdi>{l.name}</bdi>{l.strength ? ` ${l.strength}` : l.noStrength ? `, ${t("rx.noStrength")}` : ""}{l.brand ? ` (${l.brand})` : ""}</p>
                 <p className="text-[14px]">{words(l)}</p>
                 {l.instructions ? <p className="text-[13px] text-text-secondary">{l.instructions}</p> : null}
               </li>

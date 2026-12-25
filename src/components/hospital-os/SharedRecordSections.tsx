@@ -16,7 +16,7 @@ import { contentParts, fillText, frequencyText, labelOf, sharedDate, type Shared
 export interface SharedRecordData {
   shared: { categories: string[]; sensitiveCategories: string[]; period: { from: string | null; to: string | null }; expiresAt: string | null; legacy: boolean };
   allergies: { id: string; substance: string; reaction: string | null; severity: string | null; verification?: string | null }[];
-  medicationOrders?: { id: string; drugName: string; dose: string; route?: string | null; frequency?: string | null; status: string; createdAt: string }[];
+  medicationOrders?: { id: string; drugName: string; dose: string; noStrength?: boolean; route?: string | null; frequency?: string | null; status: string; createdAt: string }[];
   labResults?: { id: string; test: string; value: string; unit: string | null; flag: string | null; resultedAt: string }[];
   imagingReports?: { id: string; study: string; modality?: string | null; description?: string | null; impression: string; reportedAt: string }[];
   dischargeSummaries?: { id: string; dischargedAt: string; dischargeType: string | null; summary?: unknown }[];
@@ -112,7 +112,8 @@ function abdmText(d: SharedDict, entries: unknown): string {
   return entries.map((x) => [x?.display, x?.value, x?.unit, x?.text].filter((v): v is string => typeof v === "string").join(" ")).filter(Boolean).join(" · ");
 }
 
-export function SharedRecordSections({ data, shareRef }: { data: SharedRecordData; shareRef?: string }) {
+/** The shared-record labels in the app language (English until the chosen language has loaded). */
+export function useSharedDict(): { lang: LanguageCode; d: SharedDict } {
   const language = useLanguageStore((s) => s.language);
   const [loaded, setLoaded] = useState<{ lang: LanguageCode; d: SharedDict }>({ lang: "en", d: en });
   useEffect(() => {
@@ -121,7 +122,12 @@ export function SharedRecordSections({ data, shareRef }: { data: SharedRecordDat
     return () => { live = false; };
   }, [language]);
   const ready = language !== "en" && loaded.lang === language;
-  return <SharedRecordView data={data} shareRef={shareRef} lang={ready ? language : "en"} d={ready ? loaded.d : en} />;
+  return { lang: ready ? language : "en", d: ready ? loaded.d : en };
+}
+
+export function SharedRecordSections({ data, shareRef }: { data: SharedRecordData; shareRef?: string }) {
+  const { lang, d } = useSharedDict();
+  return <SharedRecordView data={data} shareRef={shareRef} lang={lang} d={d} />;
 }
 
 /** The view itself, given its language (tested for all 11 in SharedRecordSections.test.ts). */
@@ -147,7 +153,7 @@ export function SharedRecordView({ data, shareRef, lang, d }: { data: SharedReco
         </Section>
         {data.medicationOrders && (
           <Section icon={<Pill />} title={d["cat.PRESCRIPTIONS"]} count={data.medicationOrders.length}>
-            <Items d={d} rows={data.medicationOrders} first={20}>{(m) => <><Strong>{m.drugName} {m.dose}</Strong><Meta text={dots(frequencyText(d, m.frequency), labelOf(d, "route", m.route), labelOf(d, "med", m.status), day(m.createdAt))} /></>}</Items>
+            <Items d={d} rows={data.medicationOrders} first={20}>{(m) => <><Strong>{m.drugName}{m.noStrength ? `, ${d["ui.noStrength"]},` : ""} {m.dose}</Strong><Meta text={dots(frequencyText(d, m.frequency), labelOf(d, "route", m.route), labelOf(d, "med", m.status), day(m.createdAt))} /></>}</Items>
           </Section>
         )}
         {data.labResults && (

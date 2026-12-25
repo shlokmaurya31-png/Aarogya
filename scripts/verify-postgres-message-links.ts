@@ -156,7 +156,13 @@ async function main() {
 
   // An order signed before strengths were saved.
   await prisma.medicationOrder.updateMany({ where: { patientId: T.patientId }, data: { strength: null } });
+  const reprint = await printed((await printPrescription(doc, e1)).clinicalDocumentId);
+  report("Reprinted, it says the strength wasn't recorded, in the strength's place", /Amlodipine,\s*strength not recorded/i.test(reprint) && !STRENGTH.test(reprint), reprint.slice(0, 260));
+  const oldLine = (await personPrescriptions(T.userId)).prescriptions.find((p) => p.visitId === e1)?.lines as { noStrength: boolean; strength: string | null }[] | undefined;
+  report("…and the patient's app is told so", oldLine?.[0]?.noStrength === true && oldLine[0].strength === null);
   const e3 = await open(T.patientId);
+  const past = (await visitView(doc, e3)).pastVisits.flatMap((p) => p.medicines);
+  report("…and so are the doctor's earlier visits", past.length === 2 && past.every((m) => m.noStrength));
   const old = (await lastPrescription(doc, e3)).lines;
   report("An old prescription comes back with no strength (never a guessed one)", old.length === 1 && old[0].strength === undefined);
   const before3 = await prisma.medicationOrder.count({ where: { patientId: T.patientId } });
