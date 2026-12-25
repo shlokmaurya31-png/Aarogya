@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/lib/net/outbound";
 import { z } from "zod";
 import { assertAiPermit } from "@/lib/ai/record/permit";
 import { providerMayReceive } from "@/lib/ai/dataPolicy";
@@ -19,11 +20,10 @@ const RERANK_OUT = z.object({ data: z.array(z.object({ index: z.number().int(), 
 export function voyageEmbeddings(apiKey: string, opts: { model?: string; rerankModel?: string; dims?: number; fetchImpl?: typeof fetch } = {}): EmbeddingProvider {
   const model = opts.model ?? VOYAGE_DEFAULTS.model;
   const dims = opts.dims ?? VOYAGE_DEFAULTS.dims;
-  const doFetch = opts.fetchImpl ?? fetch;
   async function post<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
     let res: Response;
     try {
-      res = await doFetch(`https://api.voyageai.com/v1/${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+      res = await outboundFetch("VOYAGE", `https://api.voyageai.com/v1/${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) }, { fetchImpl: opts.fetchImpl });
     } catch {
       throw new EmbeddingUnavailableError("PROVIDER_UNAVAILABLE");
     }

@@ -13,15 +13,8 @@ import { getSession } from "@/lib/auth/session";
  *
  * What each role may do is `may()`; every mutating route checks it on the server.
  */
-export type ConsoleCapability = "VIEW" | "SUPPORT" | "CHANGE" | "APPROVE" | "MANAGE_OWNERS";
-const CAN: Record<PlatformRole, ConsoleCapability[]> = {
-  PLATFORM_OWNER: ["VIEW", "SUPPORT", "CHANGE", "APPROVE", "MANAGE_OWNERS"],
-  PLATFORM_ADMIN: ["VIEW", "SUPPORT", "CHANGE", "APPROVE"],
-  PLATFORM_SUPPORT: ["VIEW", "SUPPORT"],
-  PLATFORM_VIEWER: ["VIEW"],
-};
-export const may = (role: PlatformRole, cap: ConsoleCapability) => CAN[role].includes(cap);
-export const CONSOLE_CAPABILITIES = CAN;
+export { CONSOLE_CAPABILITIES, may, type ConsoleCapability } from "./capabilities";
+import { may, type ConsoleCapability } from "./capabilities";
 
 export interface ConsoleActor { userId: string; role: PlatformRole; memberId: string; email: string; displayName: string }
 

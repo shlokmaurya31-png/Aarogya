@@ -1,0 +1,72 @@
+{
+  "note": "Security wave 2: triage of the static-analysis findings (CI job \"Static analysis\": semgrep, gitleaks over the full history, osv-scanner on the lockfile). Every finding is fixed or listed here with a reason, an owner and a review date. scripts/check-static-findings.mjs fails CI on any high finding not listed, and on any waiver past its review date.",
+  "gitleaks": [
+    {
+      "fingerprint": "d76db2638b7c3e4d2589b954dc95a4e0e491a571:src/lib/auth/breachedPasswordsData.ts:generic-api-key:1959",
+      "rule": "generic-api-key",
+      "file": "src/lib/auth/breachedPasswordsData.ts",
+      "reason": "A false positive: the bundled list of the 100,000 most used breached passwords (public NCSC data, compressed) contains long base64 runs that match the generic key pattern. It holds no secret.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-06-01"
+    },
+    {
+      "fingerprint": "d76db2638b7c3e4d2589b954dc95a4e0e491a571:src/lib/auth/breachedPasswordsData.ts:generic-api-key:2334",
+      "rule": "generic-api-key",
+      "file": "src/lib/auth/breachedPasswordsData.ts",
+      "reason": "A false positive: the bundled list of the 100,000 most used breached passwords (public NCSC data, compressed) contains long base64 runs that match the generic key pattern. It holds no secret.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-06-01"
+    },
+    {
+      "fingerprint": "d76db2638b7c3e4d2589b954dc95a4e0e491a571:src/lib/auth/breachedPasswordsData.ts:generic-api-key:2839",
+      "rule": "generic-api-key",
+      "file": "src/lib/auth/breachedPasswordsData.ts",
+      "reason": "A false positive: the bundled list of the 100,000 most used breached passwords (public NCSC data, compressed) contains long base64 runs that match the generic key pattern. It holds no secret.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-06-01"
+    },
+    {
+      "fingerprint": "6c7adb6ed2524e85506c2171704ca8fcfead6cbd:src/lib/hospital/nhcx/nhcx.test.ts:generic-api-key:507",
+      "rule": "generic-api-key",
+      "file": "src/lib/hospital/nhcx/nhcx.test.ts",
+      "reason": "A false positive: a synthetic idempotency key in a unit test (no credential; never used outside the test).",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-06-01"
+    }
+  ],
+  "semgrep": [],
+  "osv": [
+    {
+      "package": "deepmerge-ts",
+      "id": "GHSA-ggr8-5vv4-36mx",
+      "severity": "8.2",
+      "reason": "Only in Prisma 6's CLI configuration loader, at build and migration time on our own configuration, never on request input. Fixed in 8.x, which Prisma 6 doesn't take; removed by the Prisma 7 migration (also waived in security/audit-waivers.json).",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-03-01"
+    },
+    {
+      "package": "glob",
+      "id": "GHSA-qxr8-q827-836c",
+      "severity": "6.3",
+      "reason": "Build-time only (tooling dependencies): patterns come from our own configuration, never from users. Moderate; fixed in a major version our tooling doesn't take yet.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-06-01"
+    },
+    {
+      "package": "minimatch",
+      "id": "GHSA-c859-jr93-m5j4",
+      "severity": "5.4",
+      "reason": "Build-time only (tooling dependencies): patterns come from our own configuration, never from users. Moderate; fixed in a major version our tooling doesn't take yet.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-06-01"
+    },
+    {
+      "package": "minimatch",
+      "id": "GHSA-g3hv-75wg-m249",
+      "severity": "6.9",
+      "reason": "Build-time only (tooling dependencies): patterns come from our own configuration, never from users. Moderate; fixed in a major version our tooling doesn't take yet.",
+      "owner": "Engineering lead",
+      "reviewBy": "2027-06-01"
+    }
+  ]
+}

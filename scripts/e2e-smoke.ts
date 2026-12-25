@@ -36,12 +36,13 @@ async function main() {
     // Flagship 1a: the fixture, app, worker and browser share the India day (scripts/lib/testClock.ts).
     TZ: GATE_TZ,
     DOCUMENT_AI_PROVIDER: "mock", RECORD_AI_PROVIDER: "mock", AI_PROVIDER: "mock", ANTHROPIC_API_KEY: "", VOYAGE_API_KEY: "",
-    AI_REAL_DATA_ENABLED: "false", SMS_PROVIDER: "outbox",
+    AI_REAL_DATA_ENABLED: "false", SMS_PROVIDER: "outbox", WHATSAPP_PROVIDER: "mock",
     // This run's own key for the AI interaction text (never a real key).
     AI_TEXT_KEY_VERSION: "1", AI_TEXT_KEY_1: randomBytes(32).toString("base64"),
     // Week 5c: this run's card key, and the Pune facility's test-mode gateway secrets; order
     // creation is stubbed (no Razorpay test account here), the payment arrives as a signed webhook.
     INSURANCE_CARD_KEY_VERSION: "1", INSURANCE_CARD_KEY_1: randomBytes(32).toString("base64"),
+    LAB_ADDRESS_KEY_VERSION: "1", LAB_ADDRESS_KEY_1: randomBytes(32).toString("base64"),
     RAZORPAY_KEY_SECRET__E2E_SMOKE: randomBytes(18).toString("hex"), RAZORPAY_WEBHOOK_SECRET__E2E_SMOKE: randomBytes(18).toString("hex"),
     HOSPITAL_GATEWAY_STUB: "1",
   });
@@ -65,7 +66,8 @@ async function main() {
   let code = 1;
   try {
     // Platform console: its host is 127.0.0.1; every other journey runs on localhost (another host, as in production).
-    const app = await startServer({ ADMIN_HOST: "127.0.0.1" });
+    // Command centre: console.localhost too (browsers refuse WebAuthn on an IP address; decision 7).
+    const app = await startServer({ ADMIN_HOST: "127.0.0.1,console.localhost" });
     children.push(app.child);
     const worker = spawn(BIN("tsx"), ["scripts/worker.ts"], { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"] });
     let workerLog = "";

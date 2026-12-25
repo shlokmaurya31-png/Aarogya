@@ -154,7 +154,9 @@ async function main() {
     const { SCREEN_FILTERS } = await import("../src/lib/platform/metrics/filters");
     const { hospitalStaffWeekly } = await import("../src/lib/platform/metrics/screens");
     const { parseRange } = await import("../src/lib/platform/metrics/query");
-    const pages: Record<string, string> = { overview: "/console", growth: "/console/growth", network: "/console/network", records: "/console/records", ai: "/console/ai", hospital: `/console/hospitals/${r8Org.id}` };
+    const pages: Record<string, string> = { overview: "/console", growth: "/console/growth", network: "/console/network", records: "/console/records", ai: "/console/ai", hospital: `/console/hospitals/${r8Org.id}`,
+      // Command centre §18: the new screens, held to the same rule.
+      operations: "/console/operations", operationsHospital: `/console/operations/${r8Org.id}`, patientPlatform: "/console/patient-platform" };
     const wrongDropdowns: string[] = [];
     for (const [screen, keys] of Object.entries(SCREEN_FILTERS)) {
       const html = await (await get(pages[screen])).text();

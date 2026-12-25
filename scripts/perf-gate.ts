@@ -99,11 +99,16 @@ async function main() {
   await prisma.$disconnect();
 
   const { startServer, loginAs } = await import("./lib/appServer");
+  const { ALL_SCREENS } = await import("../src/lib/platform/nav");
   // Console 3: the rollups the console reads, for the last 30 days of the perf seed (timed; the screens read only these).
   const { rollupDay } = await import("../src/lib/platform/metrics/rollup");
   const r0 = Date.now();
   for (let i = 29; i >= 0; i--) await rollupDay(new Date(Date.now() - i * 86_400_000));
   console.log(`rollups: 30 days in ${((Date.now() - r0) / 1000).toFixed(1)} s`);
+  // Command centre: a stored report to open (the weekly business report over the perf seed).
+  const { generateReport } = await import("../src/lib/platform/reports/service");
+  const { parseRange } = await import("../src/lib/platform/metrics/query");
+  const perfReport = await generateReport(null, "WEEKLY_BUSINESS", parseRange({ range: "7d" }), {});
   const perfOrgId = (await prisma.facility.findFirstOrThrow({ where: { id: "fac-amc-pune" }, select: { organizationId: true } })).organizationId;
   // Platform console: its host is 127.0.0.1; every other screen is measured on localhost (another host).
   const { base: consoleBase, child, serverLog } = await startServer({ SMS_PROVIDER: "outbox", ADMIN_HOST: "127.0.0.1" });
@@ -167,6 +172,11 @@ async function main() {
       // Console 3: the heaviest console screens, rendered whole, at 300 ms, on 30 days of rollups over the perf seed.
       ...[["overview", "/console"], ["growth and patients", "/console/growth?range=30d"], ["doctors and network", "/console/network?range=30d"], ["records pipeline", "/console/records?range=30d"],
         ["AI and quality", "/console/ai?range=30d"], ["hospital page", `/console/hospitals/${perfOrgId}?range=30d`], ["pipeline", "/console/pipeline"], ["launch readiness", "/console/launch"], ["infrastructure", "/console/infra"]]
+        .map(([n, p]) => ({ name: `Console page: ${n}`, as: "console", console: true, path: p, budgetMs: 300 })),
+      // Command centre: every other console screen (the navigation's whole list), the operations drill-down and a
+      // stored report, rendered whole, at 300 ms, on the same 30 days of rollups.
+      ...[...ALL_SCREENS.map((x) => [x.label, x.href]).filter(([, h]) => !["/console", "/console/growth", "/console/network", "/console/records", "/console/ai", "/console/pipeline", "/console/launch", "/console/infra"].includes(h)),
+        ["hospital operations", `/console/operations/${perfOrgId}?range=30d`], ["a stored report", `/console/reports/${perfReport.id}`]]
         .map(([n, p]) => ({ name: `Console page: ${n}`, as: "console", console: true, path: p, budgetMs: 300 })),
     ];
 

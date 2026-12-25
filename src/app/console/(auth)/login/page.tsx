@@ -10,10 +10,10 @@ export const metadata: Metadata = { title: "Aarogya console: sign in", robots: {
 export default async function ConsoleLoginPage() {
   if (!isConsoleHost((await headers()).get("host"))) notFound();
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6">
-        <h1 className="text-xl font-semibold text-slate-900">Aarogya console</h1>
-        <p className="mt-1 text-sm text-slate-600">For the Aarogya platform team only. Every action is recorded.</p>
+    <main className="flex min-h-screen items-center justify-center bg-cc-surface-2 p-4">
+      <div className="w-full max-w-sm rounded-lg border border-cc-line bg-cc-surface p-6">
+        <h1 className="text-xl font-semibold text-cc-ink">Aarogya console</h1>
+        <p className="mt-1 text-sm text-cc-ink-2">For the Aarogya platform team only. Every action is recorded.</p>
         <ConsoleSignIn />
       </div>
     </main>

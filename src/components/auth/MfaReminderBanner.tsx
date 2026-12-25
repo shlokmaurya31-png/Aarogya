@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth/session";
 import { MFA_DUE_COOKIE, mfaBannerFor } from "@/lib/auth/mfaReminders";
-import { DismissMfaReminder } from "./DismissMfaReminder";
+import { MfaReminderText } from "./MfaReminderText";
 
 /**
  * Decision 3b: on every screen, while your role's authenticator app isn't set up yet, the days left until sign-in needs
@@ -15,18 +14,9 @@ export async function MfaReminderBanner() {
   const b = await mfaBannerFor(s.userId);
   if (!b) return null;
   const urgent = b.daysLeft <= 1;
-  const due = new Date(b.dueBy).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   return (
     <div role="status" data-testid="mfa-reminder-banner" className={`border-b px-4 py-2 text-sm ${urgent ? "border-red-300 bg-red-700 text-white" : "border-amber-300 bg-amber-100 text-amber-950"}`}>
-      <p>
-        <strong>{b.daysLeft === 1 ? "1 day left" : `${b.daysLeft} days left`}</strong> to set up your authenticator app: from {due}, sign-in will need it.{" "}
-        <Link href="/account/authenticator" className="font-semibold underline">Set it up now</Link>
-      </p>
-      {b.reminder ? (
-        <p className="mt-1" data-testid="mfa-reminder-notice">
-          Reminder: {b.reminder.kind === "D1" ? "it's required from tomorrow." : "it's required within a week."} <DismissMfaReminder id={b.reminder.id} />
-        </p>
-      ) : null}
+      <MfaReminderText daysLeft={b.daysLeft} dueBy={new Date(b.dueBy).toISOString()} reminder={b.reminder ? { id: b.reminder.id, kind: b.reminder.kind } : null} />
     </div>
   );
 }

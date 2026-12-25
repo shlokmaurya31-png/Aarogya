@@ -6,6 +6,8 @@ import { emitDomainEvent } from "@/lib/events/emit";
 import { getStorageAdapter } from "@/lib/storage";
 import { personAccess, ownedPersonId } from "@/lib/person/access";
 import { currentCardKey, decryptCardValue, encryptCardValue, maskLast4 } from "./cardCrypto";
+import { randomBytes } from "node:crypto";
+import { fieldAad } from "@/lib/crypto/field";
 import { GOVERNMENT_SCHEMES, PAYER_TYPE_LABEL, SCHEME_LABEL } from "./vocab";
 
 /**
@@ -98,12 +100,13 @@ async function parseCard(body: Record<string, unknown>, partial = false) {
   return out;
 }
 
-function encryptedNumbers(memberId: string | undefined, policy: string | null | undefined) {
+/** Security wave 2: each number sealed with its row and column as associated data (fieldAad). */
+function encryptedNumbers(cardId: string, memberId: string | undefined, policy: string | null | undefined) {
   const k = currentCardKey();
   if (!k) throw new ConflictError("Insurance cards can't be stored yet (no encryption key is configured).");
   const out: Record<string, unknown> = { keyVersion: k.version };
-  if (memberId !== undefined) { out.memberIdCipher = encryptCardValue(memberId, k.key); out.memberIdLast4 = memberId.slice(-4); }
-  if (policy !== undefined) { out.policyCipher = policy ? encryptCardValue(policy, k.key) : null; out.policyLast4 = policy ? policy.slice(-4) : null; }
+  if (memberId !== undefined) { out.memberIdCipher = encryptCardValue(memberId, k.key, fieldAad("InsuranceCard", "memberIdCipher", cardId)); out.memberIdLast4 = memberId.slice(-4); }
+  if (policy !== undefined) { out.policyCipher = policy ? encryptCardValue(policy, k.key, fieldAad("InsuranceCard", "policyCipher", cardId)) : null; out.policyLast4 = policy ? policy.slice(-4) : null; }
   return out;
 }
 
@@ -121,11 +124,12 @@ export async function addCard(a: CardActorRef, body: Record<string, unknown>) {
   const f = await parseCard(body);
   const n = await prisma.insuranceCard.count({ where: { personId: o.personId, status: "ACTIVE" } });
   if (n >= 10) throw new ConflictError("At most 10 cards per person.");
-  const enc = encryptedNumbers(f.memberId as string, (f.policyNumber as string | null | undefined) ?? null);
+  const cardId = `c${Date.now().toString(36)}${randomBytes(9).toString("hex")}`; // chosen first: the numbers are bound to it
+  const enc = encryptedNumbers(cardId, f.memberId as string, (f.policyNumber as string | null | undefined) ?? null);
   const card = await prisma.$transaction(async (tx) => {
     const c = await tx.insuranceCard.create({
       data: {
-        personId: o.personId, payerType: f.payerType as never, scheme: (f.scheme as string | null) ?? null, payerId: (f.payerId as string | null) ?? null, payerName: f.payerName as string, planName: (f.planName as string | null) ?? null,
+        id: cardId, personId: o.personId, payerType: f.payerType as never, scheme: (f.scheme as string | null) ?? null, payerId: (f.payerId as string | null) ?? null, payerName: f.payerName as string, planName: (f.planName as string | null) ?? null,
         validFrom: (f.validFrom as Date | null) ?? null, validTo: (f.validTo as Date | null) ?? null, addedByPersonId: o.actorPersonId, ...(enc as { keyVersion: number; memberIdCipher: string; memberIdLast4: string }),
       },
     });
@@ -148,7 +152,7 @@ export async function updateCard(a: CardActorRef, cardId: string, body: Record<s
   const { o, c } = await ownCard(a, cardId);
   if (typeof body.version !== "number") throw new BadRequestError("version is required.");
   const f = await parseCard(body, true);
-  const enc = f.memberId !== undefined || f.policyNumber !== undefined ? encryptedNumbers(f.memberId as string | undefined, f.policyNumber as string | null | undefined) : {};
+  const enc = f.memberId !== undefined || f.policyNumber !== undefined ? encryptedNumbers(c.id, f.memberId as string | undefined, f.policyNumber as string | null | undefined) : {};
   const { memberId: _m, policyNumber: _p, ...plain } = f;
   void _m; void _p;
   const card = await prisma.$transaction(async (tx) => {
@@ -188,7 +192,7 @@ export async function listCards(a: CardActorRef) {
 export async function cardForEdit(a: CardActorRef, cardId: string) {
   const { o, c } = await ownCard(a, cardId);
   if (o.via === "PROXY") await prisma.$transaction((tx) => logProxyTx(tx, o, a.userId, "INSURANCE_CARD_VIEWED", { cardId: c.id }));
-  return { ...cardView(c), memberId: decryptCardValue(c.memberIdCipher, c.keyVersion), policyNumber: c.policyCipher ? decryptCardValue(c.policyCipher, c.keyVersion) : null };
+  return { ...cardView(c), memberId: decryptCardValue(c.memberIdCipher, c.keyVersion, process.env, fieldAad("InsuranceCard", "memberIdCipher", c.id)), policyNumber: c.policyCipher ? decryptCardValue(c.policyCipher, c.keyVersion, process.env, fieldAad("InsuranceCard", "policyCipher", c.id)) : null };
 }
 
 /**
@@ -261,5 +265,5 @@ export async function staffCard(actor: { userId: string; facilityId: string; car
   if (!card || card.status !== "ACTIVE") throw new NotFoundError();
   await prisma.personAccessLogEntry.create({ data: { personId: card.personId, kind: "RECORD_ACCESSED", accessingFacilityId: actor.facilityId, actorUserId: actor.userId, detail: { via: "CARD_SHARE", surface: "INSURANCE_CARD", cardShareId: actor.cardShareId, cardId: card.id } } });
   await recordAuditEvent("person.insuranceCard.accessedViaShare", actor.userId, { cardId: card.id, personId: card.personId, cardShareId: actor.cardShareId }, { facilityId: actor.facilityId });
-  return { card, view: { ...cardView(card), memberId: decryptCardValue(card.memberIdCipher, card.keyVersion), policyNumber: card.policyCipher ? decryptCardValue(card.policyCipher, card.keyVersion) : null } };
+  return { card, view: { ...cardView(card), memberId: decryptCardValue(card.memberIdCipher, card.keyVersion, process.env, fieldAad("InsuranceCard", "memberIdCipher", card.id)), policyNumber: card.policyCipher ? decryptCardValue(card.policyCipher, card.keyVersion, process.env, fieldAad("InsuranceCard", "policyCipher", card.id)) : null } };
 }

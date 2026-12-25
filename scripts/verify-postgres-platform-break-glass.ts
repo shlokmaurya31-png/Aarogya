@@ -8,6 +8,7 @@
  *       (PLATFORM_BREAK_GLASS), in the patient's own access log (break-glass), and in the hospital admin's report
  *   G4  another team member can't use the grant; once it expires, the requester can't either
  *   G5  every step (request, approve, read) is in the platform audit log
+ *   G6  a single owner with a passkey enrolled must also give it, bound to this patient and duration (code + 1-hour wait)
  *
  * Usage: through `npm run verify:all`.
  */
@@ -90,6 +91,41 @@ async function main() {
   // ── G5 ──
   const actions = (await prisma.platformAuditLog.findMany({ where: { targetType: "PlatformBreakGlass", at: { gte: t0 } }, select: { action: true } })).map((a) => a.action);
   report("G5: request, approval and read are each in the platform audit log", ["breakGlass.request", "breakGlass.approve", "breakGlass.read"].every((a) => actions.includes(a)), actions.join(","));
+
+  // ── G6 ── a single owner with a passkey enrolled: the passkey step is required, bound to this patient and duration
+  {
+    const { requestBreakGlass, breakGlassStepUp, SINGLE_OWNER_WAIT_MS } = await import("../src/lib/platform/breakGlass");
+    const { registrationOptions, finishRegistration, stepUpOptions } = await import("../src/lib/platform/passkeys");
+    const { authenticator } = await import("./lib/softAuthenticator");
+    process.env.ADMIN_HOST = "console.localhost";
+    const RP = { rpId: "console.localhost", origin: "http://console.localhost" };
+    const live = await prisma.platformMember.findMany({ where: { removedAt: null }, select: { id: true } });
+    await prisma.platformMember.updateMany({ where: { id: { in: live.map((m) => m.id) } }, data: { removedAt: new Date() } }); // one owner, nobody else
+    const solo = await prisma.user.create({ data: { email: `bg-solo-${tag}@verify.aarogya`, passwordHash: await hashPassword(PW), role: "AAROGYA_ADMIN", displayName: "Break-glass solo" } });
+    const secret = base32Decode((await beginTotpEnrolment(solo.id)).secret);
+    await confirmTotpEnrolment(solo.id, hotp(secret, stepAt(Date.now())));
+    const soloMember = await prisma.platformMember.create({ data: { userId: solo.id, role: "PLATFORM_OWNER" } });
+    const actor = { userId: solo.id, role: "PLATFORM_OWNER" as const, memberId: soloMember.id, email: solo.email, displayName: solo.displayName };
+    const code = async () => { await prisma.user.update({ where: { id: solo.id }, data: { mfaLastStep: null } }); return hotp(secret, stepAt(Date.now())); };
+    const refused = async (p: Promise<unknown>) => { try { await p; return null; } catch (e) { return (e as { code?: string }).code ?? "ERR"; } };
+    const key = authenticator(-7);
+    const o = await registrationOptions(actor, await code());
+    await finishRegistration(actor, { challengeId: o.challengeId, name: "Gate key", ...key.create(Buffer.from(o.publicKey.challenge, "base64url"), RP.origin, RP.rpId) });
+    const assertion = async (body: { patientId: string; durationMinutes: number }, counter: number) => {
+      const su = breakGlassStepUp(body); const so = await stepUpOptions(actor, su.kind, su.params); key.setCounter(counter);
+      return { challengeId: so.challengeId, credentialId: key.credentialId.toString("base64url"), ...key.get(Buffer.from(so.publicKey.challenge, "base64url"), RP.origin, RP.rpId) };
+    };
+    const reason = "Gate: a safety emergency needs this one chart now";
+    const noKey = await refused(requestBreakGlass(actor, { patientId, reason, code: await code(), durationMinutes: 30 }));
+    const otherDuration = await refused(requestBreakGlass(actor, { patientId, reason, code: await code(), durationMinutes: 30, passkey: await assertion({ patientId, durationMinutes: 240 }, 1) }));
+    const ok = await requestBreakGlass(actor, { patientId, reason, code: await code(), durationMinutes: 30, passkey: await assertion({ patientId, durationMinutes: 30 }, 2) });
+    const row = await prisma.platformBreakGlass.findUniqueOrThrow({ where: { id: (ok as { id: string }).id } });
+    const inAnHour = !!row.activatesAt && Math.abs(row.activatesAt.getTime() - Date.now() - SINGLE_OWNER_WAIT_MS) < 60_000;
+    report("G6: a single owner with a passkey: refused without it, refused with one bound to another duration; with it and a code, opens in 1 hour",
+      noKey === "PASSKEY_REQUIRED" && otherDuration === "PASSKEY_FAILED" && row.mode === "SINGLE_OWNER" && inAnHour,
+      `no passkey ${noKey}, other binding ${otherDuration}, mode ${row.mode}, opens in 1 h ${inAnHour}`);
+    await prisma.platformMember.updateMany({ where: { userId: solo.id }, data: { removedAt: new Date() } });
+  }
 
   for (const u of [owner, second, third]) await prisma.platformMember.updateMany({ where: { userId: u.id }, data: { removedAt: new Date() } });
   await prisma.$disconnect();

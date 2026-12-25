@@ -3,7 +3,8 @@ import { ConsoleError, requireConsole } from "@/lib/platform/access";
 import { rateLimit } from "@/lib/auth/rateLimit";
 import { recordExport } from "@/lib/platform/console2";
 import { parseFilters, parseRange } from "@/lib/platform/metrics/query";
-import { EXPORTABLE, exportRows, toCsv, type ExportView } from "@/lib/platform/metrics/screens";
+import { EXPORT_CAPABILITY, EXPORTABLE, exportRows, toCsv, type ExportView } from "@/lib/platform/metrics/screens";
+import { may } from "@/lib/platform/capabilities";
 
 /**
  * Console 2 (§12) — POST { view, query, reason }: the view's data as CSV: aggregates only, suppressed (the same
@@ -16,6 +17,8 @@ export async function POST(req: NextRequest) {
     if (!limit.allowed) return NextResponse.json({ error: "Too many exports." }, { status: 429 });
     const b = ((await req.json().catch(() => null)) ?? {}) as { view?: string; query?: string; reason?: unknown };
     if (!b.view || !(EXPORTABLE as readonly string[]).includes(b.view)) return NextResponse.json({ error: "Unknown view." }, { status: 400 });
+    const needs = EXPORT_CAPABILITY[b.view as ExportView];
+    if (needs && !may(actor.role, needs)) return NextResponse.json({ error: "Your console role can't export this.", code: "ROLE" }, { status: 403 });
     const q = Object.fromEntries(new URLSearchParams(typeof b.query === "string" ? b.query.slice(0, 500) : ""));
     const rows = await exportRows(b.view as ExportView, parseRange(q), parseFilters(q));
     await recordExport(actor, b.view, b.reason, rows.length - 1);

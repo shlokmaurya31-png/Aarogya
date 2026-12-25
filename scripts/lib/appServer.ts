@@ -110,8 +110,9 @@ export async function currentTestCode(email: string): Promise<string> {
   const { prisma } = await import("../../src/lib/db");
   const { hotp, stepAt } = await import("../../src/lib/auth/totp");
   const { openMfaSecret } = await import("../../src/lib/auth/mfaKeys");
+  const { fieldAad } = await import("../../src/lib/crypto/field");
   const u = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, mfaTotpSecret: true, mfaTotpKeyVersion: true } });
   if (!u.mfaTotpSecret) throw new Error(`${email} has no authenticator`);
   await prisma.user.update({ where: { id: u.id }, data: { mfaLastStep: null } });
-  return hotp(openMfaSecret(u.mfaTotpSecret, u.mfaTotpKeyVersion), stepAt(Date.now()));
+  return hotp(openMfaSecret(u.mfaTotpSecret, u.mfaTotpKeyVersion, process.env, fieldAad("User", "mfaTotp", u.id)), stepAt(Date.now()));
 }

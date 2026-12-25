@@ -15,6 +15,8 @@ vi.mock("./access", () => ({ ConsoleError: class extends Error { constructor(pub
 vi.mock("./audit", () => ({ writeAuditRow: async () => "audit1", consoleEvent: () => ({ aggregateId: "a", payload: {} }) }));
 vi.mock("@/lib/events/emit", () => ({ emitDomainEvent: async () => undefined }));
 vi.mock("@/lib/auth/totp", () => ({ verifyTotp: async () => codeOk }));
+let passkeyEnrolled = false;
+vi.mock("./passkeys", () => ({ hasPasskey: async () => passkeyEnrolled, verifyStepUp: async (_a: unknown, _k: string, _p: unknown, assertion: unknown) => { if (!assertion) throw Object.assign(new Error("PASSKEY_REQUIRED"), { code: "PASSKEY_REQUIRED" }); return "cred"; } }));
 vi.mock("@/lib/email/send", () => ({ sendEmail: async (m: { to: string }) => { mails.push(m); return { delivered: true }; } }));
 vi.mock("@/lib/audit/recordAccess", () => ({ recordStaffAccess: async () => undefined }));
 vi.mock("@/lib/hospital/platformBreakGlassRead", () => ({ patientFacility: async () => "fac-1", breakGlassChart: async () => ({ patient: { id: "p1" } }) }));
@@ -27,6 +29,12 @@ describe("single-owner break-glass", () => {
     codeOk = false;
     const { requestBreakGlass } = await import("./breakGlass");
     await expect(requestBreakGlass(owner, { patientId: "p1", reason: "A long enough reason for the request" })).rejects.toThrow(/code/i);
+  });
+  it("with a passkey enrolled, needs it too (command centre single-owner mode)", async () => {
+    codeOk = true; passkeyEnrolled = true;
+    const { requestBreakGlass } = await import("./breakGlass");
+    await expect(requestBreakGlass(owner, { patientId: "p1", reason: "A long enough reason for the request", code: "123456" })).rejects.toThrow(/PASSKEY_REQUIRED/);
+    passkeyEnrolled = false;
   });
   it("opens only after a 1-hour wait, with an email to the owner; no read before", async () => {
     const { requestBreakGlass, readBreakGlassChart, SINGLE_OWNER_WAIT_MS } = await import("./breakGlass");

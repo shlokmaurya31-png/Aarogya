@@ -2,6 +2,9 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { openMfaSecret, sealMfaSecret } from "./mfaKeys";
 import { prisma } from "@/lib/db";
 import { recordAuditEvent } from "./audit";
+import { fieldAad } from "@/lib/crypto/field";
+/** Security wave 2: the authenticator secret is bound to its account (pending and live share one logical field). */
+export const totpAad = (userId: string) => fieldAad("User", "mfaTotp", userId);
 import { notifyCredentialChange } from "./credentialNotice";
 
 /**
@@ -65,7 +68,7 @@ export async function beginTotpEnrolment(userId: string): Promise<{ secret: stri
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, mfaEnabledAt: true } });
   if (user.mfaEnabledAt) throw new TotpError("ALREADY_ENABLED");
   const raw = randomBytes(20);
-  const sealed = sealMfaSecret(raw);
+  const sealed = sealMfaSecret(raw, process.env, totpAad(userId));
   await prisma.user.update({ where: { id: userId }, data: { mfaTotpPending: sealed.sealed, mfaTotpPendingKeyVersion: sealed.version } });
   const secret = base32Encode(raw);
   return { secret, otpauthUri: `otpauth://totp/Aarogya:${encodeURIComponent(user.email)}?secret=${secret}&issuer=Aarogya&algorithm=SHA1&digits=6&period=30` };
@@ -76,7 +79,7 @@ export async function confirmTotpEnrolment(userId: string, code: string): Promis
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { mfaTotpPending: true, mfaTotpPendingKeyVersion: true, mfaEnabledAt: true } });
   if (user.mfaEnabledAt) throw new TotpError("ALREADY_ENABLED");
   if (!user.mfaTotpPending) throw new TotpError("NO_PENDING");
-  const step = matchStep(openMfaSecret(user.mfaTotpPending, user.mfaTotpPendingKeyVersion), code);
+  const step = matchStep(openMfaSecret(user.mfaTotpPending, user.mfaTotpPendingKeyVersion, process.env, totpAad(userId)), code);
   if (step === null) { await recordAuditEvent("security.mfa.failed", userId, { during: "enrolment" }); throw new TotpError("INVALID_CODE"); }
   await prisma.user.update({ where: { id: userId }, data: { mfaTotpSecret: user.mfaTotpPending, mfaTotpKeyVersion: user.mfaTotpPendingKeyVersion, mfaTotpPending: null, mfaTotpPendingKeyVersion: null, mfaEnabledAt: new Date(), mfaLastStep: step } });
   await recordAuditEvent("security.mfa.enabled", userId, { factor: "TOTP" });
@@ -87,7 +90,10 @@ export async function confirmTotpEnrolment(userId: string, code: string): Promis
 export async function verifyTotp(userId: string, code: string): Promise<boolean> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { mfaTotpSecret: true, mfaTotpKeyVersion: true, mfaEnabledAt: true, mfaLastStep: true } });
   if (!user?.mfaEnabledAt || !user.mfaTotpSecret) return false;
-  const step = matchStep(openMfaSecret(user.mfaTotpSecret, user.mfaTotpKeyVersion), code);
+  // Security wave 2: a secret that won't open for this account (e.g. copied from another row) is a wrong code, never a crash.
+  let secret: Buffer | null = null;
+  try { secret = openMfaSecret(user.mfaTotpSecret, user.mfaTotpKeyVersion, process.env, totpAad(userId)); } catch { secret = null; }
+  const step = secret ? matchStep(secret, code) : null;
   if (step === null || (user.mfaLastStep !== null && step <= user.mfaLastStep)) {
     await recordAuditEvent("security.mfa.failed", userId, { during: "sign-in", replay: step !== null });
     return false;

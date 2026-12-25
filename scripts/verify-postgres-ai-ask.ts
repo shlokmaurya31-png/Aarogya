@@ -25,6 +25,7 @@
  * Usage: DATABASE_URL=postgresql://... npx tsx scripts/verify-postgres-ai-ask.ts [--no-build]
  */
 import "./lib/gateBootstrap";
+import { fieldAad } from "../src/lib/crypto/field";
 import { enableAiLanguagesForTests } from "./lib/aiLanguages";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../src/lib/db";
@@ -157,7 +158,7 @@ async function main() {
   const row = await prisma.aiInteraction.findUniqueOrThrow({ where: { id: qa.meta.interactionId } });
   report("The interaction: metadata (mode, path ids, scores, cited ⊆ retrieved, model, space), staff text encrypted for at most 90 days",
     row.outcome === "ANSWERED" && row.mode === "CHART_QA" && row.facilityId === PUNE && row.citedChunkIds.every((id) => row.retrievedChunkIds.includes(id)) && row.model === "mock-record-1" && !!row.embeddingModel
-      && row.textScope === "STAFF_SAFETY" && !!row.questionCiphertext && !row.questionCiphertext.includes("hemoglobin") && decryptText(row.questionCiphertext, row.keyVersion!) === MODEL_Q
+      && row.textScope === "STAFF_SAFETY" && !!row.questionCiphertext && !row.questionCiphertext.includes("hemoglobin") && decryptText(row.questionCiphertext, row.keyVersion!, process.env, fieldAad("AiInteraction", "questionCiphertext", row.id)) === MODEL_Q
       && row.textExpiresAt!.getTime() - row.createdAt.getTime() <= 90 * 86_400_000);
 
   // RAG Phase 4, Tier 0: the same lookup, answered by its reader's fact, with no provider call.
@@ -257,7 +258,7 @@ async function main() {
     report("K5: stored only where the question's text is (encrypted with it), and nowhere else on the row",
       // Every field but the two ciphertexts, except the timestamps: a Date can't hold the context, and its milliseconds
       // ("…:59.123Z") contain "9.1" by chance (a false failure seen once, RAG Phase 6a).
-      !!c.questionCiphertext && decryptText(c.questionCiphertext, c.keyVersion!).includes("9.1 g/dL")
+      !!c.questionCiphertext && decryptText(c.questionCiphertext, c.keyVersion!, process.env, fieldAad("AiInteraction", "questionCiphertext", c.id)).includes("9.1 g/dL")
         && !JSON.stringify(Object.fromEntries(Object.entries({ ...c, questionCiphertext: null, answerCiphertext: null }).filter(([, v]) => !(v instanceof Date)))).includes("9.1"));
     // A number only in the context fails validation.
     setRecordAnswerProviderForTest(liar([{ text: "Her hemoglobin was 9.1 g/dL.", citations: [1], kind: "FACT" }]));

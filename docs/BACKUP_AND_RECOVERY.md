@@ -75,10 +75,10 @@ No backup contains these. Each lives in the deployment's environment (Vercel pro
 
 Restoring a backup brings back the rows of accounts that were closed and erased after it was taken; the nightly storage copy (§3) can bring back their files too. Erasure must win over the restore:
 
-1. **Before restoring**, from the live database (it still knows every erasure): `npm run erasure:export > erasure-ledger.json`. The file holds internal person ids, times and object counts only. If the live database is gone, use the most recent export (export it after every erasure batch; see the pre-launch checklist).
+1. **Before restoring**, from the live database (it still knows every erasure): `npm run erasure:export > erasure-ledger.json`. The file holds no personal data: per erasure a keyed reference (an HMAC of the internal id, keyed from `AUTH_SECRET`), the kind, the time and the object count; the replay finds each person again by computing the same reference. If the live database is gone, use the most recent export: export it after every erasure batch and keep it outside the database (pre-launch item 42).
 2. Restore the database (and storage, if needed).
 3. **Before the restored database serves traffic**: `npm run erasure:replay erasure-ledger.json`. Every person in the ledger who is back un-erased is closed and purged again now (their stored objects are queued for deletion and deleted, with retries and an alert if the store refuses them); the run is audited (`person.erasure.replayed`).
-4. Check: `SELECT count(*) FROM "Person" WHERE id IN (…ledger ids…) AND "purgedAt" IS NULL` returns 0. Delete the export file.
+4. Check: run the replay a second time; it reports `replayed: 0` (everyone in the export is already erased). The gate `verify-postgres-erasure-restore` does this whole sequence against a real `pg_dump`/`pg_restore` on every run.
 
 Stored objects an erasure removes are never dropped silently: they wait in `PendingObjectDeletion` until the store confirms, retried by the tick (1, 2, 4 … minutes, at most a day), and the fifth failure raises an audited alert (`storage.deletionFailing`).
 

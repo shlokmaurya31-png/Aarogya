@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.13.0"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "node scripts/require-node.mjs && prisma generate && next build",
     "postinstall": "prisma generate",
     "start": "next start",
     "db:up": "docker compose up -d --wait db",
@@ -16,14 +16,14 @@
     "db:psql": "docker compose exec db psql -U aarogya -d aarogya",
     "db:fresh": "prisma migrate reset --force --skip-seed && npm run db:seed",
     "setup": "npm ci && node scripts/setup-env.mjs && npm run db:up && npm run db:fresh",
-    "lint": "eslint",
+    "lint": "node scripts/require-node.mjs && eslint",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
-    "test": "vitest run",
-    "verify:all": "tsx scripts/verify-all.ts",
-    "verify:isolated": "tsx scripts/verify-all.ts --fresh-each",
+    "test": "node scripts/require-node.mjs && vitest run",
+    "verify:all": "node scripts/require-node.mjs && tsx scripts/verify-all.ts",
+    "verify:isolated": "node scripts/require-node.mjs && tsx scripts/verify-all.ts --fresh-each",
     "docs:events": "tsx scripts/generate-event-catalogue.ts",
     "docs:notification-review": "tsx scripts/notification-review.ts",
     "identity:migrate": "tsx scripts/identity-migrate.ts",
@@ -35,6 +35,9 @@
     "staging:seed": "tsx scripts/staging.ts seed",
     "staging:check": "tsx scripts/staging.ts check",
     "erasure:export": "tsx scripts/erasure-ledger.ts export",
+    "crypto:rebind": "tsx scripts/crypto-rebind.ts",
+    "keys:rotate:check": "tsx scripts/keys-rotate-check.ts",
+    "crypto:rebind:check": "tsx scripts/crypto-rebind.ts --check",
     "erasure:replay": "tsx scripts/erasure-ledger.ts replay",
     "staging:document": "tsx scripts/staging.ts document",
     "storage:init": "tsx scripts/storage.ts init",
@@ -55,14 +58,15 @@
     "bench:rag:tokens": "tsx scripts/bench-rag-tokens.ts",
     "security:audit": "tsx scripts/check-npm-audit.ts",
     "security:secrets": "tsx scripts/scan-secrets.ts",
-    "e2e:smoke": "tsx scripts/e2e-smoke.ts",
-    "e2e": "tsx scripts/e2e-smoke.ts",
+    "e2e:smoke": "node scripts/require-node.mjs && tsx scripts/e2e-smoke.ts",
+    "e2e": "node scripts/require-node.mjs && tsx scripts/e2e-smoke.ts",
     "perf:seed": "tsx scripts/perf-gate.ts --fresh --seed-only",
     "perf:gate": "tsx scripts/perf-gate.ts",
     "perf:load": "tsx scripts/perf-load.ts",
     "zap:baseline": "tsx scripts/zap-baseline.ts",
     "perf:mobile": "tsx scripts/e2e-smoke.ts --config=playwright.mobile.config.ts",
-    "platform:bootstrap-owner": "tsx scripts/platform-bootstrap-owner.ts"
+    "platform:bootstrap-owner": "tsx scripts/platform-bootstrap-owner.ts",
+    "console:ci-import": "tsx scripts/console-ci-import.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -114,5 +118,10 @@
     "tsx": "^4.23.13",
     "typescript": "^5",
     "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "domutils": "^4.1.2",
+    "effect": "^3.22.6",
+    "tar": "^8.1.3"
   }
 }

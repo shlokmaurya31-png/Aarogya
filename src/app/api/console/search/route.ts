@@ -2,17 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ConsoleError, requireConsole } from "@/lib/platform/access";
 import { rateLimit } from "@/lib/auth/rateLimit";
+import { ALL_SCREENS } from "@/lib/platform/nav";
+import { TEMPLATES } from "@/lib/platform/reports/templates";
 
 /**
  * Console 2 (§12) — GET ?q=: global search across hospitals, facilities, doctors (professional details), platform
  * staff, settings and screens. NEVER patients: the patient support lookup stays separate (exact id or full phone).
  */
-const SCREENS: [string, string][] = [
-  ["Overview", "/console"], ["Pipeline", "/console/pipeline"], ["Hospitals", "/console/hospitals"], ["Growth and patients", "/console/growth"], ["Doctors", "/console/doctors"],
-  ["Records pipeline", "/console/records"], ["AI and quality", "/console/ai"], ["Launch readiness", "/console/launch"], ["Infrastructure and cost", "/console/infra"],
-  ["Support", "/console/support"], ["Communications", "/console/comms"], ["Team", "/console/team"], ["Releases and flags", "/console/flags"], ["Switches and settings", "/console/switches"],
-  ["Security", "/console/security"], ["Compliance", "/console/compliance"], ["Incidents", "/console/incidents"], ["System health", "/console/health"], ["Approvals", "/console/approvals"],
-];
+// Command centre §17.4: every screen from the one navigation list (with its keywords).
+const SCREENS = ALL_SCREENS;
 
 export async function GET(req: NextRequest) {
   try {
@@ -30,8 +28,11 @@ export async function GET(req: NextRequest) {
       prisma.platformLead.findMany({ where: { name: like }, take: 8, select: { id: true, name: true, stage: true } }),
     ]);
     const results = [
-      ...SCREENS.filter(([t]) => t.toLowerCase().includes(q.toLowerCase())).map(([title, href]) => ({ kind: "screen", title, href })),
+      ...SCREENS.filter((s) => `${s.label} ${s.area} ${s.keywords ?? ""}`.toLowerCase().includes(q.toLowerCase())).map((s) => ({ kind: "screen", title: s.label, href: s.href })),
       ...orgs.map((o) => ({ kind: "hospital", title: o.name, href: `/console/hospitals/${o.id}` })),
+      ...orgs.map((o) => ({ kind: "operations", title: `${o.name}: operations`, href: `/console/operations/${o.id}` })),
+      // Command centre §17.4: report templates (generate) and the archive's reports.
+      ...Object.entries(TEMPLATES).filter(([, t]) => t.title.toLowerCase().includes(q.toLowerCase())).map(([id, t]) => ({ kind: "report", title: `${t.title} (generate)`, href: `/console/reports?generate=${id}` })),
       ...facilities.map((f) => ({ kind: "facility", title: f.name, href: `/console/hospitals/${f.organizationId}` })),
       ...leads.map((l) => ({ kind: "pipeline", title: `${l.name} (${l.stage.toLowerCase()})`, href: `/console/pipeline#${l.id}` })),
       ...doctors.map((d) => ({ kind: "doctor", title: `${d.displayName} (${d.verificationStatus.toLowerCase()})`, href: `/console/doctors?doctor=${d.id}` })),

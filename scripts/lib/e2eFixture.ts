@@ -28,6 +28,9 @@ import { appNow } from "../../src/lib/time/clock";
 import { hashPassword } from "../../src/lib/auth/password";
 import { registerPatientAccount } from "../../src/lib/patient/selfRegistration";
 import { dispatchPendingDomainEvents } from "../../src/lib/events/dispatcher";
+import { setUpClinic } from "../../src/lib/clinic/setup";
+import { registerWalkIn } from "../../src/lib/clinic/queue";
+import { clinicCtx, clinicDoctor, platformVerifier, setupBody } from "./clinicFixture";
 import { registerAllConsumers } from "../../src/lib/runner/consumers";
 import { emitFacilityEvent } from "../../src/lib/events/facilityEvent";
 import { recordAllergy } from "../../src/lib/hospital/clinicalRecords";
@@ -58,6 +61,8 @@ export interface E2eFixture {
   console2: { owner: ConsoleLogin; admin: ConsoleLogin; viewer: ConsoleLogin };
   /** Console 3's phone-width journey: an owner of its own (sign-in allows 5 authenticator codes per account in 15 minutes). */
   console3: { owner: ConsoleLogin };
+  /** Command centre's journeys: an owner and a viewer of their own. */
+  commandCentre: { owner: ConsoleLogin; viewer: ConsoleLogin };
   /** Week 5c: the facility admin (the desk), the visit to check in for, the gateway's secret reference. */
   desk: { email: string };
   /** Security wave 1: authenticator secrets (base32) of accounts that must enrol before their first session, by email. */
@@ -83,6 +88,8 @@ export interface E2eFixture {
   patientUpload: { title: string };
   parent: { name: string; personId: string };
   knowledge: { clinical: string; formulary: string; billing: string; allStaff: string; critical: string };
+  /** Clinic first: a verified doctor with no clinic yet (sets one up in the journey); a solo doctor at two clinics. */
+  clinic: { doctor: { email: string }; solo: { email: string; clinicOne: string; clinicTwo: string; patientOne: string; patientTwo: string } };
 }
 
 async function drain() {
@@ -273,23 +280,36 @@ export async function buildE2eFixture(outDir: string): Promise<E2eFixture> {
   const consoleLogins = { owner: await consoleLogin("owner", "PLATFORM_OWNER"), admin: await consoleLogin("admin", "PLATFORM_ADMIN"), support: await consoleLogin("support", "PLATFORM_SUPPORT"), viewer: await consoleLogin("viewer", "PLATFORM_VIEWER") };
   const console2Logins = { owner: await consoleLogin("c2-owner", "PLATFORM_OWNER"), admin: await consoleLogin("c2-admin", "PLATFORM_ADMIN"), viewer: await consoleLogin("c2-viewer", "PLATFORM_VIEWER") };
   const console3Logins = { owner: await consoleLogin("c3-owner", "PLATFORM_OWNER") };
+  // Command centre: an owner and a viewer of their own (each sign-in spends authenticator codes per account).
+  const commandCentreLogins = { owner: await consoleLogin("cc-owner", "PLATFORM_OWNER"), viewer: await consoleLogin("cc-viewer", "PLATFORM_VIEWER") };
   const pendName = `Dr. Pending ${tag}`;
   const pendUser = await prisma.user.create({ data: { email: `e2e-pending-doctor-${tag}@verify.aarogya`, passwordHash: hash, role: "DOCTOR", displayName: pendName } });
   await registerDoctor(pendUser.id, { registrationNumber: `PEND${tag}`.toUpperCase(), stateCouncil: "MMC", registrationYear: 2012, specialties: ["GENERAL_MEDICINE"], languages: ["en"] });
   await submitVerification(pendUser.id, [{ bytes: Buffer.from("%PDF-1.4\n%%EOF\n"), contentType: "application/pdf", originalName: "registration.pdf" }]);
+
+  // Clinic first: a verified doctor with no clinic, and a solo doctor at two clinics with a waiting patient in each.
+  const clinicVerifier = await platformVerifier();
+  const clinicDoc = await clinicDoctor(clinicVerifier, { passwordHash: hash, name: `Dr. Clinic ${tag}` });
+  const solo = await clinicDoctor(clinicVerifier, { passwordHash: hash, name: `Dr. Solo ${tag}` });
+  const clinicOne = (await setUpClinic(solo.userId, setupBody(`Solo One ${tag}`))).facilityId;
+  const clinicTwo = (await setUpClinic(solo.userId, setupBody(`Solo Two ${tag}`))).facilityId;
+  const [patientOne, patientTwo] = [`Clinic One Patient ${tag}`, `Clinic Two Patient ${tag}`];
+  await registerWalkIn(await clinicCtx(solo.userId, clinicOne), { fullName: patientOne, sex: "FEMALE", ageYears: 41, phone: "9822200001" });
+  await registerWalkIn(await clinicCtx(solo.userId, clinicTwo), { fullName: patientTwo, sex: "MALE", ageYears: 52, phone: "9822200002" });
 
   mkdirSync(outDir, { recursive: true });
   const samplePdf = path.join(outDir, "sample-report.pdf");
   writeFileSync(samplePdf, await fixturePdf(fixtureById("lab-en-cbc")!));
   const fixture: E2eFixture = {
     tag, password, patient: { email, patientId, name, verifiedPhone }, doctor: { email: doctorUser.email, name: doctorName }, networkDoctor: { email: netUser.email, name: netName },
-    console: { ...consoleLogins, pendingDoctor: pendName, hospitalAdminEmail: adminUser.email }, console2: console2Logins, console3: console3Logins,
+    console: { ...consoleLogins, pendingDoctor: pendName, hospitalAdminEmail: adminUser.email }, console2: console2Logins, console3: console3Logins, commandCentre: commandCentreLogins,
     desk: { email: adminUser.email }, mfa: { [adminUser.email]: adminTotp.secret }, appointmentId: appointment.id, gatewaySecretRef: E2E_GATEWAY_REF,
     labTech: { email: labUser.email }, nurse: { email: nurseUser.email, name: nurseUser.displayName }, pharmacist: { email: pharmacistUser.email }, frontDesk: { email: frontDeskUser.email }, superintendent: { email: superintendentUser.email },
     shareId: redeemed.id, samplePdf, sampleTitle: `Blood count ${tag}`,
     importReview: { renamedFrom: `Imported Person ${tag}`, renamedTo: reviewNames[0], phoneChanged: reviewNames[1] },
     billing: { email: billingUser.email }, radiologyTech: { email: radiologyUser.email }, knowledge,
     patientUpload: { title: uploadTitle }, parent: { name: parentName, personId: parentPersonId },
+    clinic: { doctor: { email: clinicDoc.email }, solo: { email: solo.email, clinicOne, clinicTwo, patientOne, patientTwo } },
   };
   writeFileSync(path.join(outDir, "fixture.json"), JSON.stringify(fixture, null, 2));
   return fixture;

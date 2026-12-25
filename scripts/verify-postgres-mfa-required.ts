@@ -9,7 +9,7 @@
  *   M3  the enrolment step: the setup key once, the first code turns the app on and signs in; next time the code is asked
  *   M4  the enrolment note opens nothing else (not a session, not the code step)
  *   M6  a right code clears the account's code-attempt count; wrong codes are still limited (5 in 15 minutes)
- *   M5  the offered roles (nurse, front desk, lab, patient), whatever their dates: sign in without one
+ *   M5  the offered roles (patient, student; security wave 2: every record-reading role is required): sign in without one
  *
  * Usage: through `npm run verify:all`.
  */
@@ -55,7 +55,7 @@ async function main() {
         if (!(s.status === 403 && s.body.code === "MFA_ENROLMENT_REQUIRED" && !(await signedIn(s.cookie)))) m1.push(`${role} (no window): ${s.status} ${s.body.code ?? ""}`);
       } else if (!(s.status === 200 && (await signedIn(s.cookie)) && since && Math.abs(due - since.getTime() - 14 * day) < 1000)) m1.push(`${role}: ${s.status}, due ${s.body.mfaEnrolmentDueBy ?? "—"}`);
     }
-    report(`M1: each required role (${required.join(", ")}), not enrolled: a session and 14 days to enrol, except AAROGYA_ADMIN and HOSPITAL_ADMIN, which get only the enrolment step`, m1.length === 0 && required.length === 6 && MFA_NO_GRACE_ROLES.size === 2, m1.join("; ") || `${required.length} roles`);
+    report(`M1: each required role (${required.join(", ")}), not enrolled: a session and 14 days to enrol, except AAROGYA_ADMIN and HOSPITAL_ADMIN, which get only the enrolment step`, m1.length === 0 && JSON.stringify([...required].sort()) === JSON.stringify(["AAROGYA_ADMIN", "BILLING_STAFF", "DOCTOR", "FRONT_DESK", "HOSPITAL_ADMIN", "LAB_TECHNICIAN", "MEDICAL_SUPERINTENDENT", "NURSE", "PHARMACIST", "QUALITY_LEAD", "RADIOLOGY_TECH"]) && MFA_NO_GRACE_ROLES.size === 2, m1.join("; ") || `${required.length} roles`);
 
     // ── M2 ──
     const doc = users.DOCTOR;
@@ -106,7 +106,8 @@ async function main() {
       `wrong ${wrongs.join(",")}, right ${right}, then ${after.join(",")}`);
 
     // ── M5 ──
-    const offered: Role[] = ["NURSE", "FRONT_DESK", "LAB_TECHNICIAN", "PATIENT"];
+    // Security wave 2: every role that reads records must have a second factor; only patients and students are offered one.
+    const offered: Role[] = ["PATIENT", "STUDENT"];
     const m5: string[] = [];
     for (const role of offered) {
       const u = await make(role, 5);
@@ -114,7 +115,7 @@ async function main() {
       const s = await signIn(u.email);
       if (!(s.status === 200 && !s.body.mfaEnrolmentDueBy && (await signedIn(s.cookie)))) m5.push(`${role}: ${s.status}`);
     }
-    report("M5: the offered roles (nurse, front desk, lab, patient) sign in without an authenticator, whatever the dates", m5.length === 0 && !offered.some((r) => MFA_REQUIRED_ROLES.has(r)), m5.join("; ") || `${offered.length} roles`);
+    report("M5: the offered roles (patient, student) sign in without an authenticator, whatever the dates", m5.length === 0 && !offered.some((r) => MFA_REQUIRED_ROLES.has(r)), m5.join("; ") || `${offered.length} roles`);
   } finally { child.kill(); }
   await prisma.$disconnect();
   console.log(`\n${pass} passed, ${fail} failed.`);

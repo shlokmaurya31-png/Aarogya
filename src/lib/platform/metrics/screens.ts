@@ -1,3 +1,4 @@
+import { CC_EXPORTS, ccExportRows } from "./exportsCc";
 import { prisma } from "@/lib/db";
 import { breakdown, breakdownKeyed, cohortTable, freshness, series, snapshotRows, snapshotRowsRange, total, type Filters, type Range } from "./query";
 import { suppressBreakdown } from "./suppress";
@@ -57,7 +58,18 @@ export async function doctorsData(r: Range, f: Filters) {
     bookings: await series("activity", r, f, { kind: "bookings" }), noShows: await total("activity", r, f, { kind: "noShows" }), bookingsTotal: await total("activity", r, f, { kind: "bookings" }),
     noResultBySpecialty: await breakdown("directory.noResult", "specialty", r, f), noResultByCity: await breakdown("directory.noResult", "city", r, f),
     topGaps: await breakdownKeyed("directory.noResult", (d) => `${d.specialty ?? "any"} · ${d.language ?? "any"}`, r, f),
+    // Clinic first: providers by kind and the clinics' activity, aggregates only ("<5" suppressed like every breakdown).
+    providersByKind: await breakdown("providers.byKind", "kind", r),
+    clinicsByState: await clinicsByState(r),
+    clinicActivity: await breakdown("clinics.activity", "kind", r),
+    // Labs: the same, as counts only.
+    labActivity: await breakdown("labs.activity", "kind", r),
   };
+}
+
+async function clinicsByState(r: Range) {
+  const b = await breakdownKeyed("providers.byKind", (d) => (d.kind === "CLINIC" ? d.state ?? "unknown" : ""), r);
+  return { ...b, cells: b.cells.filter((c) => c.key !== "") };
 }
 
 export async function recordsData(r: Range, f: Filters) {
@@ -120,11 +132,15 @@ export async function hospitalMetrics(organizationId: string, r: Range) {
   return { activity, activitySeries: await series("activity", r, f, { kind: "opdVisits" }), ai: await total("ai.requests", r, f), aiByMode: await breakdown("ai.requests", "mode", r, f), aiByFacility: await breakdown("ai.requests", "facilityId", r, f) };
 }
 
-export const EXPORTABLE = ["overview", "growth", "doctors", "records", "ai"] as const;
+export const EXPORTABLE = ["overview", "growth", "doctors", "records", "ai", ...CC_EXPORTS, "revenue"] as const;
+/** Security wave 2: exports that need a capability beyond VIEW. */
+export const EXPORT_CAPABILITY: Partial<Record<(typeof EXPORTABLE)[number], "REVENUE">> = { revenue: "REVENUE" };
 export type ExportView = (typeof EXPORTABLE)[number];
 
 /** CSV rows for a view: every breakdown and series flattened (already suppressed). */
 export async function exportRows(view: ExportView, r: Range, f: Filters): Promise<string[][]> {
+  if (view === "revenue") return (await import("../revenue")).revenueCsvRows(r, f);
+  if ((CC_EXPORTS as readonly string[]).includes(view)) return ccExportRows(view as (typeof CC_EXPORTS)[number], r, f);
   const data = view === "overview" ? await overviewData(r, f) : view === "growth" ? await growthData(r, f) : view === "doctors" ? await doctorsData(r, f) : view === "records" ? await recordsData(r, f) : await aiData(r, f);
   const out: string[][] = [["section", "key", "value", "sum"]];
   const walk = (prefix: string, v: unknown) => {

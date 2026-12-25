@@ -20,6 +20,8 @@ Related: [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) (restores), [MONITORIN
 4. **Check** (5 minutes): the console's System health page (outbox backlog and its oldest waiting event, dead letters, lanes); Vercel's observability for error rate and latency; one synthetic sign-in on the hospital portal and the patient portal.
 5. Record the release in the console (Incidents → note, or the release log) with the commit.
 
+The first deploy to a new environment has its own steps, in order: §14.
+
 ## 3. Roll back
 
 **The app** (most problems): Vercel → Deployments → the previous production deployment → Promote (instant rollback). Because migrations are additive, the previous app runs on the newer schema.
@@ -47,9 +49,19 @@ General: add the new value in Vercel (Production and Preview), redeploy, confirm
 
 ### `AUTH_SECRET`
 
-`AUTH_SECRET` signs sessions and password-reset links. Rotating it signs every user out and invalidates outstanding reset links. **It no longer touches authenticators** (RAG Phase 8b): their secrets are encrypted under their own key, `MFA_ENCRYPTION_KEY_<n>` (`src/lib/auth/mfaKeys.ts`). Rotate it when it may have leaked, or on a schedule.
+`AUTH_SECRET` is version 0 of the signing keys (next section): rotate by adding a version rather than changing it. Changing it in place signs every user out and invalidates outstanding reset links. **It no longer touches authenticators** (RAG Phase 8b): their secrets are encrypted under their own key, `MFA_ENCRYPTION_KEY_<n>` (`src/lib/auth/mfaKeys.ts`). Rotate it when it may have leaked, or on a schedule.
 
 Before the first rotation after Phase 8b is deployed, move any authenticator still on the legacy `AUTH_SECRET`-derived key: `npm run mfa:rekey` (with the old `AUTH_SECRET` still set) until it reports `remaining 0`. Until then, those accounts' authenticators depend on `AUTH_SECRET`.
+
+### Signing keys, versioned (security wave 2): sessions, password resets, linking codes, download links
+
+Sessions, password-reset links and patient-linking codes are signed with the `SIGNING_KEY_<n>` family; download links with the `STORAGE_SIGNING_KEY_<n>` family. Version 0 is `AUTH_SECRET` (and `STORAGE_SIGNING_KEY` for download links) as before. Each purpose derives its own key from the version's root (HKDF), and every token names the version it was signed with. To rotate without signing anyone out:
+
+1. **Check what's in use:** `npm run keys:rotate:check` (current version per purpose, any window, live sessions by version; prints no key material).
+2. **Add the new root:** generate 32 random bytes (`openssl rand -base64 32`) and add `SIGNING_KEY_<n+1>` (and/or `STORAGE_SIGNING_KEY_<n+1>`) in the password manager and Vercel, beside the current one.
+3. **Switch, keeping the old one accepted:** set `SIGNING_KEY_VERSION=<n+1>`, `SIGNING_KEY_PREVIOUS_VERSION=<n>` and `SIGNING_KEY_PREVIOUS_UNTIL=<now + 13 hours>` (sessions last at most 12 hours; reset links 30 minutes; linking codes 10 minutes; download links at most 15 minutes). For download links set `STORAGE_SIGNING_KEY_VERSION` and `STORAGE_SIGNING_KEY_PREVIOUS_VERSION` the same way. Deploy: new tokens use the new version; old ones still verify.
+4. **After the window:** `npm run keys:rotate:check` shows no live session on the old version (or only orphaned ones, which no longer verify). Remove `SIGNING_KEY_PREVIOUS_*` and the old root, and deploy.
+5. **In an emergency** (a leaked key): skip the window. Switch to the new version with no `SIGNING_KEY_PREVIOUS_VERSION` and deploy: every session, reset link and linking code made with the old key stops working at once.
 
 ### `MFA_ENCRYPTION_KEY` (authenticator secrets)
 
@@ -59,6 +71,14 @@ Before the first rotation after Phase 8b is deployed, move any authenticator sti
 4. Only then remove `MFA_ENCRYPTION_KEY_<n>` and deploy.
 
 Losing a version's key while rows still use it loses those authenticators (the people re-enrol). A production deployment refuses to start without its current key.
+
+### Field encryption bound to its row (security wave 2)
+
+Encrypted fields (AI question and answer text, insurance card numbers, authenticator secrets) are sealed with their table, column and row id as associated data, so a value copied to another row won't open. Values written before this change are in the older, unbound format and still read. Once, after deploying:
+
+1. `npm run crypto:rebind -- --dry-run` against production's direct URL: how many values are still unbound, per field.
+2. `npm run crypto:rebind` (batches of 200, compare-and-set per row; run it again after any stop: it picks up the rest). It reports `failed` for any value whose key isn't configured: fix the key, then run again.
+3. `npm run crypto:rebind:check` exits 0 only when none remain. Then set `FIELD_AAD_REQUIRED=1` and deploy: an unbound value is refused from then on.
 
 ### Others
 
@@ -140,3 +160,63 @@ When staging exists:
 3. Check: as `aarogya_app`, `CREATE TABLE x (id int)` is refused, and `UPDATE "AuditEvent" …` is refused by its trigger.
 
 The append-only tables (`AuditEvent`, `PersonAccessLogEntry`, `RecordAccessLog`, `PlatformAuditLog`) refuse updates, deletes and truncation for every role, the owner included, with two narrow exceptions written into their triggers: a deleted user, facility, patient or organisation clears its link (`ON DELETE SET NULL`), and an account closure's erasure (which keeps an `AccessHistoryTombstone`) removes that person's access history. A store outside the database (write-once, hash-chained) is the remaining step, tracked in the pre-launch checklist.
+
+## 12. Passkeys and security keys (console owners and admins)
+
+Single-owner mode (PLATFORM_CONSOLE_DESIGN.md §16) needs a passkey or hardware security key, a fresh authenticator code and a 1-hour wait for its dangerous actions.
+
+- **Enrol at least two keys** (Settings → Security keys): one you carry, one kept safe (a hardware key in the office safe, or a passkey in a second password manager). Adding a key needs a fresh authenticator code.
+- **A key is lost or stolen:** from a session on another key's device, Settings → Security keys → Revoke (with an authenticator code). Then check Approvals for anything pending that you didn't request, and cancel it.
+- **Every key is lost, but you have your authenticator:** sign in (password and authenticator), add a new key (authenticator code). An attacker with only your password can't do this. An attacker with your authenticator too still faces the 1-hour wait and the emails, so watch your inbox and Approvals.
+- **Every key and the authenticator are lost** (single owner): there is no web route. Two company directors reset the account at the database: revoke the passkeys (`UPDATE "PlatformPasskey" SET "revokedAt" = now() WHERE "userId" = …`) and clear the authenticator so the owner re-enrols at next sign-in. Record it as an incident, with both names.
+- **An email says an action ran or was requested and it wasn't you:** sign in, cancel anything pending in Approvals, revoke your keys, rotate your password and authenticator, and open an incident.
+- **With two or more owners or admins** the two-person rule applies, and a second owner can revoke the lost member's keys by removing and re-adding the member.
+
+## 13. Command centre imports and reports
+
+- **GitHub (CI runs, open PRs):** create a fine-grained token with read-only access to Actions and Pull requests on this repository, with an expiry. Set `GITHUB_TOKEN` and `GITHUB_REPOSITORY=owner/repo` in the deployment's environment (never the repository). The hourly job imports them. Until then the Engineering screen says "pending: no GitHub token".
+- **Gate history:** set `CI_IMPORT_TOKEN` (24+ random characters, `openssl rand -base64 32`) in the deployment and as a GitHub Actions secret. CI posts each verify:all run to `https://<ADMIN_HOST>/api/console/ci-import` with `Authorization: Bearer <token>`. Locally, `npm run console:ci-import` imports `.verify-report/runs`.
+- **Scheduled reports** run on the hourly job. Recipients get "your report is ready" with a console link (sign-in required). A report is never attached. To stop one: Reports → Schedules → Stop.
+- **Restore drills:** after each drill, add or mark done a "Restore drills" item under Launch readiness, with the evidence link. Compliance shows the newest.
+- **Error explorer:** errors are grouped by place and class, with a fingerprint of the scrubbed message (never the message). A growing group is a bug to chase with the logs by time and route.
+
+## 14. First deploy to staging
+
+Once, when the Supabase staging project (Mumbai) and its Vercel environment are first set up. Do the steps **in this order**; each assumes the ones before it. Tick each one in the deploy record with the date and who did it. Synthetic data only: the real-data switch stays off throughout. Run the commands from a trusted machine on the commit being deployed, on Node 24 (`.nvmrc`; `nvm use`).
+
+1. **Lock the Supabase dashboard down** (pre-launch item 41; [STAGING_SUPABASE.md](STAGING_SUPABASE.md) §1):
+   - Project Settings → Data API: **off**, or `public` removed from Exposed schemas; no other exposed schemas;
+   - `anon` and `authenticated` hold nothing on `public` (the migration `20261208160000_lock_public_api_roles_rls` revokes them; step 3 applies it on a fresh project);
+   - no unused auth providers enabled, network restrictions on the database, point-in-time recovery on;
+   - `npm run staging:check` passes (it fails if `anon` or `authenticated` can read any table or a table lacks row-level security, or on any demo account or platform account not made by `platform:bootstrap-owner`). On a fresh project, run it again after step 3 and don't continue until it passes.
+   - Record the date and each setting under pre-launch item 41.
+
+2. **Set every required secret and setting** in the password manager and in the Vercel environment that is staging (never in the repository, chat, a ticket or a log). Names only here; generate each key with `openssl rand -base64 32`. [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) §4 says what each one's loss or leak means.
+   - Database: `DATABASE_URL` (transaction pooler, `?pgbouncer=true`; the `aarogya_app` role once it has a login, §11), `DIRECT_URL` (session pooler; migrations only).
+   - Storage (Supabase S3): `STORAGE_S3_ENDPOINT`, `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY_ID`, `STORAGE_S3_SECRET_ACCESS_KEY`, `STORAGE_S3_FORCE_PATH_STYLE`, `STORAGE_S3_BUCKET_PER_LOGICAL`, `STORAGE_S3_CHECKSUMS`.
+   - Hosts: `APP_BASE_URL` (the public URL) and `ADMIN_HOST` (the console's host; also the passkeys' relying party, so set it before step 7).
+   - Sign-in and signing: `AUTH_SECRET` (signing keys version 0), `STORAGE_SIGNING_KEY` (download links), `SCAN_SHARE_QR_SECRET`. `SIGNING_KEY_<n>` and `SIGNING_KEY_VERSION` only at the first rotation (§5).
+   - Encryption at rest: `MFA_ENCRYPTION_KEY_1` with `MFA_ENCRYPTION_KEY_VERSION=1`; `AI_TEXT_KEY_1` with `AI_TEXT_KEY_VERSION=1`; `INSURANCE_CARD_KEY_1` with `INSURANCE_CARD_KEY_VERSION=1`.
+   - Background tick: `CRON_SECRET` (the same value in pg_cron's `cron/tick` job, STAGING_SUPABASE.md §6).
+   - Email: `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY` (`outbox` is refused on Vercel). SMS: `SMS_PROVIDER` and `MSG91_AUTH_KEY` when SMS is wired (unset, nothing is sent).
+   - Console imports (optional; screens say "pending" without them): `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` (§9); `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `CI_IMPORT_TOKEN` (§13).
+   - AI keys come at step 10: `ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`.
+   - Must stay **off or unset**: `AI_REAL_DATA_ENABLED`, `AI_PHI_ALLOWED_ANTHROPIC`, `AI_PHI_ALLOWED_VOYAGE`, `ENABLE_DEV_VERIFICATION`, `BILLING_TEST_PROVIDERS`. Leave `FIELD_AAD_REQUIRED` unset until step 4.
+
+3. **Migrations:** `npm run staging:migrate` (never from the Vercel build), then `prisma migrate status` must say up to date, and `npm run staging:check` passes (step 1). Then `npm run storage:init -- --staging` for the buckets (STAGING_SUPABASE.md §4). Deploy the app.
+
+4. **Bind encrypted fields to their rows** (§5, "Field encryption bound to its row"), with staging's `DIRECT_URL` and the deployment's keys loaded in the shell, never printed: `npm run crypto:rebind -- --dry-run`, then `npm run crypto:rebind` (again after any stop, and after fixing a key it reports `failed` for), then `npm run crypto:rebind:check`, which must exit 0. Only then set `FIELD_AAD_REQUIRED=1` in Vercel and redeploy.
+
+5. **Outbound hosts:** for each integration whose sandbox host isn't on the built-in list (`src/lib/net/outbound.ts`), set `OUTBOUND_ALLOW_<INTEGRATION>` to its hosts, comma-separated (`host` or `*.suffix`): `OUTBOUND_ALLOW_ABDM`, `OUTBOUND_ALLOW_NHCX`, `OUTBOUND_ALLOW_RAZORPAY`, `OUTBOUND_ALLOW_VERCEL`, `OUTBOUND_ALLOW_GITHUB`, `OUTBOUND_ALLOW_VOYAGE`, `OUTBOUND_ALLOW_RESEND`. Public hosts only: an internal address is refused whatever the list says. Redeploy.
+
+6. **Create the first platform owner**, from the trusted machine against staging (the password on standard input, never an argument or the shell history):
+   `npm run platform:bootstrap-owner -- --email <owner's work address> --name "<name>"`
+   It refuses if an owner exists. `npm run staging:check` must still pass afterwards (no demo accounts, no other platform accounts).
+
+7. **Enrol the owner's second factors**, at the first sign-in on `ADMIN_HOST`: the authenticator app (required before the first session), then two passkeys or security keys under Settings → Security keys, one carried and one kept safe (§12). Save the recovery codes in the password manager.
+
+8. **Schedule the erasure ledger export** (pre-launch item 42; BACKUP_AND_RECOVERY.md §5a): `npm run erasure:export` against staging after each erasure batch (at least daily), from a scheduled job on a trusted machine or CI, written to storage outside Supabase. Confirm one export exists there and record the schedule under item 42.
+
+9. **Rehearse a restore on staging** (pre-launch item 33; BACKUP_AND_RECOVERY.md §2 and §5a): take the erasure export, restore to a point in time into a new project or database, replay the erasures (`npm run erasure:replay <file>`, then again to see `replayed: 0`), check sign-in and one record, and time it against the RTO. Add the evidence under Launch readiness → Restore drills in the console (§13).
+
+10. **Real-provider runs, once AI keys exist** ([PHASE8_REAL_PROVIDER_PLAN.md](PHASE8_REAL_PROVIDER_PLAN.md)): with an Anthropic key with credit and a Voyage key set (provider spending limits first) and the real-data switch still off, `REAL_PROVIDER_CONFIRM=yes npm run phase8:real`. It stops at the first step that doesn't pass; record the report in the PR and under pre-launch item 36.

@@ -17,9 +17,9 @@ export function ExportCsv({ view, query }: { view: string; query: string }) {
   }
   return open ? (
     <form onSubmit={go} className="flex flex-wrap items-end gap-2" aria-label="Export as CSV">
-      <label className="text-xs text-slate-700 dark:text-slate-300">Reason for the export<input required minLength={5} value={reason} onChange={(e) => setReason(e.target.value)} className="ml-1 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800" /></label>
-      <button className="rounded bg-slate-800 px-2 py-1 text-xs text-white dark:bg-slate-200 dark:text-slate-900">Download CSV</button>
-      {msg ? <p role="alert" className="text-xs text-red-800">{msg}</p> : null}
+      <label className="text-xs text-cc-ink-2">Reason for the export<input required minLength={5} value={reason} onChange={(e) => setReason(e.target.value)} className="ml-1 rounded border border-cc-line-strong px-2 py-1 text-sm" /></label>
+      <button className="rounded bg-cc-accent px-2 py-1 text-xs text-cc-accent-ink">Download CSV</button>
+      {msg ? <p role="alert" className="text-xs text-cc-bad">{msg}</p> : null}
     </form>
-  ) : <button type="button" onClick={() => setOpen(true)} className="rounded border border-slate-300 px-2 py-1 text-xs dark:border-slate-600">Export CSV</button>;
+  ) : <button type="button" onClick={() => setOpen(true)} className="rounded border border-cc-line-strong px-2 py-1 text-xs">Export CSV</button>;
 }

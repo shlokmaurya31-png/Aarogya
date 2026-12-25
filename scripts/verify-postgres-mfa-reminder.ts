@@ -44,7 +44,8 @@ async function main() {
   const setUp = await make("setup", "DOCTOR", 4);
   const b = await beginTotpEnrolment(setUp.id);
   await confirmTotpEnrolment(setUp.id, hotp(base32Decode(b.secret), stepAt(Date.now())));
-  const nurse = await make("nurse", "NURSE", 4);
+  // Security wave 2: every record-reading role must enrol now; a patient is the role that is only offered it.
+  const nurse = await make("patient", "PATIENT", 4);
   const ids = [week, day, later, setUp, nurse].map((u) => u.id);
   const rows = async () => prisma.mfaReminder.findMany({ where: { userId: { in: ids } }, select: { userId: true, kind: true, emailSentAt: true } });
   const mails = (u: { email: string }) => outbox().filter((m) => m.to === u.email);
@@ -55,7 +56,7 @@ async function main() {
   const of = (u: { id: string }) => r1.filter((r) => r.userId === u.id).map((r) => `${r.kind}${r.emailSentAt ? "+email" : ""}`).join(",");
   report("R1: due in 6½ days: the 7-day reminder (row and email); within a day: only the 1-day one; not due yet, already set up, offered role: none",
     of(week) === "D7+email" && of(day) === "D1+email" && of(later) === "" && of(setUp) === "" && of(nurse) === "" && mails(week).length === 1 && /this week/.test(mails(week)[0].subject) && mails(day).length === 1 && /tomorrow/.test(mails(day)[0].subject),
-    `week ${of(week)}, day ${of(day)}, later ${of(later) || "-"}, set up ${of(setUp) || "-"}, nurse ${of(nurse) || "-"}`);
+    `week ${of(week)}, day ${of(day)}, later ${of(later) || "-"}, set up ${of(setUp) || "-"}, offered role ${of(nurse) || "-"}`);
 
   // ── R2 ──
   const before = outbox().length;

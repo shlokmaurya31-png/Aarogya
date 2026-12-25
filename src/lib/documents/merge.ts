@@ -245,7 +245,7 @@ export function describePatientProvided(r: Pick<PatientProvidedRecord, "kind" | 
   const join = (...xs: (string | undefined)[]) => xs.filter(Boolean).join(" ");
   switch (r.kind) {
     case "LAB_RESULT": return `Lab result from the patient's document${hw}: ${join(v.analyte, v.value, v.unit)}`;
-    case "MEDICATION_HISTORY": return `Medication from the patient's document${hw}: ${join(v.form, v.name, v.dose, v.frequency)}`;
+    case "MEDICATION_HISTORY": return `Medication from the patient's document${hw}: ${join(v.form, v.name, v.strength, v.dose, v.frequency)}`;
     case "DIAGNOSIS": return `Diagnosis from the patient's document${hw}: ${v.text}`;
     case "PROCEDURE": return `Procedure from the patient's document${hw}: ${v.text}`;
     case "ALLERGY": return `Allergy from the patient's document${hw}: ${v.substance}`;

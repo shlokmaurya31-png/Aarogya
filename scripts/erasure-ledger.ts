@@ -4,19 +4,20 @@
  *   npm run erasure:export > erasure-ledger.json     from the LIVE database, before restoring
  *   npm run erasure:replay erasure-ledger.json       against the RESTORED database, before it serves traffic
  *
- * The file holds internal person ids, times and object counts only. Keep it with the restore's records; delete it after.
+ * The file holds no personal data: keyed references (HMACs), kinds, times and object counts. Keep it outside the database.
  */
 import { readFileSync } from "node:fs";
 import { prisma } from "../src/lib/db";
-import { exportLedger, replayErasures, type LedgerEntry } from "../src/lib/person/erasureLedger";
+import { exportLedger, replayErasures, type LedgerExportEntry } from "../src/lib/person/erasureLedger";
 
 async function main() {
   const [cmd, file] = process.argv.slice(2);
   if (cmd === "export") {
     process.stdout.write(JSON.stringify(await exportLedger(), null, 2) + "\n");
   } else if (cmd === "replay" && file) {
-    const entries = JSON.parse(readFileSync(file, "utf8")) as LedgerEntry[];
-    console.error(JSON.stringify(await replayErasures(entries)));
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as { version?: number; entries?: LedgerExportEntry[] };
+    if (parsed.version !== 2 || !Array.isArray(parsed.entries)) throw new Error("Not an erasure ledger export (version 2).");
+    console.error(JSON.stringify(await replayErasures({ entries: parsed.entries })));
   } else {
     console.error("usage: erasure-ledger.ts export | replay <file>");
     process.exitCode = 2;

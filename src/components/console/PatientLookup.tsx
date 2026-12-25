@@ -23,19 +23,19 @@ export function PatientLookup() {
   return (
     <div className="space-y-4">
       <form onSubmit={find} className="flex flex-wrap items-end gap-2" aria-label="Look up a patient account">
-        <label className="flex flex-col text-xs text-slate-700">Exact person id<input value={q.personId} onChange={(e) => setQ({ ...q, personId: e.target.value })} className="mt-1 w-64 rounded border border-slate-300 px-2 py-1 text-sm" autoComplete="off" /></label>
-        <span className="pb-1 text-xs text-slate-600">or</span>
-        <label className="flex flex-col text-xs text-slate-700">Full phone number<input value={q.phone} onChange={(e) => setQ({ ...q, phone: e.target.value })} className="mt-1 w-44 rounded border border-slate-300 px-2 py-1 text-sm" autoComplete="off" inputMode="tel" /></label>
-        <label className="flex flex-col text-xs text-slate-700">Reason (audited)<input required value={q.reason} onChange={(e) => setQ({ ...q, reason: e.target.value })} className="mt-1 w-64 rounded border border-slate-300 px-2 py-1 text-sm" autoComplete="off" /></label>
-        <button type="submit" className="rounded bg-slate-800 px-3 py-1.5 text-sm font-medium text-white">Look up</button>
+        <label className="flex flex-col text-xs text-cc-ink-2">Exact person id<input value={q.personId} onChange={(e) => setQ({ ...q, personId: e.target.value })} className="mt-1 w-64 rounded border border-cc-line-strong px-2 py-1 text-sm" autoComplete="off" /></label>
+        <span className="pb-1 text-xs text-cc-ink-2">or</span>
+        <label className="flex flex-col text-xs text-cc-ink-2">Full phone number<input value={q.phone} onChange={(e) => setQ({ ...q, phone: e.target.value })} className="mt-1 w-44 rounded border border-cc-line-strong px-2 py-1 text-sm" autoComplete="off" inputMode="tel" /></label>
+        <label className="flex flex-col text-xs text-cc-ink-2">Reason (audited)<input required value={q.reason} onChange={(e) => setQ({ ...q, reason: e.target.value })} className="mt-1 w-64 rounded border border-cc-line-strong px-2 py-1 text-sm" autoComplete="off" /></label>
+        <button type="submit" className="rounded bg-cc-accent px-3 py-1.5 text-sm font-medium text-cc-accent-ink">Look up</button>
       </form>
-      {err ? <p role="alert" className="text-sm text-red-800">{err}</p> : null}
-      {account === null ? <p role="status" className="text-sm text-slate-700">No account matches.</p> : null}
+      {err ? <p role="alert" className="text-sm text-cc-bad">{err}</p> : null}
+      {account === null ? <p role="status" className="text-sm text-cc-ink-2">No account matches.</p> : null}
       {account ? (
-        <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="space-y-3 rounded-lg border border-cc-line bg-cc-surface p-4">
           <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
             {([["Person id", account.personId], ["Status", account.status], ["Phone", account.phone ?? "—"], ["Phone verified", account.phoneVerified ? "Yes" : "No"], ["Sign-in accounts", account.accounts], ["Hospital links", account.links], ["Household memberships", account.householdMemberships], ["Closure grace ends", account.purgeAfter ?? "—"]] as const).map(([k, v]) => (
-              <div key={k}><dt className="text-xs text-slate-600">{k}</dt><dd className="font-medium text-slate-900">{String(v)}</dd></div>
+              <div key={k}><dt className="text-xs text-cc-ink-2">{k}</dt><dd className="font-medium text-cc-ink">{String(v)}</dd></div>
             ))}
           </dl>
           <div className="flex flex-wrap gap-4">

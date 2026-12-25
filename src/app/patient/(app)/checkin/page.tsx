@@ -100,7 +100,7 @@ function CheckIn() {
               {opts.cards.map((c) => <option key={c.id} value={c.id}>{c.payerName} · {c.payerTypeLabel} · {c.memberIdMasked}</option>)}
               <option value="SELF">I&apos;ll pay myself</option>
             </select>
-            {opts.canAttachCard && opts.cards.length === 0 && <p className="mt-1 text-[12px] text-text-tertiary">No cards yet. <Link href="/patient/insurance" className="text-cyan">Add one</Link>.</p>}
+            {opts.canAttachCard && opts.cards.length === 0 && <p className="mt-1 text-[12px] text-text-tertiary">No cards yet. <Link href="/patient/insurance" className="text-cyan underline underline-offset-2">Add one</Link>.</p>}
             <p className="mt-1 text-[12px] text-text-tertiary">The hospital checks your card; your check-in doesn&apos;t wait for the insurer.</p>
           </Card>
           {err && <p className="text-[12px] text-red" role="alert">{err}</p>}

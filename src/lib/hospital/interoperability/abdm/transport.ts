@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { ABDM_HEADERS, ABDM_SUCCESS_STATUSES, buildUrl } from "./contract";
 import type { AbdmConfig } from "./config";
 import { InteropError, fromHttpResponse, fromTransportException, configurationError } from "./errors";
+import { OutboundRefused, outboundFetch } from "@/lib/net/outbound";
 
 /**
  * Phase C2 — ABDM HTTP transport.
@@ -113,15 +114,13 @@ export async function abdmRequest<T = unknown>(args: {
   const startedAt = Date.now();
 
   try {
-    const doFetch = args.fetchImpl ?? (globalThis.fetch as FetchLike | undefined);
-    if (!doFetch) throw configurationError("No fetch implementation is available in this runtime.");
-
-    const response = await doFetch(url, {
+    // Security wave 2: through the outbound helper (https, the ABDM allow-list, no internal address, no redirects).
+    const response = await outboundFetch("ABDM", url, {
       method: args.method ?? "POST",
       headers,
       body: args.body === undefined ? undefined : JSON.stringify(args.body),
       signal: controller.signal,
-    });
+    }, { fetchImpl: args.fetchImpl as typeof fetch | undefined });
 
     const durationMs = Date.now() - startedAt;
     const text = await response.text().catch(() => "");
@@ -150,6 +149,7 @@ export async function abdmRequest<T = unknown>(args: {
     return { status: response.status, body: parsed as T, requestId, durationMs };
   } catch (error) {
     if (error instanceof InteropError) throw error;
+    if (error instanceof OutboundRefused) throw configurationError(`ABDM ${operation} was refused: the address isn't an allowed public https host (${error.code}).`);
     throw fromTransportException({ error, operation, requestId });
   } finally {
     clearTimeout(timer);

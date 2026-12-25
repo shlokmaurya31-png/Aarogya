@@ -11,7 +11,9 @@ export interface MetricRow { dims: Dims; value: number; sum?: number }
 export interface Bucket { start: Date; end: Date }
 
 /** Every dimension any metric may use. organizationId and facilityId are the only ids. */
-export const DIMENSIONS = ["status", "stage", "specialty", "language", "state", "ageBand", "step", "outcome", "documentType", "reason", "mode", "model", "organizationId", "facilityId", "surface", "memberType", "device", "os", "kind", "lane", "city", "cohortWeek", "weekOffset", "week", "role"] as const;
+export const DIMENSIONS = ["status", "stage", "specialty", "language", "state", "ageBand", "step", "outcome", "documentType", "reason", "mode", "model", "organizationId", "facilityId", "surface", "memberType", "device", "os", "kind", "lane", "city", "cohortWeek", "weekOffset", "week", "role",
+  // Command centre §18: duration bands, sign-up source, share and consent categories, event types and consumers, table names.
+  "band", "source", "category", "eventType", "consumer", "table", "bucket"] as const;
 
 const n = (v: unknown) => Number(v ?? 0);
 const IST_MS = 330 * 60_000;
@@ -70,6 +72,40 @@ export const DAILY: Record<string, (b: Bucket) => Promise<MetricRow[]>> = {
   "doctors.complete": async () => {
     const listed = await prisma.doctorProfile.findMany({ where: { listed: true, verificationStatus: "VERIFIED" }, select: { languages: true, _count: { select: { specialties: true, qualifications: true, locations: { where: { active: true } } } } } });
     return group(listed.map((d) => ({ status: d._count.specialties && d._count.qualifications && d._count.locations && d.languages.length ? "complete" : "incomplete" })));
+  },
+  // Clinic first: new tenant types as aggregates only (each kind's count by state; a clinic's day as counts by kind).
+  "providers.byKind": async (b) => {
+    // A clinic made by a doctor carries no state name: its practice location's pincode says it (the postal circle).
+    const fs = await rows<{ kind: string; state: string | null; pincode: string | null }>(Prisma.sql`
+      SELECT coalesce(f.kind::text, 'HOSPITAL') kind, f."stateName" state,
+        (SELECT l.pincode FROM "PracticeLocation" l WHERE l."facilityId" = f.id ORDER BY l.id LIMIT 1) pincode
+      FROM "Facility" f WHERE f."createdAt" < ${b.end} AND f.status::text = 'ACTIVE'`);
+    return group(fs.map((f) => ({ kind: f.kind, state: f.state ?? stateFromPincode(f.pincode) })));
+  },
+  "clinics.activity": async (b) => {
+    const [r] = await rows<{ visits: bigint; prescriptions: bigint; receipts: bigint }>(Prisma.sql`
+      SELECT
+        (SELECT count(*) FROM "Encounter" e JOIN "Facility" f ON f.id = e."facilityId" WHERE f.kind::text = 'CLINIC' AND e."registeredAt" >= ${b.start} AND e."registeredAt" < ${b.end}) visits,
+        (SELECT count(DISTINCT m."encounterId") FROM "MedicationOrder" m JOIN "Encounter" e ON e.id = m."encounterId" JOIN "Facility" f ON f.id = e."facilityId" WHERE f.kind::text = 'CLINIC' AND m."orderedAt" >= ${b.start} AND m."orderedAt" < ${b.end}) prescriptions,
+        (SELECT count(*) FROM "Invoice" i JOIN "Facility" f ON f.id = i."facilityId" WHERE f.kind::text = 'CLINIC' AND i."createdAt" >= ${b.start} AND i."createdAt" < ${b.end}) receipts`);
+    const msgs = await rows<{ channel: string; c: bigint }>(Prisma.sql`SELECT channel::text channel, count(*) c FROM "OutboundMessage" WHERE status::text = 'SENT' AND "sentAt" >= ${b.start} AND "sentAt" < ${b.end} GROUP BY 1`);
+    return [
+      { dims: { kind: "visits" }, value: n(r.visits) }, { dims: { kind: "prescriptions" }, value: n(r.prescriptions) }, { dims: { kind: "receipts" }, value: n(r.receipts) },
+      ...msgs.map((m) => ({ dims: { kind: `messages.${m.channel}` }, value: n(m.c) })),
+    ];
+  },
+  // Labs: a lab's work as counts only (orders by source, reports released, critical values, home collections).
+  "labs.activity": async (b) => {
+    const src = await rows<{ source: string; c: bigint }>(Prisma.sql`SELECT source::text source, count(*) c FROM "LabAccession" WHERE "acceptedAt" >= ${b.start} AND "acceptedAt" < ${b.end} GROUP BY 1`);
+    const [r] = await rows<{ released: bigint; critical: bigint; home: bigint }>(Prisma.sql`
+      SELECT
+        (SELECT count(*) FROM "LabAccession" WHERE "releasedAt" >= ${b.start} AND "releasedAt" < ${b.end}) released,
+        (SELECT count(*) FROM "LabAccession" WHERE critical AND "releasedAt" >= ${b.start} AND "releasedAt" < ${b.end}) critical,
+        (SELECT count(*) FROM "LabBooking" WHERE "homeCollection" AND "collectedAt" >= ${b.start} AND "collectedAt" < ${b.end}) home`);
+    return [
+      ...src.map((x) => ({ dims: { kind: `orders.${x.source}` }, value: n(x.c) })),
+      { dims: { kind: "reports" }, value: n(r.released) }, { dims: { kind: "critical" }, value: n(r.critical) }, { dims: { kind: "homeCollections" }, value: n(r.home) },
+    ];
   },
   "patients.accounts": async (b) => {
     const r = await rows<{ language: string | null; dob: Date | null; state: string | null }>(Prisma.sql`

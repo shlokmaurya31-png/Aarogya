@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { recordAuditEvent } from "@/lib/auth/audit";
+import { totpAad } from "./totp";
 import { mfaKeyFor, openMfaSecret, sealWith } from "@/lib/auth/mfaKeys";
 
 /**
@@ -44,8 +45,8 @@ export async function rekeyMfaSecrets(opts: { to: number; batchSize?: number; dr
     for (const r of rows) {
       out.scanned += 1;
       const data: Record<string, unknown> = {};
-      if (r.mfaTotpSecret && r.mfaTotpKeyVersion !== opts.to) { data.mfaTotpSecret = sealWith(openMfaSecret(r.mfaTotpSecret, r.mfaTotpKeyVersion, env), target); data.mfaTotpKeyVersion = opts.to; }
-      if (r.mfaTotpPending && r.mfaTotpPendingKeyVersion !== opts.to) { data.mfaTotpPending = sealWith(openMfaSecret(r.mfaTotpPending, r.mfaTotpPendingKeyVersion, env), target); data.mfaTotpPendingKeyVersion = opts.to; }
+      if (r.mfaTotpSecret && r.mfaTotpKeyVersion !== opts.to) { data.mfaTotpSecret = sealWith(openMfaSecret(r.mfaTotpSecret, r.mfaTotpKeyVersion, env, totpAad(r.id)), target, totpAad(r.id)); data.mfaTotpKeyVersion = opts.to; }
+      if (r.mfaTotpPending && r.mfaTotpPendingKeyVersion !== opts.to) { data.mfaTotpPending = sealWith(openMfaSecret(r.mfaTotpPending, r.mfaTotpPendingKeyVersion, env, totpAad(r.id)), target, totpAad(r.id)); data.mfaTotpPendingKeyVersion = opts.to; }
       if (opts.dryRun) { moved += 1; continue; }
       const w = await prisma.user.updateMany({
         where: { id: r.id, mfaTotpSecret: r.mfaTotpSecret, mfaTotpKeyVersion: r.mfaTotpKeyVersion, mfaTotpPending: r.mfaTotpPending, mfaTotpPendingKeyVersion: r.mfaTotpPendingKeyVersion },

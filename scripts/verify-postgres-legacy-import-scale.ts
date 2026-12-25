@@ -156,6 +156,8 @@ async function main() {
     await dispatchPendingDomainEvents({ batchSize: 50, maxDurationMs: 1_000 });
     liveAfter = await prisma.domainEventOutbox.findUniqueOrThrow({ where: { id: live.id } });
     if (liveAfter.status !== "PROCESSED") touchedWhileWaiting += bulkBefore - (await bulkWaiting());
+    // Progress (diagnostics only): where the live event stands, every 20 rounds.
+    if (i % 20 === 19) console.log(`  [bulk lane] round ${i + 1}: live ${liveAfter.status}, error ${liveAfter.lastErrorCode ?? "none"}, pending live (older) ${await prisma.domainEventOutbox.count({ where: { bulk: false, status: { in: ["PENDING", "RETRY"] }, seq: { lt: liveAfter.seq } } })}, ${Math.round((Date.now() - t0) / 1000)} s`);
   }
   const bulkAfter = await bulkWaiting();
   report("A live event after the import is dispatched before the import's bulk events", liveAfter.status === "PROCESSED" && live.bulk === false && bulkBefore > 40_000 && touchedWhileWaiting === 0 && bulkAfter > 40_000, `${liveAfter.status}; ${bulkBefore} bulk waiting before, ${touchedWhileWaiting} touched while the live event waited, ${bulkAfter} after`);

@@ -5,6 +5,16 @@ import type { AuthorizationActor } from "@/lib/auth/authorize/types";
 import { assertKnownSystem, type IntegrationSystem } from "./registry";
 import { parseEnum } from "@/lib/enumValue";
 import { $Enums } from "@prisma/client";
+import { isInternalAddress } from "@/lib/net/outbound";
+import { isIP } from "node:net";
+
+/** Security wave 2: an address literal, localhost, an internal name or a cloud metadata name. */
+function internalHost(raw: string): boolean {
+  let h: string;
+  try { h = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, ""); } catch { return true; }
+  if (isIP(h)) return isInternalAddress(h) || isIP(h) > 0; // an address literal is never configured
+  return h === "localhost" || h.endsWith(".localhost") || h.endsWith(".internal") || h.endsWith(".local") || h === "metadata" || h.startsWith("metadata.");
+}
 
 /**
  * Phase C6 — integration configuration, enablement and production approval.
@@ -97,6 +107,9 @@ export function validateConfiguration(input: {
     else if (input.environment !== "LOCAL" && !/^https:\/\//i.test(input.baseUrl)) {
       // Clinical and financial payloads cross this link.
       invalid.push("baseUrl must use https outside LOCAL");
+    } else if (input.environment !== "LOCAL" && internalHost(input.baseUrl)) {
+      // Security wave 2: never an internal address (src/lib/net/outbound.ts re-checks, with DNS, before every call).
+      invalid.push("baseUrl must be a public host (no address literal, localhost, internal or metadata name)");
     }
     if (!input.clientIdEnvVar) missing.push("clientIdEnvVar");
     else if (!/^[A-Z][A-Z0-9_]*$/.test(input.clientIdEnvVar)) {

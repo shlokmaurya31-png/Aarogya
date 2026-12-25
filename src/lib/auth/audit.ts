@@ -145,6 +145,15 @@ export type AuditEventType =
   | "security.accessAlert"
   | "platform.breakGlass"
   | "storage.deletionFailing"
+  | "security.mfa.recoveryCodesIssued"
+  | "security.mfa.recoveryCodeUsed"
+  | "security.mfa.passkeyAdded"
+  | "security.mfa.passkeyRevoked"
+  | "security.mfa.resetRequested"
+  | "security.mfa.resetRefused"
+  | "security.mfa.reset"
+  | "security.session.wardDeviceSignIn"
+  | "security.wardDevice.credentialIssued"
   | "person.erasure.replayed"
   | "household.proxy.shared"
   | "person.account.closed"
@@ -756,7 +765,36 @@ export type AuditEventType =
   | "knowledge.ingestion.requeued"
   | "knowledge.version.reproposed"
   | "knowledge.contact.added"
-  | "knowledge.contact.removed";
+  | "knowledge.contact.removed"
+  // Clinic first (docs/CLINIC_DESIGN.md, docs/MESSAGING_DESIGN.md): ids and counts only, never clinical content.
+  | "clinic.setUp"
+  | "clinic.settingsChanged"
+  | "clinic.activeFacilitySwitched"
+  | "clinic.staffAdded"
+  | "clinic.staffRemoved"
+  | "clinic.tokenIssued"
+  | "clinic.visitFinished"
+  | "clinic.prescriptionSigned"
+  | "clinic.prescriptionPrinted"
+  | "clinic.followUpChanged"
+  | "clinic.receiptIssued"
+  | "clinic.dayClosed"
+  | "clinic.phoneCodeSent"
+  | "clinic.phoneCodeDecided"
+  | "clinic.labRequisitionPrinted"
+  | "messaging.preferenceChanged"
+  | "messaging.facilityConsentRecorded"
+  | "messaging.linkOpened"
+  | "messaging.linkRefused"
+  // Patient experience.
+  | "abdm.pullRequested" | "abdm.pullDecided" | "abdm.pullRevoked" | "abdm.recordDeleted"
+  | "reminder.created" | "reminder.stopped" | "patient.prescriptionDownloaded"
+  // Labs.
+  | "lab.setUp" | "lab.staffAdded" | "lab.requisitionCreated" | "lab.booked" | "lab.accepted" | "lab.addressesViewed" | "lab.released" | "patient.labReportDownloaded"
+  // Clinic pilot: a critical result's alert, its acknowledgement and its escalation (or the patient told).
+  | "lab.criticalAlertRaised" | "lab.criticalAlertAcknowledged" | "lab.criticalAlertEscalated" | "lab.criticalAlertPatientTold" | "clinic.alertPreferenceChanged"
+  | "lab.centreAdded" | "lab.accessionRouted" | "lab.dispatchSent" | "lab.sampleReceived" | "lab.resultAmended" | "lab.labelsPrinted"
+  | "clinic.feedbackSent";
 
 export interface AuditEventContext {
   facilityId?: string;

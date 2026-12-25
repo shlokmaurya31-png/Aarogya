@@ -16,7 +16,7 @@ import { getStorageAdapter, __resetStorageAdapterForTests, __setStorageAdapterFo
 import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
 import { closePersonAccount, purgeClosedPersons } from "../src/lib/person/closure";
 import { drainObjectDeletions } from "../src/lib/storage/deletionQueue";
-import { exportLedger, replayErasures } from "../src/lib/person/erasureLedger";
+import { exportLedger, ledgerRef, replayErasures } from "../src/lib/person/erasureLedger";
 
 let pass = 0, fail = 0;
 function report(name: string, ok: boolean, detail?: string) {
@@ -64,7 +64,7 @@ async function main() {
     !!row && row.attempts >= 5 && alerts.length === 1 && !JSON.stringify(alerts).includes(b.ref) && gone, `attempts ${row?.attempts}, alerts ${alerts.length}, then deleted ${gone}`);
 
   // ── L3 ──
-  const ledger = (await exportLedger()).filter((e) => e.personId === a.personId);
+  const ledger = { entries: (await exportLedger()).entries.filter((e) => e.ref === ledgerRef(a.personId)) };
   await prisma.person.update({ where: { id: a.personId }, data: { purgedAt: null, status: "ACTIVE", displayName: `Restored ${tag}` } });
   const r = await replayErasures(ledger, later(90));
   const after = await prisma.person.findUniqueOrThrow({ where: { id: a.personId }, select: { purgedAt: true, displayName: true } });

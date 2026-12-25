@@ -1,11 +1,16 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { act, getAssertion } from "./webauthnClient";
 
 /**
  * One console action: a small form posting { op, ...fixed, ...fields } to /api/console/act. Fields are typed by the
  * person (a reason, a code); `fixed` are the target's identifiers. A field named "params.x" goes into `params`.
  * Shows the server's answer; refreshes the page on success.
+ *
+ * Command centre §16.2: a dangerous request first asks the server which path it takes. In single-owner mode a guarded
+ * kind also needs the member's passkey or security key: the browser signs a challenge bound to this exact action,
+ * and the assertion goes with the authenticator code. The result says when it runs (1 hour) and how to cancel.
  */
 export type Field = { name: string; label: string; type?: "text" | "password" | "select"; options?: string[]; required?: boolean };
 
@@ -20,12 +25,23 @@ export function ConsoleAction({ op, label, fixed = {}, fields = [], danger = fal
     const params: Record<string, unknown> = { ...((fixed.params as Record<string, unknown>) ?? {}) };
     const top: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(values)) { if (k.startsWith("params.")) params[k.slice(7)] = v; else top[k] = v; }
-    const body = { op, ...fixed, ...top, ...(Object.keys(params).length ? { params } : {}) };
+    const body: Record<string, unknown> = { op, ...fixed, ...top, ...(Object.keys(params).length ? { params } : {}) };
+    if (op === "dangerous.request") {
+      const mode = await act({ op: "dangerous.mode", kind: body.kind, params: body.params });
+      if (mode.ok && mode.data.mode === "SINGLE_OWNER") {
+        const opts = await act({ op: "dangerous.passkeyOptions", kind: body.kind, params: body.params });
+        if (!opts.ok) { setBusy(false); setMsg({ ok: false, text: String(opts.data.error ?? "A passkey or security key is needed.") }); return; }
+        try { body.passkey = { challengeId: opts.data.challengeId, ...(await getAssertion(opts.data.publicKey as Parameters<typeof getAssertion>[0])) }; }
+        catch { setBusy(false); setMsg({ ok: false, text: "The security key check was cancelled or failed. Nothing was requested." }); return; }
+      }
+    }
     const r = await fetch("/api/console/act", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (r.ok) {
-      setMsg({ ok: true, text: d?.executeAfter ? `Requested: runs after ${d.executeAfter} unless cancelled.` : d?.id && op === "dangerous.request" ? "Requested: waits for a second owner or admin." : d?.account === null ? "No account matches." : "Done." });
+      setMsg({ ok: true, text: d?.mode === "SINGLE_OWNER" ? `Requested with your passkey: runs at ${new Date(d.executeAfter).toLocaleTimeString()} (in 1 hour) unless cancelled. You've been emailed; cancel from Approvals.`
+        : d?.mode === "SINGLE_OWNER_INSTANT" ? "Done (single owner: this one runs at once)."
+        : d?.executeAfter ? `Requested: runs after ${d.executeAfter} unless cancelled.` : d?.id && op === "dangerous.request" ? "Requested: waits for a second owner or admin." : d?.account === null ? "No account matches." : "Done." });
       setValues({});
       router.refresh();
     } else setMsg({ ok: false, text: d?.error ?? `Refused (${r.status}).` });
@@ -33,22 +49,22 @@ export function ConsoleAction({ op, label, fixed = {}, fields = [], danger = fal
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label={label}>
       {fields.map((f) => (
-        <label key={f.name} className="flex flex-col text-xs text-slate-700 dark:text-slate-300">
+        <label key={f.name} className="flex flex-col text-xs text-cc-ink-2">
           {f.label}
           {f.type === "select" ? (
-            <select required={f.required ?? true} value={values[f.name] ?? ""} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className="mt-1 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800">
+            <select required={f.required ?? true} value={values[f.name] ?? ""} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} className="mt-1 rounded-md border border-cc-line-strong bg-cc-surface px-2 py-1 text-sm text-cc-ink">
               <option value="">Choose…</option>
               {f.options!.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           ) : (
             <input type={f.type ?? "text"} required={f.required ?? true} value={values[f.name] ?? ""} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
               autoComplete={f.type === "password" ? "one-time-code" : "off"} inputMode={f.name === "code" ? "numeric" : undefined}
-              className="mt-1 w-44 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800" />
+              className="mt-1 w-44 rounded-md border border-cc-line-strong bg-cc-surface px-2 py-1 text-sm text-cc-ink" />
           )}
         </label>
       ))}
-      <button type="submit" disabled={busy} className={`rounded px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60 ${danger ? "bg-red-700 hover:bg-red-800" : "bg-slate-800 hover:bg-slate-900"}`}>{busy ? "Working…" : label}</button>
-      {msg ? <p role="status" className={`w-full text-xs ${msg.ok ? "text-emerald-800" : "text-red-800"}`}>{msg.text}</p> : null}
+      <button type="submit" disabled={busy} className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60 ${danger ? "bg-cc-bad text-cc-surface hover:opacity-90" : "bg-cc-accent text-cc-accent-ink hover:opacity-90"}`}>{busy ? "Working…" : label}</button>
+      {msg ? <p role="status" className={`w-full text-xs ${msg.ok ? "text-cc-good" : "text-cc-bad"}`}>{msg.text}</p> : null}
     </form>
   );
 }

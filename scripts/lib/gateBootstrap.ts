@@ -41,3 +41,5 @@ process.env.TZ = GATE_TZ;
 // synthetic data; a key already in the environment wins.
 process.env.INSURANCE_CARD_KEY_VERSION ??= "1";
 process.env.INSURANCE_CARD_KEY_1 ??= createHash("sha256").update("aarogya gate card key, synthetic data only").digest("base64");
+process.env.LAB_ADDRESS_KEY_VERSION ??= "1";
+process.env.LAB_ADDRESS_KEY_1 ??= createHash("sha256").update("aarogya gate lab address key, synthetic data only").digest("base64");

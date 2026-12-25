@@ -1,3 +1,4 @@
+import { countRateLimitHit } from "@/lib/platform/rateLimitHits";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { logError } from "@/lib/safeLog";
@@ -17,6 +18,12 @@ export interface RateLimitResult {
 export const bucketKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
 export async function rateLimit(key: string, limit: number, windowMs: number, now = Date.now()): Promise<RateLimitResult> {
+  const r = await rateLimitInner(key, limit, windowMs, now);
+  if (!r.allowed) countRateLimitHit(key); // command centre §18.5: the key's prefix only
+  return r;
+}
+
+async function rateLimitInner(key: string, limit: number, windowMs: number, now: number): Promise<RateLimitResult> {
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
   const expiresAt = new Date(windowStart.getTime() + windowMs);
   try {

@@ -11,8 +11,8 @@
  *   C4  the platform audit log is append-only, even to SQL: update, delete and truncate are refused
  *   C5  two people, for every dangerous kind (13): the requester can't approve; support and viewer can't request;
  *       a second owner or admin approves and the change happens; a fresh authenticator code each time
- *   C6  one owner, nobody else: the action waits 24 hours, everyone with console access is emailed, it can be cancelled,
- *       and after 24 hours the tick runs it
+ *   C6  one owner, nobody else, no passkey: a guarded action is refused and nothing waits (command centre §16.2; the
+ *       passkey, code and 1-hour path is verify-postgres-single-owner)
  *   C7  the AI kill switch bites on the next request on every AI path (record, knowledge, operations, assistant, HTTP)
  *       and resuming (two-person) brings it back
  *   C8  canary crawl: synthetic clinical canaries (a patient's name, diagnosis, allergy, phone) and a secret's value
@@ -29,10 +29,18 @@ import "./lib/gateBootstrap";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/db";
 import { rollupDay } from "../src/lib/platform/metrics/rollup";
+import { labCatalogue } from "../src/lib/lab/setup";
+import { orderLabTests, acceptRequisition } from "../src/lib/lab/orders";
+import { accessionView, enterLabResults, markCollected, receiveSamples, releaseAccession } from "../src/lib/lab/results";
+import { labCtx, labStaff, labWithPathologist } from "./lib/labFixture";
+import { registerWalkIn } from "../src/lib/clinic/queue";
+import { saveVisit, startVisit } from "../src/lib/clinic/visit";
+import { signPrescription } from "../src/lib/clinic/prescriptions";
+import { clinicCtx, clinicStaff, clinicWithDoctor, platformVerifier } from "./lib/clinicFixture";
 import { registerAllConsumers } from "../src/lib/runner/consumers";
 import { hashPassword } from "../src/lib/auth/password";
 import { base32Decode, beginTotpEnrolment, confirmTotpEnrolment, hotp, stepAt } from "../src/lib/auth/totp";
-import { approveDangerous, cancelDangerous, requestDangerous, runDueActions, DANGEROUS_KINDS, type DangerousKind } from "../src/lib/platform/actions";
+import { approveDangerous, requestDangerous, runDueActions, DANGEROUS_KINDS, type DangerousKind } from "../src/lib/platform/actions";
 import { pauseAi, switchOff } from "../src/lib/platform/operations";
 import { switchOn } from "../src/lib/platform/switches";
 import type { ConsoleActor } from "../src/lib/platform/access";
@@ -47,6 +55,10 @@ import { chatGeneral } from "../src/lib/rag/assistant";
 import { EMAIL_OUTBOX_FILE } from "../src/lib/email/send";
 import { readFile } from "node:fs/promises";
 import { loginAs, startServer } from "./lib/appServer";
+import { ALL_SCREENS } from "../src/lib/platform/nav";
+import { EXPORTABLE } from "../src/lib/platform/metrics/screens";
+import { TEMPLATES } from "../src/lib/platform/reports/templates";
+import { pdfText } from "./lib/pdfText";
 
 let pass = 0, fail = 0;
 function report(name: string, ok: boolean, detail?: string) {
@@ -91,18 +103,17 @@ async function main() {
   // ── C6 first: one owner, nobody else who could approve. ──
   await prisma.platformMember.updateMany({ where: { removedAt: null }, data: { removedAt: new Date() } }); // no stray members from earlier runs
   const A = await platformAccount("ownerA", "PLATFORM_OWNER");
-  const r1 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path", await code(A));
-  const mailsA = (await readFile(EMAIL_OUTBOX_FILE, "utf8")).trim().split("\n").map((l) => JSON.parse(l) as { to: string; subject: string }).filter((m) => m.to === A.email && /24 hours/.test(m.subject));
-  const waits = !!r1.executeAfter && Math.abs(r1.executeAfter.getTime() - Date.now() - 24 * 3600_000) < 60_000;
-  await cancelDangerous(A, r1.id);
-  const cancelled = (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r1.id } })).status === "CANCELLED";
-  const r2 = await requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, the 24-hour path, run", await code(A));
-  const early = await runDueActions(new Date());
-  const notYet = !(await switchOn("REAL_DATA"));
+  // Command centre §16.2 replaced the 24-hour wait: a single owner's guarded action needs a passkey, a fresh code and
+  // 1 hour (the full path is verify-postgres-single-owner). Here: without a passkey it is refused and nothing waits,
+  // nobody is emailed, and the switch stays off even after the old 24 hours.
+  const mailsBefore = (await readFile(EMAIL_OUTBOX_FILE, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).length;
+  const r1 = await refused(requestDangerous(A, "REAL_DATA_ON", {}, "Gate: one owner, no passkey", await code(A)));
+  const waiting = await prisma.platformPendingAction.count({ where: { requestedByUserId: A.userId, status: "PENDING" } });
+  const mailsAfter = (await readFile(EMAIL_OUTBOX_FILE, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).length;
   const later = await runDueActions(new Date(Date.now() + 25 * 3600_000));
-  report("C6: one owner: waits 24 hours, everyone emailed, cancellable, then the tick runs it",
-    waits && mailsA.length >= 1 && cancelled && early === 0 && notYet && later === 1 && (await switchOn("REAL_DATA")) && (await prisma.platformPendingAction.findUniqueOrThrow({ where: { id: r2.id } })).status === "EXECUTED",
-    `waits ${waits}, emails ${mailsA.length}, cancelled ${cancelled}, ran early ${early}, ran after 24 h ${later}`);
+  report("C6: one owner, no passkey: the guarded action is refused; nothing waits, nobody is emailed, nothing runs later",
+    r1 === "PASSKEY_REQUIRED" && waiting === 0 && mailsAfter === mailsBefore && later === 0 && !(await switchOn("REAL_DATA")),
+    `request ${r1}, waiting ${waiting}, emails ${mailsAfter - mailsBefore}, ran later ${later}`);
   await switchOff(A, "REAL_DATA", "Gate: back off");
 
   // ── Members for the rest. ──
@@ -140,6 +151,9 @@ async function main() {
   // Console 2: an announcement to every hospital, and a flag marked dangerous turned on for one.
   const announceAll = await prisma.announcement.create({ data: { title: `Gate announcement ${tag}`, body: "Gate: a message to every hospital admin.", audience: "ALL", status: "DRAFT", createdByUserId: A.userId } });
   const dangerFlag = await prisma.featureFlag.create({ data: { key: `gate.danger.${tag}`, description: "Gate: a dangerous flag", dangerous: true } });
+  // Security wave 2: a staff member whose second factor the platform resets (STAFF_MFA_RESET).
+  const resetVictim = await prisma.user.create({ data: { email: `gate-mfa-victim-${tag}@verify.aarogya`, passwordHash: await hashPassword(PW), role: "NURSE", displayName: "Gate reset victim" } });
+  { const b = await beginTotpEnrolment(resetVictim.id); await confirmTotpEnrolment(resetVictim.id, hotp(base32Decode(b.secret), stepAt(Date.now()))); }
   const params: Record<DangerousKind, Record<string, unknown>> = {
     REAL_DATA_ON: {}, PHI_ANTHROPIC_ON: {}, PHI_VOYAGE_ON: {}, AI_RESUME: {},
     EXTERNAL_KNOWLEDGE_ON: { organizationId: knowledgeOrg.id }, LANGUAGE_ON: { language: "ta", evaluationId: evaluation.id },
@@ -148,6 +162,7 @@ async function main() {
     MEMBER_GRANT_PRIVILEGED: { userId: G.userId, role: "PLATFORM_ADMIN" }, MEMBER_REMOVE_PRIVILEGED: { memberId: "set-below" },
     FACILITY_TIME_ZONE: { requestId: tzId ?? "missing", decision: "REJECT" },
     ANNOUNCE_ALL: { announcementId: announceAll.id }, FLAG_ON_DANGEROUS: { flagKey: dangerFlag.key, organizationId: knowledgeOrg.id },
+    STAFF_MFA_RESET: { userId: resetVictim.id },
   };
   const effect: Record<DangerousKind, () => Promise<boolean>> = {
     REAL_DATA_ON: () => switchOn("REAL_DATA"), PHI_ANTHROPIC_ON: () => switchOn("PHI_ANTHROPIC"), PHI_VOYAGE_ON: () => switchOn("PHI_VOYAGE"),
@@ -163,8 +178,9 @@ async function main() {
     FACILITY_TIME_ZONE: async () => (await prisma.facilityTimeZoneChange.findUnique({ where: { id: tzId ?? "missing" } }))?.status === "REJECTED",
     ANNOUNCE_ALL: async () => (await prisma.announcement.findUniqueOrThrow({ where: { id: announceAll.id } })).status === "SENT",
     FLAG_ON_DANGEROUS: async () => (await prisma.facilityFeature.findUnique({ where: { flagKey_organizationId: { flagKey: dangerFlag.key, organizationId: knowledgeOrg.id } } }))?.enabled === true,
+    STAFF_MFA_RESET: async () => (await prisma.user.findUniqueOrThrow({ where: { id: resetVictim.id } })).mfaEnabledAt === null,
   };
-  const order: DangerousKind[] = ["REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON", "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "FACILITY_TIME_ZONE", "AI_RESUME", "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS"];
+  const order: DangerousKind[] = ["REAL_DATA_ON", "PHI_ANTHROPIC_ON", "PHI_VOYAGE_ON", "EXTERNAL_KNOWLEDGE_ON", "LANGUAGE_ON", "CLINICAL_SIGNOFF_RECORD", "CLINICAL_SIGNOFF_REVOKE", "ORG_SUSPEND", "ORG_OFFBOARD", "MEMBER_GRANT_PRIVILEGED", "MEMBER_REMOVE_PRIVILEGED", "FACILITY_TIME_ZONE", "AI_RESUME", "ANNOUNCE_ALL", "FLAG_ON_DANGEROUS", "STAFF_MFA_RESET"];
   const c5: string[] = [];
   for (const kind of order) {
     if (kind === "CLINICAL_SIGNOFF_REVOKE") params[kind].signOffId = (await activeSignOff())?.id ?? "none";
@@ -220,6 +236,29 @@ async function main() {
     await prisma.aiInteraction.create({ data: { id: randomUUID(), organizationId: (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId, facilityId: PUNE, userId: reg.userId, personId, role: "PATIENT", mode: "PATIENT_QA", language: "en", model: "mock", embeddingModel: "mock-hash-1024", embeddingVersion: 1, outcome: "ANSWERED", retrievedChunkIds: [], citedChunkIds: [], latencyMs: 120, metadataExpiresAt: new Date(Date.now() + 365 * 86_400_000), tier: 2, provider: "mock", intent: `PATIENT_QA:${CANARY.diagnosis}`, inputTokens: 900, outputTokens: 200 } });
   }
 
+  // Clinic first: a clinic (a new tenant type) with the same canaries on a walk-in, a visit and a prescription. The
+  // console shows clinics as counts only ("<5" under five), never the clinic's patients.
+  const clinic = await clinicWithDoctor(await platformVerifier(), `Canary Clinic ${tag}`);
+  const cDoc = await clinicCtx(clinic.userId, clinic.facilityId);
+  const cDesk = await clinicCtx((await clinicStaff(clinic.facilityId)).userId, clinic.facilityId);
+  const cTok = await registerWalkIn(cDesk, { fullName: `${CANARY.name} Walkin`, sex: "FEMALE", ageYears: 44, phone: `97${CANARY.phone.slice(2)}` });
+  const cVis = await startVisit(cDoc, { tokenId: cTok.tokenId });
+  await saveVisit(cDoc, cVis.encounterId, { note: `${CANARY.allergy} reported`, diagnoses: [CANARY.diagnosis] });
+  await signPrescription(cDoc, cVis.encounterId, { lines: [{ inn: "Paracetamol", strength: "650 mg", form: "TAB", dose: "1", frequency: "SOS", days: 3, timing: "AFTER_FOOD" }] });
+  const clinicUhid = (await prisma.patient.findUniqueOrThrow({ where: { id: cTok.patientId }, select: { uhid: true } })).uhid;
+  // Labs: the clinic's canary patient is also ordered tests at a lab, accepted (the lab's own record, the same canary
+  // name), entered with a critical value and released. The console shows labs as counts only.
+  const canaryLab = await labWithPathologist(await platformVerifier(), `Canary Lab ${tag}`);
+  const labTech = await labCtx((await labStaff(canaryLab.facilityId)).userId, canaryLab.facilityId);
+  const labTests = (await labCatalogue(canaryLab.facilityId)).tests;
+  const canaryReq = await orderLabTests(cDoc, cVis.encounterId, { labFacilityId: canaryLab.facilityId, catalogTestIds: [labTests.find((t) => t.code.endsWith("-FBS"))!.id] });
+  const canaryAcc = await acceptRequisition(labTech, canaryReq.id);
+  await markCollected(labTech, canaryAcc.accessionId);
+  await receiveSamples(labTech, canaryAcc.accessionId);
+  await enterLabResults(labTech, canaryAcc.accessionId, { values: (await accessionView(labTech, canaryAcc.accessionId)).tests.map((t) => ({ orderId: t.orderId, value: "451" })) });
+  await releaseAccession(await labCtx(canaryLab.userId, canaryLab.facilityId), canaryAcc.accessionId);
+  const labUhid = (await prisma.patient.findUniqueOrThrow({ where: { id: (await prisma.labAccession.findUniqueOrThrow({ where: { id: canaryAcc.accessionId } })).patientId }, select: { uhid: true } })).uhid;
+
   // ── HTTP ──
   // The email outbox (used in-process above) is refused by a production server at startup: not passed to it.
   const { base, child } = await startServer({ ADMIN_HOST: "127.0.0.1", CRON_SECRET: CANARY.secret, EMAIL_PROVIDER: "" });
@@ -240,9 +279,13 @@ async function main() {
     return { status: r.status, cookie, mfaRequired: !!body?.mfaRequired, detail: `login ${r.status}` };
   };
   const demoOrgId = (await prisma.facility.findUniqueOrThrow({ where: { id: PUNE }, select: { organizationId: true } })).organizationId;
-  const PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags", `/console/hospitals/${demoOrgId}`,
+  const BASE_PAGES = ["/console", "/console/approvals", "/console/hospitals", "/console/doctors", "/console/people", "/console/patients", "/console/switches", "/console/ai", "/console/health", "/console/security", "/console/compliance", "/console/integrations", "/console/incidents", "/console/pipeline", "/console/growth", "/console/network", "/console/records", "/console/launch", "/console/infra", "/console/support", "/console/comms", "/console/team", "/console/flags", `/console/hospitals/${demoOrgId}`,
     // Console 3: the new screens' content (cohorts, staff activity, gaps, budgets, provider health, Vercel) under the new filters.
     `/console/growth?range=90d&state=Maharashtra&role=DOCTOR&organizationId=${demoOrgId}`, "/console/network?range=30d&city=Pune&language=en", `/console/ai?range=30d&organizationId=${demoOrgId}&facilityId=${PUNE}`, `/console/hospitals/${demoOrgId}?range=30d&role=NURSE`, "/console?range=30d&state=Maharashtra"];
+  // Command centre: every screen in the navigation (one list for the sidebar, palette and this crawl), the operations
+  // drill-down, and every CSV export the console offers.
+  const PAGES = [...new Set([...BASE_PAGES, ...ALL_SCREENS.map((x) => x.href), `/console/operations/${demoOrgId}`])];
+  const EXPORTS = [...EXPORTABLE];
   const VIEWS = ["overview", "growth", "records", "network", "hospitals", "doctors", "people", "switches", "ai", "health", "security", "compliance", "integrations", "incidents", "pending"];
   try {
     // C1
@@ -281,17 +324,39 @@ async function main() {
     for (const v of VIEWS) crawled.push(await (await fetch(`${consoleBase}/api/console/view/${v}`, { headers: { cookie: sA.cookie } })).text());
     crawled.push(lookupText);
     crawled.push(await (await fetch(`${consoleBase}/api/console/search?q=${encodeURIComponent(CANARY.name.split(" ")[1])}`, { headers: { cookie: sA.cookie } })).text());
-    for (const view of ["overview", "growth", "doctors", "records", "ai"]) crawled.push(await (await fetch(`${consoleBase}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ view, query: "range=30d", reason: "Gate: canary crawl of the export" }) })).text());
+    for (const view of EXPORTS) crawled.push(await (await fetch(`${consoleBase}/api/console/export`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ view, query: "range=30d", reason: "Gate: canary crawl of the export" }) })).text());
+    // Command centre §19: every report template, generated by the owner, as HTML, PDF (its text) and CSV.
+    for (const t of Object.keys(TEMPLATES)) {
+      const g = await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ op: "report.generate", template: t, query: "range=30d", filters: t === "HOSPITAL_OPERATIONS" ? { organizationId: demoOrgId } : {} }) })).json() as { id?: string };
+      crawled.push(await (await fetch(`${consoleBase}/console/reports/${g.id}`, { headers: { cookie: sA.cookie } })).text());
+      const pdf = await fetch(`${consoleBase}/api/console/reports/${g.id}/pdf`, { headers: { cookie: sA.cookie } });
+      crawled.push(pdf.ok ? await pdfText(new Uint8Array(await pdf.arrayBuffer())) : `pdf ${pdf.status}`);
+      crawled.push(await (await fetch(`${consoleBase}/api/console/reports/${g.id}/csv`, { headers: { cookie: sA.cookie } })).text());
+    }
     // The action responses too (as support: a lookup by id, a refused partial lookup; as owner: an incident declared).
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sD.cookie }, body: JSON.stringify({ op: "patient.lookup", personId, reason: "Gate: canary lookup by id" }) })).text());
     crawled.push(await partial.clone().text().catch(() => ""));
     crawled.push(await (await fetch(`${consoleBase}/api/console/act`, { method: "POST", headers: { "content-type": "application/json", cookie: sA.cookie }, body: JSON.stringify({ op: "incident.declare", title: "Gate canary incident", severity: "SEV3" }) })).text());
-    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1], CANARY.aadhaar, CANARY.email, ...(uhid ? [uhid] : [])];
+    const needles = [CANARY.name, CANARY.diagnosis, CANARY.allergy, CANARY.phone, CANARY.secret, CANARY.name.split(" ")[1], CANARY.aadhaar, CANARY.email, ...(uhid ? [uhid] : []), clinicUhid, labUhid, canaryAcc.code, `97${CANARY.phone.slice(2)}`]; // Ids are opaque (the spine lists aggregate ids by design), so a patient or visit id is not a canary.
     const leaks = needles.filter((x) => crawled.some((t) => t.includes(x)));
+    for (const x of leaks) { const t = crawled.find((c) => c.includes(x))!; const i = t.indexOf(x); console.log(`  leak context: …${t.slice(Math.max(0, i - 80), i).replace(/[0-9]/g, "#")}<NEEDLE>${t.slice(i + x.length, i + x.length + 30).replace(/[0-9]/g, "#")}…`); }
     const audited = await prisma.platformAuditLog.count({ where: { action: "patient.lookup", targetId: personId ?? undefined } });
     report("C8: no clinical canary, name, full phone or secret in any console page or API response; a lookup shows the masked phone, needs the exact number, and is audited",
-      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + 10,
-      leaks.length ? `LEAKED ${leaks.length}` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
+      leaks.length === 0 && lookup.status === 200 && lookupText.includes(`••••••${CANARY.phone.slice(-4)}`) && partial.status === 400 && audited >= 1 && crawled.length === PAGES.length + VIEWS.length + EXPORTS.length + Object.keys(TEMPLATES).length * 3 + 5,
+      leaks.length ? `LEAKED ${leaks.length}: needle #${leaks.map((x) => needles.indexOf(x)).join(", #")} in ${leaks.map((x) => { const i = crawled.findIndex((t) => t.includes(x)); return i < PAGES.length ? PAGES[i] : `response #${i}`; }).join(", ")} of ${PAGES.length} pages, ${VIEWS.length} views` : `${crawled.length} responses; lookup ${lookup.status}; partial ${partial.status}; audited ${audited}`);
+
+    // Clinic first: the network screen counts providers by kind (clinics included), and clinic activity as counts.
+    const network = await (await fetch(`${consoleBase}/api/console/view/network`, { headers: { cookie: sA.cookie } })).json() as { providersByKind?: { cells: { key: string; value: unknown }[] }; clinicActivity?: { cells: { key: string; value: unknown }[] } };
+    const clinicCell = network.providersByKind?.cells.find((c) => c.key === "CLINIC");
+    const cellsOk = (xs?: { cells: { value: unknown }[] }) => !!xs && xs.cells.every((c) => c.value === "<5" || (typeof c.value === "number" && (c.value === 0 || c.value >= 5)));
+    report("C8b: the console shows clinics as aggregates only: providers by kind and clinic activity, under 5 shown as <5",
+      !!clinicCell && cellsOk(network.providersByKind) && cellsOk(network.clinicActivity) && (network.clinicActivity?.cells.length ?? 0) >= 1,
+      `CLINIC ${JSON.stringify(clinicCell?.value)}; activity ${JSON.stringify(network.clinicActivity?.cells)}`);
+
+    const labCells = (network as { labActivity?: { cells: { key: string; value: unknown }[] } }).labActivity;
+    report("C8c: the console shows labs as aggregates only: lab activity as counts, under 5 shown as <5",
+      cellsOk(labCells) && (labCells?.cells.length ?? 0) >= 1 && !!network.providersByKind?.cells.find((c) => c.key === "LAB"),
+      `activity ${JSON.stringify(labCells?.cells)}`);
 
     // C9 lockout
     for (let i = 0; i < 5; i++) await fetch(`${consoleBase}/api/scholar-auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": xff() }, body: JSON.stringify({ email: L.email, password: "wrong password here" }) });

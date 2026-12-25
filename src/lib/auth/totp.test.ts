@@ -41,7 +41,8 @@ describe("the sign-in challenge between password and code", () => {
     const [p, sig] = t.split(".");
     const other = Buffer.from(JSON.stringify({ u: "user-2", e: now + 60_000 })).toString("base64url");
     expect(readMfaChallenge(`${other}.${sig}`, now)).toBeNull();
-    expect(readMfaChallenge(`${p}.x${sig.slice(1)}`, now)).toBeNull();
+    // An altered signature (its first character changed: never to the same one, which made this flaky 1 time in 64).
+    expect(readMfaChallenge(`${p}.${sig[0] === "x" ? "y" : "x"}${sig.slice(1)}`, now)).toBeNull();
     expect(readMfaChallenge(undefined, now)).toBeNull();
   });
 });

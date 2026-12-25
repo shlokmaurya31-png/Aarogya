@@ -196,6 +196,17 @@ const ORDER = [
   "verify-postgres-cashless-claims",
   // Flagship 5, step 6c: resumable uploads.
   "verify-postgres-resumable-upload",
+  // Clinic first: the clinic's flows, its route boundary (HTTP; builds the app), and messaging by opt-in.
+  "verify-postgres-clinic-core",
+  "verify-postgres-clinic-tenancy",
+  "verify-postgres-message-links",
+  // Patient experience: prescriptions, the home, reminders and ABDM pulls.
+  "verify-postgres-patient-experience",
+  // Labs: orders in, the bench, release and critical alerts, home collection; the route boundary (HTTP).
+  "verify-postgres-lab-core",
+  "verify-postgres-lab-tenancy",
+  // Clinic pilot readiness: action budgets' services, critical alerts, proxy notices, collection centres, demo, feedback.
+  "verify-postgres-clinic-pilot",
   // §7: the core-journey replay test, extended at each spine step.
   "verify-postgres-core-journey",
   // Batch 4: bounded retries; runs after the tenancy sweep (checks its fixtures)

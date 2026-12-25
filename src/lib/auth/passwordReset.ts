@@ -1,4 +1,4 @@
-import { purposeKey } from "./keys";
+import { currentSigningKey, keyForVersion, splitVersioned } from "./keys";
 import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 /**
@@ -21,12 +21,9 @@ interface ResetPayload {
   f: string; // password-hash fingerprint
 }
 
-function secret(): Buffer {
-  return purposeKey("password-reset");
-}
-
-function sign(payload: string) {
-  return createHmac("sha256", secret()).update(`password-reset:${payload}`).digest("base64url");
+// Security wave 2: versioned like the session key (`.k<n>`; none: 0); the previous version verifies during rotation.
+function sign(payload: string, key: Buffer) {
+  return createHmac("sha256", key).update(`password-reset:${payload}`).digest("base64url");
 }
 
 export function passwordFingerprint(passwordHash: string) {
@@ -36,15 +33,19 @@ export function passwordFingerprint(passwordHash: string) {
 export function createResetToken(user: { id: string; passwordHash: string }, now = Date.now()): string {
   const payload: ResetPayload = { u: user.id, e: now + RESET_TTL_MS, f: passwordFingerprint(user.passwordHash) };
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${encoded}.${sign(encoded)}`;
+  const k = currentSigningKey("password-reset");
+  return `${encoded}.${sign(encoded, k.key)}${k.version ? `.k${k.version}` : ""}`;
 }
 
 /** Signature + expiry check only. Returns the claims; the caller must still check the fingerprint. */
 export function readResetToken(token: string, now = Date.now()): ResetPayload | null {
-  const [encoded, signature] = token.split(".");
-  if (!encoded || !signature) return null;
+  const t = splitVersioned(token);
+  if (!t) return null;
+  const key = keyForVersion("password-reset", t.version, process.env, now);
+  if (!key) return null;
+  const { body: encoded, signature } = t;
   const a = Buffer.from(signature);
-  const b = Buffer.from(sign(encoded));
+  const b = Buffer.from(sign(encoded, key));
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as ResetPayload;

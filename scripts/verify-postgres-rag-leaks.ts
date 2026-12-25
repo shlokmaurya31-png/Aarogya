@@ -40,6 +40,7 @@
  * Usage: DATABASE_URL=postgresql://... npx tsx scripts/verify-postgres-rag-leaks.ts
  */
 import "./lib/gateBootstrap";
+import { fieldAad } from "../src/lib/crypto/field";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../src/lib/db";
 import { registerPatientAccount } from "../src/lib/patient/selfRegistration";
@@ -144,7 +145,7 @@ async function askThrough(actor: AiActor, req: Omit<AccessRequest, "mode"> & { m
   const chunkTexts = (await prisma.ragChunk.findMany({ where: { id: { in: ids } }, select: { text: true, context: true } })).map((c) => `${c.context}\n${c.text}`);
   // The asker's own question names the canary; what the system added must not: the prompt's sources,
   // the answer, the citations, the interaction's chunks and its stored answer.
-  const stored = row.answerCiphertext ? decryptText(row.answerCiphertext, row.keyVersion!) : "";
+  const stored = row.answerCiphertext ? decryptText(row.answerCiphertext, row.keyVersion!, process.env, fieldAad("AiInteraction", "answerCiphertext", row.id)) : "";
   return [JSON.stringify(sent.slice(from).map((x) => x.sources)), JSON.stringify(r.sentences), JSON.stringify(r.citations), ...chunkTexts, stored].join("\n");
 }
 

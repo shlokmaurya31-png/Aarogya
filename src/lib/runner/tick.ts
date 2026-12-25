@@ -17,6 +17,10 @@ import { sweepConsentLapses } from "@/lib/person/consentLapse";
 import { sweepShareExpiry } from "@/lib/sharing/shares";
 import { sweepAccessRequestExpiry } from "@/lib/sharing/requests";
 import { sweepAccessSummaries } from "@/lib/person/notifications";
+import { sweepFollowUpReminders } from "@/lib/clinic/followUps";
+import { sweepCriticalAlerts } from "@/lib/lab/criticalAlerts";
+import { sweepReminders } from "@/lib/reminders/reminders";
+import { purgeCollectionAddresses } from "@/lib/lab/results";
 import { sweepNextSlots } from "@/lib/doctors/slots";
 import { purgeVerificationDocuments } from "@/lib/doctors/verification";
 import { sweepComingOfAge } from "@/lib/household/comingOfAge";
@@ -31,6 +35,9 @@ import { backfillShadowText } from "@/lib/rag/shadow";
 import { sweepRetrievalCache } from "@/lib/rag/retrievalCache";
 import { sweepEndedSessions } from "@/lib/auth/sessions";
 import { runDueActions } from "@/lib/platform/actions";
+import { purgeWebAuthnChallenges } from "@/lib/platform/passkeys";
+import { recordJobRun, purgeJobRuns } from "@/lib/platform/jobRuns";
+import { purgeErrorGroups } from "@/lib/platform/errorGroups";
 
 /**
  * Workflow spine §3.1 — one bounded unit of background work, used by the local
@@ -83,6 +90,10 @@ export interface RunTickResult {
   doctors: { slotsRefreshed: number; documentsPurged: number };
   /** Week 5b: managers told 30 days before a child turns 18; guardian grants lapsed on the day. */
   households: { noticed: number; cameOfAge: number };
+  clinics: { followUpReminders: number };
+  reminders: { sent: number; ended: number };
+  /** Labs: home-collection addresses deleted 30 days after collection. */
+  labs: { addressesPurged: number };
   insurance: { cardSharesEnded: number; checkInsLapsed: number; checkInNotices: number };
   /** Flagship 2, step 5: ward devices' dose leases past their expiry. Flagship 4b: CRITICAL conflicts open 15 minutes, escalated to the pharmacists. */
   offline: { leasesExpired: number; conflictsEscalated: number };
@@ -93,8 +104,10 @@ export interface RunTickResult {
   retrievalCacheSwept: number;
   /** RAG Phase 7b (ASVS V3.3): session rows ended more than 30 days ago. */
   sessionsSwept: number;
-  /** Platform console: dangerous actions past their 24-hour wait (one owner, no second approver). */
+  /** Platform console: dangerous actions past their wait (command centre §16.2: 1 hour, single owner). */
   consoleActionsRun: number;
+  /** Command centre §16.3, §18.3–18.4: housekeeping: expired WebAuthn challenges, job runs and error groups past 30 days. */
+  webauthnChallengesPurged: number;
   /** Decision 3b: authenticator setup reminders queued and emailed. */
   mfaReminders: { created: number; emailed: number };
   /** Decision 2b (Phase 8b): failed sign-in rows past their 90 days. */
@@ -108,7 +121,24 @@ export interface RunTickResult {
   moreWork: boolean;
 }
 
+/**
+ * Command centre §18.3: every tick is recorded in PlatformJobRun (start, duration, outcome, and each step's counts as
+ * numbers only), kept 30 days: the console's cron and worker history, and the retention jobs' record (closures
+ * purged, AI text cleared, sessions swept…). A failure is recorded by its error class, then rethrown.
+ */
 export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult> {
+  const startedAt = new Date();
+  try {
+    const result = await runTickSteps(opts);
+    await recordJobRun("tick", startedAt, "OK", result).catch(() => undefined);
+    return result;
+  } catch (err) {
+    await recordJobRun("tick", startedAt, "FAILED", {}, err instanceof Error ? err.name : "Error").catch(() => undefined);
+    throw err;
+  }
+}
+
+async function runTickSteps(opts: RunTickOptions = {}): Promise<RunTickResult> {
   const started = Date.now();
   const budgetMs = opts.budgetMs ?? 25_000;
   const eventBatchSize = opts.eventBatchSize ?? 100;
@@ -146,6 +176,13 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     ? { slotsRefreshed: (await sweepNextSlots({ now: opts.now })).refreshed, documentsPurged: (await purgeVerificationDocuments({ now: opts.now })).purged, uploadsPurged: (await purgeExpiredUploads({ now: opts.now })).purged }
     : { slotsRefreshed: 0, documentsPurged: 0, uploadsPurged: 0 };
   const households = Date.now() - started < budgetMs ? await sweepComingOfAge({ now: opts.now }) : { noticed: 0, cameOfAge: 0 };
+  // Clinic first: tomorrow's follow-ups, one reminder each, on an opted-in channel only.
+  const clinics = Date.now() - started < budgetMs ? { followUpReminders: (await sweepFollowUpReminders({ now: opts.now })).queued } : { followUpReminders: 0 };
+  // Patient experience: medicine reminders the person turned on (one per dose time, never in quiet hours).
+  const reminders = Date.now() - started < budgetMs ? await sweepReminders({ now: opts.now }) : { sent: 0, ended: 0 };
+  // Clinic pilot: critical alerts nobody acknowledged in 15 minutes are escalated (or the patient told).
+  const criticalAlerts = Date.now() - started < budgetMs ? await sweepCriticalAlerts({ now: opts.now }) : { escalated: 0, patientsTold: 0 };
+  const labs = { addressesPurged: Date.now() - started < budgetMs ? (await purgeCollectionAddresses({ now: opts.now })).purged : 0, criticalEscalated: criticalAlerts.escalated, criticalPatientsTold: criticalAlerts.patientsTold };
   // Week 5c: card shares past their expiry, check-ins nobody arrived for, and "check-in is open" notices.
   const insurance = Date.now() - started < budgetMs
     ? { cardSharesEnded: (await sweepExpiredCardShares(opts.now)).ended, checkInsLapsed: (await sweepStaleCheckIns(opts.now)).lapsed, checkInNotices: (await sweepCheckInOpen(opts.now)).queued }
@@ -159,6 +196,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
   const retrievalCacheSwept = Date.now() - started < budgetMs ? await sweepRetrievalCache(opts.now ?? new Date()) : 0;
   const sessionsSwept = Date.now() - started < budgetMs ? await sweepEndedSessions(opts.now ?? new Date()) : 0;
   const consoleActionsRun = Date.now() - started < budgetMs ? await runDueActions(opts.now ?? new Date()) : 0;
+  const webauthnChallengesPurged = Date.now() - started < budgetMs ? await purgeWebAuthnChallenges(opts.now ?? new Date()) + await purgeJobRuns(opts.now ?? new Date()) + await purgeErrorGroups(opts.now ?? new Date()) : 0;
   const mfaReminders = Date.now() - started < budgetMs ? await sweepMfaReminders({ now: opts.now }) : { created: 0, emailed: 0 };
   const failedSignInsPurged = Date.now() - started < budgetMs ? await purgeFailedSignIns(opts.now ?? new Date()) : 0;
   // Security wave 1: rate-limit and lockout counters whose window and block have ended.
@@ -181,6 +219,9 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     sharing,
     doctors,
     households,
+    clinics,
+    reminders,
+    labs,
     insurance,
     offline,
     knowledge,
@@ -188,6 +229,7 @@ export async function runTick(opts: RunTickOptions = {}): Promise<RunTickResult>
     retrievalCacheSwept,
     sessionsSwept,
     consoleActionsRun,
+    webauthnChallengesPurged,
     mfaReminders,
     failedSignInsPurged,
     rateLimitBucketsPurged,

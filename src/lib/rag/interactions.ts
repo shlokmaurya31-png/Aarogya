@@ -7,6 +7,7 @@ import { roleHasPermission } from "@/lib/auth/permissions";
 import type { Role } from "@prisma/client";
 import { currentTextKey, decryptText, encryptText } from "./textCrypto";
 import type { AiActor, AiAccess } from "./access";
+import { fieldAad } from "@/lib/crypto/field";
 import type { AiMode } from "./modes";
 
 /**
@@ -67,7 +68,7 @@ export async function logInteraction(input: LogInput): Promise<string> {
   const policy = await textPolicy(input);
   const key = currentTextKey();
   const text = policy && key && (input.question || input.answerText)
-    ? { questionCiphertext: encryptText(input.question ?? "", key.key), answerCiphertext: encryptText(input.answerText, key.key), keyVersion: key.version, textScope: policy.scope, textExpiresAt: new Date(now.getTime() + policy.days * DAY - 1000) }
+    ? { questionCiphertext: encryptText(input.question ?? "", key.key, fieldAad("AiInteraction", "questionCiphertext", input.id)), answerCiphertext: encryptText(input.answerText, key.key, fieldAad("AiInteraction", "answerCiphertext", input.id)), keyVersion: key.version, textScope: policy.scope, textExpiresAt: new Date(now.getTime() + policy.days * DAY - 1000) }
     : {};
   const a = input.access;
   const docIds = [...new Set((input.sources ?? []).map((s) => s.ragDocumentId).filter((x): x is string => !!x))];
@@ -158,7 +159,7 @@ export async function readInteractionText(input: { interactionId: string; reader
   if (!row || !row.questionCiphertext || !row.keyVersion || (row.textScope !== "STAFF_SAFETY" && row.textScope !== "PATIENT_OPT_IN_SAFETY_REVIEW")) throw new NotFoundError();
   await prisma.aiTextReadLog.create({ data: { interactionId: row.id, readerUserId: input.reader.userId, readerRole: input.reader.role, reasonCode: input.reasonCode as AiTextReadReason, ticketRef: input.ticketRef.trim() } });
   await recordAuditEvent("ai.interaction.text_read", input.reader.userId, { interactionId: row.id, reasonCode: input.reasonCode, ticketRef: input.ticketRef.trim() });
-  return { interactionId: row.id, mode: row.mode, createdAt: row.createdAt, question: decryptText(row.questionCiphertext, row.keyVersion), answer: row.answerCiphertext ? decryptText(row.answerCiphertext, row.keyVersion) : "" };
+  return { interactionId: row.id, mode: row.mode, createdAt: row.createdAt, question: decryptText(row.questionCiphertext, row.keyVersion, process.env, fieldAad("AiInteraction", "questionCiphertext", row.id)), answer: row.answerCiphertext ? decryptText(row.answerCiphertext, row.keyVersion, process.env, fieldAad("AiInteraction", "answerCiphertext", row.id)) : "" };
 }
 
 /** Interaction metadata for reviewers (never text). */

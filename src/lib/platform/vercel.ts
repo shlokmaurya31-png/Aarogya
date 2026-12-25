@@ -1,3 +1,4 @@
+import { outboundFetch } from "@/lib/net/outbound";
 import { prisma } from "@/lib/db";
 import { logError } from "@/lib/safeLog";
 import { hourOf } from "./metrics/rollup";
@@ -29,13 +30,12 @@ interface Deployment { uid: string; createdAt: number; state?: string; readyStat
 export async function importVercel(opts: { env?: Env; fetchImpl?: typeof fetch; now?: Date } = {}): Promise<{ deploys: number; trends: boolean } | null> {
   const env = opts.env ?? process.env;
   if (!vercelConfigured(env)) return null;
-  const f = opts.fetchImpl ?? fetch;
   const team = env.VERCEL_TEAM_ID ? `&teamId=${encodeURIComponent(env.VERCEL_TEAM_ID)}` : "";
   const headers = { authorization: `Bearer ${env.VERCEL_TOKEN}` };
   const scrub = (s: string) => (env.VERCEL_TOKEN ? s.split(env.VERCEL_TOKEN).join("[token]") : s);
   let deploys = 0, trends = false;
   try {
-    const r = await f(`${VERCEL_API}/v6/deployments?projectId=${encodeURIComponent(env.VERCEL_PROJECT_ID!)}&limit=50${team}`, { headers });
+    const r = await outboundFetch("VERCEL", `${VERCEL_API}/v6/deployments?projectId=${encodeURIComponent(env.VERCEL_PROJECT_ID!)}&limit=50${team}`, { headers }, { fetchImpl: opts.fetchImpl });
     if (!r.ok) throw new Error(`deployments ${r.status}`);
     const body = (await r.json()) as { deployments?: Deployment[] };
     for (const d of body.deployments ?? []) {
@@ -52,7 +52,7 @@ export async function importVercel(opts: { env?: Env; fetchImpl?: typeof fetch; 
   }
   try {
     const path = env.VERCEL_OBSERVABILITY_PATH || DEFAULT_OBSERVABILITY_PATH;
-    const r = await f(`${VERCEL_API}${path}?projectId=${encodeURIComponent(env.VERCEL_PROJECT_ID!)}&since=${encodeURIComponent(new Date((opts.now ?? new Date()).getTime() - 3_600_000).toISOString())}${team}`, { headers });
+    const r = await outboundFetch("VERCEL", `${VERCEL_API}${path}?projectId=${encodeURIComponent(env.VERCEL_PROJECT_ID!)}&since=${encodeURIComponent(new Date((opts.now ?? new Date()).getTime() - 3_600_000).toISOString())}${team}`, { headers }, { fetchImpl: opts.fetchImpl });
     if (!r.ok) throw new Error(`observability ${r.status}`);
     const b = (await r.json()) as { errors?: number; p95Ms?: number };
     const hour = hourOf(opts.now ?? new Date()).start;
