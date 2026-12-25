@@ -2,6 +2,7 @@ import { countRateLimitHit } from "@/lib/platform/rateLimitHits";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { logError } from "@/lib/safeLog";
+import { rateLimitNow } from "@/lib/time/clock";
 
 /**
  * Security wave 1: rate limits counted in the database, so every server instance shares them (no in-memory per-instance
@@ -17,7 +18,7 @@ export interface RateLimitResult {
 
 export const bucketKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
-export async function rateLimit(key: string, limit: number, windowMs: number, now = Date.now()): Promise<RateLimitResult> {
+export async function rateLimit(key: string, limit: number, windowMs: number, now = rateLimitNow()): Promise<RateLimitResult> {
   const r = await rateLimitInner(key, limit, windowMs, now);
   if (!r.allowed) countRateLimitHit(key); // command centre §18.5: the key's prefix only
   return r;
