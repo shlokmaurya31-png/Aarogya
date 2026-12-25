@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "ಫಾಲೋ-ಅಪ್‌ಗಳು", "fu.overdue": "ಅವಧಿ ಮೀರಿದೆ", "fu.done": "ಆಯಿತು", "fu.cancel": "ರದ್ದುಮಾಡಿ", "fu.empty": "ಯಾವುದೇ ಫಾಲೋ-ಅಪ್ ಬಾಕಿ ಇಲ್ಲ.", "fu.week": "ಮುಂದಿನ 7 ದಿನಗಳು",
   "dayClose.visits": "ಭೇಟಿಗಳು", "dayClose.receipts": "ರಸೀದಿಗಳು", "dayClose.total": "ಒಟ್ಟು ಸಂಗ್ರಹ", "dayClose.close": "ದಿನ ಮುಕ್ತಾಯಗೊಳಿಸಿ", "dayClose.closed": "ದಿನ ಮುಕ್ತಾಯವಾಗಿದೆ", "dayClose.report": "ಕಳೆದ 30 ದಿನಗಳು",
   "settings.letterhead": "ಲೆಟರ್‌ಹೆಡ್", "settings.team": "ತಂಡ", "settings.addByEmail": "ಇಮೇಲ್ ಮೂಲಕ ಸಿಬ್ಬಂದಿ ಲಾಗಿನ್ ಸೇರಿಸಿ", "settings.add": "ಸೇರಿಸಿ", "settings.remove": "ತೆಗೆದುಹಾಕಿ",
-  "settings.addRoom": "ಕೊಠಡಿ ಸೇರಿಸಿ", "settings.aiOff": "ಈ ಕ್ಲಿನಿಕ್‌ಗೆ AI ಆಫ್ ಆಗಿದೆ.", "settings.admin": "ಆಡ್ಮಿನ್",
+  "settings.addRoom": "ಕೊಠಡಿ ಸೇರಿಸಿ", "settings.aiOff": "ಈ ಕ್ಲಿನಿಕ್‌ಗೆ AI ಆಫ್ ಆಗಿದೆ.", "settings.admin": "ಆಡ್ಮಿನ್", "settings.roleDoctor": "ವೈದ್ಯರು", "settings.roleDesk": "ಮುಂಭಾಗದ ಮೇಜು",
   "common.error": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.", "common.loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ…", "common.back": "ಹಿಂದೆ",
   "link.title": "ನಿಮ್ಮ ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್", "link.lead": "ಈ ಲಿಂಕ್ ಒಂದು ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್ ಅನ್ನು, ಕೆಲವು ಬಾರಿ, 24 ಗಂಟೆಗಳವರೆಗೆ ತೆರೆಯುತ್ತದೆ.", "link.open": "ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್ ತೆರೆಯಿರಿ",
   "link.expired": "ಈ ಲಿಂಕ್‌ನ ಅವಧಿ ಮುಗಿದಿದೆ.", "link.signIn": "ಎಲ್ಲವನ್ನೂ ನೋಡಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",

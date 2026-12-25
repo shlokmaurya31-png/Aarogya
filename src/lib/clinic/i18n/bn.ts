@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "ফলো-আপ", "fu.overdue": "সময় পেরিয়ে গেছে", "fu.done": "হয়ে গেছে", "fu.cancel": "বাতিল করুন", "fu.empty": "কোনো ফলো-আপ বাকি নেই।", "fu.week": "পরের 7 দিন",
   "dayClose.visits": "ভিজিট", "dayClose.receipts": "রসিদ", "dayClose.total": "মোট আদায়", "dayClose.close": "দিন বন্ধ করুন", "dayClose.closed": "দিন বন্ধ হয়েছে", "dayClose.report": "গত 30 দিন",
   "settings.letterhead": "লেটারহেড", "settings.team": "দল", "settings.addByEmail": "ইমেল দিয়ে স্টাফ লগইন যোগ করুন", "settings.add": "যোগ করুন", "settings.remove": "সরান",
-  "settings.addRoom": "ঘর যোগ করুন", "settings.aiOff": "এই ক্লিনিকের জন্য AI বন্ধ।", "settings.admin": "অ্যাডমিন",
+  "settings.addRoom": "ঘর যোগ করুন", "settings.aiOff": "এই ক্লিনিকের জন্য AI বন্ধ।", "settings.admin": "অ্যাডমিন", "settings.roleDoctor": "ডাক্তার", "settings.roleDesk": "ফ্রন্ট ডেস্ক",
   "common.error": "কিছু ভুল হয়েছে। আবার চেষ্টা করুন।", "common.loading": "লোড হচ্ছে…", "common.back": "ফিরে যান",
   "link.title": "আপনার প্রেসক্রিপশন", "link.lead": "এই লিংক একটি প্রেসক্রিপশন, কয়েকবার, 24 ঘণ্টা পর্যন্ত খোলে।", "link.open": "প্রেসক্রিপশন খুলুন",
   "link.expired": "এই লিংকের মেয়াদ শেষ।", "link.signIn": "সব দেখতে সাইন ইন করুন",

@@ -1,3 +1,4 @@
+import { doseWithStrength } from "@/lib/medicines/doseText";
 import { Prisma, type RagOrigin, type RagSourceType } from "@prisma/client";
 import { rerankBest } from "./lexicon";
 import { tokenEconomy } from "./economy";
@@ -200,14 +201,14 @@ async function liveFacts(access: AiAccess): Promise<LiveFact[]> {
   if (access.live.medications) {
     const orders = await prisma.medicationOrder.findMany({
       where: { patientId: { in: patientIds }, encounter: { facilityId: { in: facilityIds } }, status: { in: ["ORDERED", "PHARMACY_REVIEW", "VERIFIED", "DISPENSED", "ACTIVE"] } },
-      orderBy: { orderedAt: "desc" }, take: 30, select: { id: true, drugName: true, genericName: true, dose: true, route: true, frequency: true, orderedAt: true, status: true },
+      orderBy: { orderedAt: "desc" }, take: 30, select: { id: true, drugName: true, genericName: true, strength: true, dose: true, route: true, frequency: true, orderedAt: true, status: true },
     });
     const { from, to } = access.live.period ?? {};
     for (const o of orders) {
       if (!ok(`${o.drugName} ${o.genericName ?? ""}`)) continue;
       // Week 4c: a share's period limits the live medicines too.
       if ((from && o.orderedAt < from) || (to && o.orderedAt > to)) continue;
-      out.push({ chunkId: `live:med:${o.id}`, context: `[Active medicine · ${o.drugName} · ${isoDay(o.orderedAt)} · verified]`, text: `Active medicine: ${o.drugName} ${o.dose} ${o.route.toLowerCase()} ${o.frequency} (ordered ${isoDay(o.orderedAt)}, ${o.status.toLowerCase().replace(/_/g, " ")}).`, origin: "VERIFIED", sourceType: "MEDICATION_ORDER", sourceId: o.id, recordedAt: o.orderedAt });
+      out.push({ chunkId: `live:med:${o.id}`, context: `[Active medicine · ${o.drugName} · ${isoDay(o.orderedAt)} · verified]`, text: `Active medicine: ${o.drugName} ${doseWithStrength(o)} ${o.route.toLowerCase()} ${o.frequency} (ordered ${isoDay(o.orderedAt)}, ${o.status.toLowerCase().replace(/_/g, " ")}).`, origin: "VERIFIED", sourceType: "MEDICATION_ORDER", sourceId: o.id, recordedAt: o.orderedAt });
     }
     if (access.live.nurseView) {
       const since = new Date(Date.now() - 12 * 3_600_000), until = new Date(Date.now() + 12 * 3_600_000);

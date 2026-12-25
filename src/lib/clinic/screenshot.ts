@@ -31,7 +31,8 @@ export function maskedClone(root: HTMLElement, opts: { skip?: string } = {}): { 
   clone.querySelectorAll("script, noscript, iframe, video, canvas").forEach((e) => e.remove());
   const main = clone.querySelector("main") ?? clone;
   // Form values: the copy doesn't carry what was typed, so set them, masked.
-  const live = root.querySelectorAll("input, textarea, select");
+  // Paired by position, so leave out what the copy left out (else the feedback text lands in another field).
+  const live = [...root.querySelectorAll("input, textarea, select")].filter((e) => !(opts.skip && e.closest(opts.skip)));
   const copies = clone.querySelectorAll("input, textarea, select");
   live.forEach((el, i) => {
     const c = copies[i] as HTMLInputElement | undefined;

@@ -102,6 +102,14 @@ async function dayBounds(facilityId: string, day: string) {
   return zonedDay(day, tz);
 }
 
+/** The tokens that became a visit: the patient is with the doctor, or done. One still waiting or skipped isn't a visit. */
+async function visited<T extends { queueEntryId: string }>(facilityId: string, tokens: T[]): Promise<T[]> {
+  if (!tokens.length) return [];
+  const rows = await prisma.queueEntry.findMany({ where: { facilityId, id: { in: tokens.map((t) => t.queueEntryId) }, status: { in: ["IN_SERVICE", "COMPLETED"] } }, select: { id: true } });
+  const ids = new Set(rows.map((r) => r.id));
+  return tokens.filter((t) => ids.has(t.queueEntryId));
+}
+
 /** Today's money, by mode (counts and sums only), and the visits. */
 export async function daySummary(ctx: ClinicContext, dayArg?: string) {
   const day = dayArg && /^\d{4}-\d{2}-\d{2}$/.test(dayArg) ? dayArg : await clinicToday(ctx.facilityId);
@@ -109,7 +117,7 @@ export async function daySummary(ctx: ClinicContext, dayArg?: string) {
   const [payments, receipts, visits, closed] = await Promise.all([
     prisma.payment.groupBy({ by: ["method"], where: { facilityId: ctx.facilityId, receivedAt: { gte: start, lt: end }, status: "RECEIVED" }, _sum: { amountMinor: true }, _count: { _all: true } }),
     prisma.invoice.count({ where: { facilityId: ctx.facilityId, issuedAt: { gte: start, lt: end } } }),
-    prisma.clinicToken.count({ where: { facilityId: ctx.facilityId, day } }),
+    prisma.clinicToken.findMany({ where: { facilityId: ctx.facilityId, day }, select: { day: true, queueEntryId: true } }).then((ts) => visited(ctx.facilityId, ts)).then((ts) => ts.length),
     prisma.clinicDayClose.findUnique({ where: { facilityId_day: { facilityId: ctx.facilityId, day } }, select: { createdAt: true } }),
   ]);
   const byMethod = Object.fromEntries(payments.map((p) => [p.method, { count: p._count._all, amountMinor: p._sum.amountMinor ?? 0 }]));
@@ -138,12 +146,12 @@ export async function clinicReport(ctx: ClinicContext) {
   const tz = await facilityTimeZone(prisma, ctx.facilityId);
   const since = new Date(appNow().getTime() - 30 * 86_400_000);
   const [tokens, pays] = await Promise.all([
-    prisma.clinicToken.groupBy({ by: ["day"], where: { facilityId: ctx.facilityId, createdAt: { gte: since } }, _count: { _all: true } }),
+    prisma.clinicToken.findMany({ where: { facilityId: ctx.facilityId, createdAt: { gte: since } }, select: { day: true, queueEntryId: true } }).then((ts) => visited(ctx.facilityId, ts)),
     prisma.payment.findMany({ where: { facilityId: ctx.facilityId, receivedAt: { gte: since }, status: "RECEIVED" }, select: { method: true, amountMinor: true, receivedAt: true } }),
   ]);
   const days = new Map<string, { day: string; visits: number; cashMinor: number; upiMinor: number }>();
   const get = (d: string) => days.get(d) ?? days.set(d, { day: d, visits: 0, cashMinor: 0, upiMinor: 0 }).get(d)!;
-  for (const t of tokens) get(t.day).visits = t._count._all;
+  for (const t of tokens) get(t.day).visits += 1;
   for (const p of pays) {
     const d = get(zonedDay(p.receivedAt, tz).day);
     if (p.method === "CASH") d.cashMinor += p.amountMinor;

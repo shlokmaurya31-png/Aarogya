@@ -95,7 +95,7 @@ export async function printRequisition(ctx: ClinicContext, requisitionId: string
     },
     {
       facilityId: ctx.facilityId, issuedByUserId: ctx.session.userId, patientId: r.patientId, encounterId: r.encounterId,
-      letterhead: { facilityName: lh.name, addressLines: lh.addressLines, ...(lh.phone ? { contactLine: `Phone ${lh.phone}` } : {}), ...(doctor ? { authorName: doctor.displayName, authorRegistration: `Reg. No. ${doctor.registrationNumber} (${doctor.stateCouncil.replace(/_/g, " ")})` } : {}) },
+      letterhead: { facilityName: lh.name, addressLines: lh.addressLines, ...(lh.phone ? { contactLine: `Phone ${lh.phone}` } : {}), ...(doctor ? { authorName: doctor.displayName, authorRegistration: `${doctor.registrationNumber} (${doctor.stateCouncil.replace(/_/g, " ")})` } : {}) },
     },
   );
   return { downloadUrl: doc.downloadUrl };

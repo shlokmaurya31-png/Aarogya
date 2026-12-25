@@ -68,13 +68,13 @@ export async function personPrescriptions(userId: string, memberPersonId?: strin
   if (!patientIds.length) return { prescriptions: [] };
   const orders = await prisma.medicationOrder.findMany({
     where: { patientId: { in: patientIds }, status: { notIn: ["CANCELLED"] } }, orderBy: { orderedAt: "desc" }, take: 300,
-    select: { id: true, encounterId: true, drugName: true, genericName: true, dose: true, frequency: true, durationDays: true, timing: true, specialInstructions: true, orderedAt: true, status: true, orderedBy: { select: { user: { select: { displayName: true } } } }, encounter: { select: { facility: { select: { name: true, kind: true } } } } },
+    select: { id: true, encounterId: true, drugName: true, genericName: true, strength: true, dose: true, frequency: true, durationDays: true, timing: true, specialInstructions: true, orderedAt: true, status: true, orderedBy: { select: { user: { select: { displayName: true } } } }, encounter: { select: { facility: { select: { name: true, kind: true } } } } },
   });
   const docs = await prisma.clinicalDocument.findMany({ where: { encounterId: { in: [...new Set(orders.map((o) => o.encounterId))] }, type: "PRESCRIPTION", status: "CURRENT", accessPolicy: "PATIENT_VISIBLE" }, select: { id: true, encounterId: true }, orderBy: { createdAt: "desc" } });
   const byVisit = new Map<string, { visitId: string; at: string; facility: string; facilityKind: string; doctor: string; documentId: string | null; lines: unknown[] }>();
   for (const o of orders) {
     const v = byVisit.get(o.encounterId) ?? { visitId: o.encounterId, at: o.orderedAt.toISOString(), facility: o.encounter.facility.name, facilityKind: o.encounter.facility.kind ?? "HOSPITAL", doctor: o.orderedBy.user?.displayName ?? "", documentId: docs.find((d) => d.encounterId === o.encounterId)?.id ?? null, lines: [] };
-    v.lines.push({ orderId: o.id, name: o.genericName ?? o.drugName, brand: o.genericName && o.genericName !== o.drugName ? o.drugName : null, dose: o.dose, frequency: o.frequency, days: o.durationDays, timing: o.timing, instructions: o.specialInstructions, active: o.status === "ACTIVE" });
+    v.lines.push({ orderId: o.id, name: o.genericName ?? o.drugName, brand: o.genericName && o.genericName !== o.drugName ? o.drugName : null, strength: o.strength, dose: o.dose, frequency: o.frequency, days: o.durationDays, timing: o.timing, instructions: o.specialInstructions, active: o.status === "ACTIVE" });
     byVisit.set(o.encounterId, v);
   }
   return { prescriptions: [...byVisit.values()] };

@@ -131,6 +131,7 @@ async function main() {
   await signPrescription(doc, vis2.encounterId, { lines: last.lines, repeated: "LAST" });
   const repeatMs = performance.now() - r0;
   report("Repeat last brings back the same medicines", last.lines.map((l) => l.inn).sort().join() === "Amlodipine,Paracetamol");
+  report("Repeat last keeps each medicine's strength, as signed", last.lines.map((l) => l.strength ?? "").sort().join() === "5 mg,650 mg", last.lines.map((l) => l.strength ?? "none").join());
   report("A repeat prescription (server share) well inside 30 s", repeatMs < 5_000, `${Math.round(repeatMs)} ms`);
 
   // 5. The record, by code.
@@ -166,6 +167,9 @@ async function main() {
   report("A receipt is issued and paid; the same key replays it", rc.dueMinor === 0 && rc2.replay === true && rc2.invoiceId === rc.invoiceId);
   report("ClinicReceiptIssued emitted once", (await events(F, "ClinicReceiptIssued")).length === 1);
   const sum = await daySummary(deskCtx);
+  const dayTokens = await prisma.clinicToken.findMany({ where: { facilityId: F, day: sum.day }, select: { queueEntryId: true } });
+  const seenNow = await prisma.queueEntry.count({ where: { id: { in: dayTokens.map((t) => t.queueEntryId) }, status: { in: ["IN_SERVICE", "COMPLETED"] } } });
+  report("The day counts visits, not patients still waiting", sum.visits === seenNow && seenNow < dayTokens.length, `${sum.visits} visits of ${dayTokens.length} tokens`);
   report("The day's summary counts the UPI payment", sum.byMethod.UPI?.amountMinor === 40000);
   await closeDay(doc);
   report("The day closes once (ClinicDayClosed)", (await events(F, "ClinicDayClosed")).length === 1 && (await refused(closeDay(doc))));

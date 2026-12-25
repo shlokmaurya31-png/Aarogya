@@ -85,7 +85,7 @@ export function VisitScreen({ encounterId }: { encounterId: string }) {
         <Panel title={t("visit.past")}>
           <ul className="flex flex-col gap-2 text-[14px]">
             {v.pastVisits.map((p) => (
-              <li key={p.id}><strong>{new Date(p.at).toLocaleDateString()}</strong> · {p.diagnoses.join(", ")}<br />{p.medicines.map((m) => `${m.drugName} ${m.dose} ${m.frequency}${m.durationDays ? ` × ${m.durationDays}` : ""}`).join("; ")}</li>
+              <li key={p.id}><strong>{new Date(p.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</strong> · {p.diagnoses.join(", ")}<br />{p.medicines.map((m) => `${m.drugName} ${m.dose} ${m.frequency}${m.durationDays ? ` × ${m.durationDays}` : ""}`).join("; ")}</li>
             ))}
           </ul>
         </Panel>

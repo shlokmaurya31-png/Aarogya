@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "ଫଲୋ-ଅପ୍", "fu.overdue": "ସମୟ ଅତିକ୍ରାନ୍ତ", "fu.done": "ହୋଇଗଲା", "fu.cancel": "ବାତିଲ୍ କରନ୍ତୁ", "fu.empty": "କୌଣସି ଫଲୋ-ଅପ୍ ବାକି ନାହିଁ।", "fu.week": "ଆଗାମୀ 7 ଦିନ",
   "dayClose.visits": "ସାକ୍ଷାତ", "dayClose.receipts": "ରସିଦ", "dayClose.total": "ମୋଟ ଆଦାୟ", "dayClose.close": "ଦିନ ବନ୍ଦ କରନ୍ତୁ", "dayClose.closed": "ଦିନ ବନ୍ଦ ହେଲା", "dayClose.report": "ଗତ 30 ଦିନ",
   "settings.letterhead": "ଲେଟରହେଡ୍", "settings.team": "ଦଳ", "settings.addByEmail": "ଇମେଲ୍ ଦ୍ୱାରା କର୍ମଚାରୀ ଲଗଇନ୍ ଯୋଡ଼ନ୍ତୁ", "settings.add": "ଯୋଡ଼ନ୍ତୁ", "settings.remove": "ହଟାନ୍ତୁ",
-  "settings.addRoom": "କୋଠରୀ ଯୋଡ଼ନ୍ତୁ", "settings.aiOff": "ଏହି କ୍ଲିନିକ ପାଇଁ AI ବନ୍ଦ ଅଛି।", "settings.admin": "ଆଡମିନ୍",
+  "settings.addRoom": "କୋଠରୀ ଯୋଡ଼ନ୍ତୁ", "settings.aiOff": "ଏହି କ୍ଲିନିକ ପାଇଁ AI ବନ୍ଦ ଅଛି।", "settings.admin": "ଆଡମିନ୍", "settings.roleDoctor": "ଡାକ୍ତର", "settings.roleDesk": "ଫ୍ରଣ୍ଟ ଡେସ୍କ",
   "common.error": "କିଛି ଭୁଲ ହେଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।", "common.loading": "ଲୋଡ୍ ହେଉଛି…", "common.back": "ପଛକୁ",
   "link.title": "ଆପଣଙ୍କ ପ୍ରେସକ୍ରିପସନ୍", "link.lead": "ଏହି ଲିଙ୍କ ଗୋଟିଏ ପ୍ରେସକ୍ରିପସନ୍, କିଛି ଥର, 24 ଘଣ୍ଟା ପର୍ଯ୍ୟନ୍ତ ଖୋଲେ।", "link.open": "ପ୍ରେସକ୍ରିପସନ୍ ଖୋଲନ୍ତୁ",
   "link.expired": "ଏହି ଲିଙ୍କର ମିଆଦ ସରିଯାଇଛି।", "link.signIn": "ସବୁ ଦେଖିବାକୁ ସାଇନ୍ ଇନ୍ କରନ୍ତୁ",

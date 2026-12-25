@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { RecoveryCodes } from "@/components/auth/RecoveryCodes";
 
 /**
  * Decision 2a: set up the authenticator app your role needs (after sign-in said so). The setup key is shown once; the
@@ -10,8 +11,10 @@ export default function EnrolAuthenticatorPage() {
   const router = useRouter();
   const [key, setKey] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const post = (body: object) => fetch("/api/scholar-auth/enrol", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  function done() { router.push("/"); router.refresh(); }
   async function begin() {
     setError(null);
     const r = await post({ action: "begin" });
@@ -22,14 +25,14 @@ export default function EnrolAuthenticatorPage() {
     e.preventDefault(); setError(null);
     const r = await post({ action: "confirm", code });
     const d = await r.json().catch(() => ({}));
-    if (r.ok) { router.push("/"); router.refresh(); } else setError(d?.error ?? "That code didn't work.");
+    if (r.ok) { if (d.recoveryCodes?.length) setCodes(d.recoveryCodes); else done(); } else setError(d?.error ?? "That code didn't work.");
   }
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
       <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6">
         <h1 className="text-xl font-semibold text-slate-900">Set up your authenticator app</h1>
         <p className="mt-1 text-sm text-slate-600">Your role needs a second step at sign-in. Add Aarogya to an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or similar), then enter the code it shows.</p>
-        {!key ? (
+        {codes ? <RecoveryCodes codes={codes} onDone={done} /> : !key ? (
           <div className="mt-4"><button onClick={begin} className="rounded bg-slate-800 px-3 py-2 font-medium text-white">Show my setup key</button></div>
         ) : (
           <form onSubmit={confirm} className="mt-4 space-y-3">

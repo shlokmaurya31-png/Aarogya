@@ -1,3 +1,4 @@
+import { doseWithStrength } from "@/lib/medicines/doseText";
 import { IDENTIFIER_SYSTEMS } from "../shared";
 import type {
   FhirPatient, FhirPractitioner, FhirOrganization, FhirEncounter, FhirCondition,
@@ -515,6 +516,7 @@ export interface MedicationOrderSource {
   encounterId: string;
   drugName: string;
   genericName?: string | null;
+  strength?: string | null;
   dose: string;
   route: string;
   frequency: string;
@@ -544,7 +546,7 @@ export function mapMedicationOrderToFhir(m: MedicationOrderSource): FhirMedicati
     authoredOn: iso(m.orderedAt),
     requester: ref("Practitioner", m.orderedByStaffId),
     dosageInstruction: [{
-      text: [m.dose, m.route, m.frequency].filter(Boolean).join(" "),
+      text: [doseWithStrength(m), m.route, m.frequency].filter(Boolean).join(" "),
       route: text(m.route),
       timing: { code: text(m.frequency) },
       ...(m.doseValue !== null && m.doseValue !== undefined

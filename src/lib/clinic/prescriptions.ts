@@ -11,6 +11,7 @@ import { generateAndStoreDocument } from "@/lib/documents/service";
 import type { Letterhead as PdfLetterhead } from "@/lib/documents/pdf/layout";
 import { ageInYears } from "@/lib/patient/age";
 import { parseBody } from "./validate";
+import { medicineLabel } from "@/lib/medicines/doseText";
 import { innKnown } from "./medicines";
 import type { Letterhead } from "./setup";
 import type { ClinicContext } from "./context";
@@ -110,7 +111,7 @@ export async function signPrescription(ctx: ClinicContext, encounterId: string, 
       const order = await tx.medicationOrder.create({
         data: {
           encounterId: e.id, patientId: e.patientId, drugName: l.brand ?? l.inn, genericName: l.inn, dose: l.dose, route: "ORAL", frequency: l.frequency,
-          durationDays: l.days, orderedByStaffId: ctx.staffId, status: "ACTIVE", orderId: envelope.id, formulation: l.form,
+          durationDays: l.days, orderedByStaffId: ctx.staffId, status: "ACTIVE", orderId: envelope.id, formulation: l.form, strength: l.strength || null,
           timing: l.timing === "ANY" ? null : l.timing, specialInstructions: l.instructions, prn: l.frequency === "SOS",
           safetyFlags: flags.length ? (flags as unknown as Prisma.InputJsonValue) : undefined, overrideReason: reason,
         },
@@ -159,11 +160,11 @@ export async function printPrescription(ctx: ClinicContext, encounterId: string,
   const letterhead: PdfLetterhead = {
     facilityName: lh.name, addressLines: lh.addressLines, ...(lh.phone ? { contactLine: `Phone ${lh.phone}` } : {}),
     // The signing doctor's own name and registration (a second doctor at the clinic signs as themselves).
-    ...(doctor ? { authorName: doctor.displayName, authorRegistration: `Reg. No. ${doctor.registrationNumber} (${doctor.stateCouncil.replace(/_/g, " ")})` } : { authorName: lh.registrationLines[0], authorRegistration: lh.registrationLines[1] }),
+    ...(doctor ? { authorName: doctor.displayName, authorRegistration: `${doctor.registrationNumber} (${doctor.stateCouncil.replace(/_/g, " ")})` } : { authorName: lh.registrationLines[0], authorRegistration: lh.registrationLines[1]?.replace(/^Reg\. No\. /, "") }),
   };
   const age = ageInYears(patient.dob);
   const items = orders.map((o) => ({
-    drug: [o.genericName ?? o.drugName, o.genericName && o.drugName !== o.genericName ? `(${o.drugName})` : ""].filter(Boolean).join(" "),
+    drug: medicineLabel(o),
     dose: o.dose,
     frequency: [FREQ_TEXT[o.frequency as (typeof FREQUENCIES)[number]] ?? o.frequency, o.timing ? TIMING_TEXT[o.timing as (typeof TIMINGS)[number]] : ""].filter(Boolean).join(", "),
     duration: o.durationDays ? `${o.durationDays} day${o.durationDays === 1 ? "" : "s"}` : "",
@@ -182,10 +183,11 @@ export async function printPrescription(ctx: ClinicContext, encounterId: string,
   );
 }
 
-function linesFromOrders(orders: { genericName: string | null; drugName: string; dose: string; frequency: string; durationDays: number | null; timing: string | null; specialInstructions: string | null; formulation: string | null }[]): RxLine[] {
+function linesFromOrders(orders: { genericName: string | null; drugName: string; dose: string; frequency: string; durationDays: number | null; timing: string | null; specialInstructions: string | null; formulation: string | null; strength: string | null }[]): RxLine[] {
   return orders.map((o) => ({
     inn: o.genericName ?? o.drugName,
     ...(o.genericName && o.drugName !== o.genericName ? { brand: o.drugName } : {}),
+    ...(o.strength ? { strength: o.strength } : {}),
     ...(o.formulation ? { form: o.formulation } : {}),
     dose: o.dose,
     frequency: (FREQUENCIES as readonly string[]).includes(o.frequency) ? (o.frequency as RxLine["frequency"]) : "OD",

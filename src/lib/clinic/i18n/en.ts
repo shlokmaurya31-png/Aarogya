@@ -129,7 +129,7 @@ const en = {
   "settings.remove": "Remove",
   "settings.addRoom": "Add a room",
   "settings.aiOff": "AI is off for this clinic.",
-  "settings.admin": "Admin",
+  "settings.admin": "Admin", "settings.roleDoctor": "doctor", "settings.roleDesk": "front desk",
   "common.error": "Something went wrong. Try again.",
   "common.loading": "Loading…",
   "common.back": "Back",

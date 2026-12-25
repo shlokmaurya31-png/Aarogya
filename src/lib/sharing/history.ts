@@ -1,3 +1,4 @@
+import { doseWithStrength } from "@/lib/medicines/doseText";
 import type { RagSensitiveCategory } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { sensitiveCategoryOf } from "@/lib/rag/sensitivity";
@@ -56,7 +57,7 @@ export async function shareHistory(scope: ShareScope) {
   const medicationOrders = has("PRESCRIPTIONS")
     ? (await prisma.medicationOrder.findMany({ where: { patientId: { in: ids } }, orderBy: { orderedAt: "desc" }, take: 100 }))
       .filter((m) => when(m.orderedAt) && ok(texts(m.drugName)))
-      .map((m) => ({ id: m.id, drugName: m.drugName, dose: m.dose, route: m.route, frequency: m.frequency, status: m.status, createdAt: m.orderedAt.toISOString() }))
+      .map((m) => ({ id: m.id, drugName: m.drugName, dose: doseWithStrength(m), route: m.route, frequency: m.frequency, status: m.status, createdAt: m.orderedAt.toISOString() }))
     : undefined;
 
   const labResults = has("LABS")

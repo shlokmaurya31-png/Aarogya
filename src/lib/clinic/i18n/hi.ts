@@ -128,7 +128,7 @@ const d: Record<ClinicKey, string> = {
   "settings.remove": "हटाएँ",
   "settings.addRoom": "कमरा जोड़ें",
   "settings.aiOff": "इस क्लिनिक के लिए AI बंद है।",
-  "settings.admin": "एडमिन",
+  "settings.admin": "एडमिन", "settings.roleDoctor": "डॉक्टर", "settings.roleDesk": "फ़्रंट डेस्क",
   "common.error": "कुछ गड़बड़ हुई। फिर से कोशिश करें।",
   "common.loading": "लोड हो रहा है…",
   "common.back": "वापस",

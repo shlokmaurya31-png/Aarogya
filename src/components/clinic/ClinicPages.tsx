@@ -109,7 +109,7 @@ export function SettingsPage() {
         <ul className="flex flex-col gap-2">
           {team.map((m) => (
             <li key={m.membershipId} className="flex items-center gap-2">
-              <span className="flex-1">{m.name} · {m.role.replace(/_/g, " ").toLowerCase()}{m.admin ? ` · ${t("settings.admin")}` : ""}</span>
+              <span className="flex-1">{m.name} · {t(m.role === "FRONT_DESK" ? "settings.roleDesk" : "settings.roleDoctor")}{m.admin ? ` · ${t("settings.admin")}` : ""}</span>
               {!m.admin ? <Btn tone="danger" onClick={() => void act(api(`/api/clinic/team/${m.membershipId}`, { method: "DELETE" }))}>{t("settings.remove")}</Btn> : null}
             </li>
           ))}

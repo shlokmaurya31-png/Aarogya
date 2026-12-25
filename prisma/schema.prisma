@@ -2811,6 +2811,8 @@ model MedicationOrder {
   order                 Order?    @relation(fields: [orderId], references: [id])
   orderId               String?   @unique
   formulation           String?
+  /// The strength as the prescriber chose it ("5 mg", "500 mg + 125 mg"): never parsed, printed as written.
+  strength              String?
   strengthValue         Float?
   strengthUnit          String?
   doseValue             Float?

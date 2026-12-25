@@ -1,3 +1,4 @@
+import { doseWithStrength } from "@/lib/medicines/doseText";
 import { prisma } from "@/lib/db";
 import { importedRecordedBy } from "@/lib/hospital/legacyImport/display";
 import { resolvePatientIdsForRead } from "./merge";
@@ -89,7 +90,7 @@ function streamsFor(patientIds: string[], documentsVisible: Awaited<ReturnType<t
     { prefix: "note", fetch: async (r, take) => (await prisma.clinicalNote.findMany({ where: { encounter: { patientId: P }, createdAt: bound(r) }, select: { id: true, type: true, status: true, createdAt: true, author: STAFF_NAME }, orderBy: desc("createdAt"), take }))
       .map((n) => ({ id: `note-${n.id}`, timestamp: n.createdAt.toISOString(), type: "Note", summary: `${n.type} note ${n.status === "SIGNED" ? "signed" : n.status.toLowerCase()}`, actor: n.author?.user?.displayName, sourceType: "ClinicalNote", sourceId: n.id })) },
     { prefix: "medorder", fetch: async (r, take) => (await prisma.medicationOrder.findMany({ where: { patientId: P, orderedAt: bound(r) }, orderBy: desc("orderedAt"), take }))
-      .map((m) => ({ id: `medorder-${m.id}`, timestamp: m.orderedAt.toISOString(), type: "Medication", summary: `Medication ordered: ${m.drugName} ${m.dose} ${m.route} ${m.frequency}`, sourceType: "MedicationOrder", sourceId: m.id })) },
+      .map((m) => ({ id: `medorder-${m.id}`, timestamp: m.orderedAt.toISOString(), type: "Medication", summary: `Medication ordered: ${m.drugName} ${doseWithStrength(m)} ${m.route} ${m.frequency}`, sourceType: "MedicationOrder", sourceId: m.id })) },
     { prefix: "lab", fetch: async (r, take) => (await prisma.labOrder.findMany({ where: { patientId: P, orderedAt: bound(r) }, include: { results: { where: { isCurrent: true } } }, orderBy: desc("orderedAt"), take }))
       .map((l) => { const current = l.results[0]; return { id: `lab-${l.id}`, timestamp: l.orderedAt.toISOString(), type: "Order", summary: `Lab ordered: ${l.testName}${current ? ` — result: ${current.value} ${current.unit ?? ""}` : ""}`, sourceType: "LabOrder", sourceId: l.id }; }) },
     { prefix: "specimen-collected", fetch: async (r, take) => (await prisma.specimen.findMany({ where: { patientId: P, collectedAt: notNull(r) }, orderBy: desc("collectedAt"), take }))

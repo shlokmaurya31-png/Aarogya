@@ -20,7 +20,7 @@ export const SHEET: Record<Lang, { title: string; clinic: string; phone: string;
       "Tap the token to start the visit. Write the complaint, the diagnosis and the medicines.",
       "Sign the prescription. The patient gets it on their phone; print it if they want paper.",
       "Need a test? Order it from the visit. A critical result alerts you at once.",
-      "Follow-ups shows who is due back. The Day tab shows the day's visits and money.",
+      "Follow-ups shows who is due back. Day close shows the day's visits and money.",
     ],
     patients: "Patients: your prescriptions and reports come to your phone. Ask at the desk if you don't get them.",
     help: "Stuck, or something could be better? Tap \"Send feedback\" at the top of any screen.",
@@ -28,12 +28,12 @@ export const SHEET: Record<Lang, { title: string; clinic: string; phone: string;
   hi: {
     title: "Aarogya के साथ शुरुआत", clinic: "क्लिनिक", phone: "फ़ोन", timings: "समय", fee: "परामर्श फ़ीस",
     steps: [
-      "अपने फ़ोन पर Aarogya खोलें और साइन इन करें। Today में इंतज़ार कर रहे मरीज़ दिखते हैं।",
+      "अपने फ़ोन पर Aarogya खोलें और साइन इन करें। \"आज\" टैब में इंतज़ार कर रहे मरीज़ दिखते हैं।",
       "मरीज़ आए: उनका मोबाइल नंबर या नाम लिखें। नए हों तो जोड़ें; उन्हें टोकन मिलता है।",
       "विज़िट शुरू करने के लिए टोकन पर टैप करें। शिकायत, निदान और दवाइयाँ लिखें।",
       "पर्ची पर साइन करें। मरीज़ को यह उनके फ़ोन पर मिलती है; कागज़ चाहिए तो प्रिंट करें।",
       "जाँच चाहिए? विज़िट से ऑर्डर करें। गंभीर नतीजा आते ही आपको सूचना मिलती है।",
-      "Follow-ups में दिखता है कि किसे दोबारा आना है। Day टैब में दिन की विज़िट और पैसे दिखते हैं।",
+      "\"फ़ॉलो-अप\" में दिखता है कि किसे दोबारा आना है। \"दिन का हिसाब\" टैब में दिन की विज़िट और पैसे दिखते हैं।",
     ],
     patients: "मरीज़: आपकी पर्चियाँ और रिपोर्ट आपके फ़ोन पर आती हैं। न मिलें तो काउंटर पर पूछें।",
     help: "कहीं अटके, या कुछ बेहतर हो सकता है? किसी भी स्क्रीन पर ऊपर \"सुझाव भेजें\" पर टैप करें।",

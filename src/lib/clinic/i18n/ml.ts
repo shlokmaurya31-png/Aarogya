@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "ഫോളോ-അപ്പുകൾ", "fu.overdue": "സമയം കഴിഞ്ഞു", "fu.done": "കഴിഞ്ഞു", "fu.cancel": "റദ്ദാക്കുക", "fu.empty": "ഫോളോ-അപ്പുകൾ ഒന്നും ബാക്കിയില്ല.", "fu.week": "അടുത്ത 7 ദിവസം",
   "dayClose.visits": "സന്ദർശനങ്ങൾ", "dayClose.receipts": "രസീതുകൾ", "dayClose.total": "ആകെ ശേഖരിച്ചത്", "dayClose.close": "ദിവസം അവസാനിപ്പിക്കുക", "dayClose.closed": "ദിവസം അവസാനിച്ചു", "dayClose.report": "കഴിഞ്ഞ 30 ദിവസം",
   "settings.letterhead": "ലെറ്റർഹെഡ്", "settings.team": "ടീം", "settings.addByEmail": "ഇമെയിൽ വഴി സ്റ്റാഫ് ലോഗിൻ ചേർക്കുക", "settings.add": "ചേർക്കുക", "settings.remove": "നീക്കം ചെയ്യുക",
-  "settings.addRoom": "മുറി ചേർക്കുക", "settings.aiOff": "ഈ ക്ലിനിക്കിന് AI ഓഫാണ്.", "settings.admin": "അഡ്മിൻ",
+  "settings.addRoom": "മുറി ചേർക്കുക", "settings.aiOff": "ഈ ക്ലിനിക്കിന് AI ഓഫാണ്.", "settings.admin": "അഡ്മിൻ", "settings.roleDoctor": "ഡോക്ടർ", "settings.roleDesk": "ഫ്രണ്ട് ഡെസ്ക്",
   "common.error": "എന്തോ പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കുക.", "common.loading": "ലോഡ് ചെയ്യുന്നു…", "common.back": "തിരികെ",
   "link.title": "നിങ്ങളുടെ കുറിപ്പടി", "link.lead": "ഈ ലിങ്ക് ഒരു കുറിപ്പടി, ഏതാനും തവണ, 24 മണിക്കൂർ വരെ തുറക്കും.", "link.open": "കുറിപ്പടി തുറക്കുക",
   "link.expired": "ഈ ലിങ്കിന്റെ കാലാവധി കഴിഞ്ഞു.", "link.signIn": "എല്ലാം കാണാൻ സൈൻ ഇൻ ചെയ്യുക",

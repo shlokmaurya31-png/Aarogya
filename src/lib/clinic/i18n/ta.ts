@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "மறுபரிசோதனைகள்", "fu.overdue": "காலம் கடந்தது", "fu.done": "முடிந்தது", "fu.cancel": "ரத்துசெய்", "fu.empty": "நிலுவையில் மறுபரிசோதனை இல்லை.", "fu.week": "அடுத்த 7 நாட்கள்",
   "dayClose.visits": "வருகைகள்", "dayClose.receipts": "ரசீதுகள்", "dayClose.total": "மொத்த வசூல்", "dayClose.close": "நாளை முடி", "dayClose.closed": "நாள் முடிந்தது", "dayClose.report": "கடந்த 30 நாட்கள்",
   "settings.letterhead": "லெட்டர்ஹெட்", "settings.team": "குழு", "settings.addByEmail": "மின்னஞ்சல் மூலம் பணியாளர் உள்நுழைவைச் சேர்", "settings.add": "சேர்", "settings.remove": "நீக்கு",
-  "settings.addRoom": "அறை சேர்", "settings.aiOff": "இந்தக் கிளினிக்கிற்கு AI அணைக்கப்பட்டுள்ளது.", "settings.admin": "நிர்வாகி",
+  "settings.addRoom": "அறை சேர்", "settings.aiOff": "இந்தக் கிளினிக்கிற்கு AI அணைக்கப்பட்டுள்ளது.", "settings.admin": "நிர்வாகி", "settings.roleDoctor": "மருத்துவர்", "settings.roleDesk": "வரவேற்பு மேசை",
   "common.error": "ஏதோ தவறு நடந்தது. மீண்டும் முயலவும்.", "common.loading": "ஏற்றப்படுகிறது…", "common.back": "பின்செல்",
   "link.title": "உங்கள் மருந்துச் சீட்டு", "link.lead": "இந்த இணைப்பு ஒரு மருந்துச் சீட்டை, சில முறை, 24 மணி நேரம் வரை திறக்கும்.", "link.open": "மருந்துச் சீட்டைத் திற",
   "link.expired": "இந்த இணைப்பு காலாவதியாகிவிட்டது.", "link.signIn": "அனைத்தையும் பார்க்க உள்நுழையவும்",

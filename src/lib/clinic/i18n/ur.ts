@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "فالو اپ", "fu.overdue": "وقت گزر گیا", "fu.done": "ہو گیا", "fu.cancel": "منسوخ کریں", "fu.empty": "کوئی فالو اپ باقی نہیں۔", "fu.week": "اگلے 7 دن",
   "dayClose.visits": "ملاقاتیں", "dayClose.receipts": "رسیدیں", "dayClose.total": "کل وصولی", "dayClose.close": "دن بند کریں", "dayClose.closed": "دن بند ہو گیا", "dayClose.report": "پچھلے 30 دن",
   "settings.letterhead": "لیٹر ہیڈ", "settings.team": "ٹیم", "settings.addByEmail": "ای میل سے عملے کا لاگ ان شامل کریں", "settings.add": "شامل کریں", "settings.remove": "ہٹائیں",
-  "settings.addRoom": "کمرہ شامل کریں", "settings.aiOff": "اس کلینک کے لیے AI بند ہے۔", "settings.admin": "ایڈمن",
+  "settings.addRoom": "کمرہ شامل کریں", "settings.aiOff": "اس کلینک کے لیے AI بند ہے۔", "settings.admin": "ایڈمن", "settings.roleDoctor": "ڈاکٹر", "settings.roleDesk": "استقبالیہ",
   "common.error": "کچھ غلط ہو گیا۔ دوبارہ کوشش کریں۔", "common.loading": "لوڈ ہو رہا ہے…", "common.back": "واپس",
   "link.title": "آپ کا نسخہ", "link.lead": "یہ لنک ایک نسخہ، چند بار، 24 گھنٹے تک کھولتا ہے۔", "link.open": "نسخہ کھولیں",
   "link.expired": "اس لنک کی میعاد ختم ہو گئی ہے۔", "link.signIn": "سب کچھ دیکھنے کے لیے سائن ان کریں",

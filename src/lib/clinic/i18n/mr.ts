@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "फॉलो-अप", "fu.overdue": "वेळ उलटली", "fu.done": "झाले", "fu.cancel": "रद्द करा", "fu.empty": "कोणताही फॉलो-अप बाकी नाही.", "fu.week": "पुढील 7 दिवस",
   "dayClose.visits": "भेटी", "dayClose.receipts": "पावत्या", "dayClose.total": "एकूण जमा", "dayClose.close": "दिवस बंद करा", "dayClose.closed": "दिवस बंद झाला", "dayClose.report": "मागील 30 दिवस",
   "settings.letterhead": "लेटरहेड", "settings.team": "टीम", "settings.addByEmail": "ईमेलने स्टाफ लॉगिन जोडा", "settings.add": "जोडा", "settings.remove": "काढा",
-  "settings.addRoom": "खोली जोडा", "settings.aiOff": "या क्लिनिकसाठी AI बंद आहे.", "settings.admin": "ॲडमिन",
+  "settings.addRoom": "खोली जोडा", "settings.aiOff": "या क्लिनिकसाठी AI बंद आहे.", "settings.admin": "ॲडमिन", "settings.roleDoctor": "डॉक्टर", "settings.roleDesk": "फ्रंट डेस्क",
   "common.error": "काहीतरी चुकले. पुन्हा प्रयत्न करा.", "common.loading": "लोड होत आहे…", "common.back": "मागे",
   "link.title": "तुमचे प्रिस्क्रिप्शन", "link.lead": "ही लिंक एक प्रिस्क्रिप्शन, काही वेळा, 24 तासांपर्यंत उघडते.", "link.open": "प्रिस्क्रिप्शन उघडा",
   "link.expired": "या लिंकची मुदत संपली आहे.", "link.signIn": "सर्व पाहण्यासाठी साइन इन करा",

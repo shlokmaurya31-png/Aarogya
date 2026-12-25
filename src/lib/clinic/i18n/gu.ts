@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "ફોલો-અપ", "fu.overdue": "સમય વીતી ગયો", "fu.done": "થઈ ગયું", "fu.cancel": "રદ કરો", "fu.empty": "કોઈ ફોલો-અપ બાકી નથી.", "fu.week": "આગામી 7 દિવસ",
   "dayClose.visits": "મુલાકાતો", "dayClose.receipts": "રસીદો", "dayClose.total": "કુલ વસૂલાત", "dayClose.close": "દિવસ બંધ કરો", "dayClose.closed": "દિવસ બંધ થયો", "dayClose.report": "છેલ્લા 30 દિવસ",
   "settings.letterhead": "લેટરહેડ", "settings.team": "ટીમ", "settings.addByEmail": "ઇમેઇલથી સ્ટાફ લૉગિન ઉમેરો", "settings.add": "ઉમેરો", "settings.remove": "દૂર કરો",
-  "settings.addRoom": "રૂમ ઉમેરો", "settings.aiOff": "આ ક્લિનિક માટે AI બંધ છે.", "settings.admin": "એડમિન",
+  "settings.addRoom": "રૂમ ઉમેરો", "settings.aiOff": "આ ક્લિનિક માટે AI બંધ છે.", "settings.admin": "એડમિન", "settings.roleDoctor": "ડૉક્ટર", "settings.roleDesk": "ફ્રન્ટ ડેસ્ક",
   "common.error": "કંઈક ખોટું થયું. ફરી પ્રયાસ કરો.", "common.loading": "લોડ થાય છે…", "common.back": "પાછા",
   "link.title": "તમારું પ્રિસ્ક્રિપ્શન", "link.lead": "આ લિંક એક પ્રિસ્ક્રિપ્શન, થોડી વાર, 24 કલાક સુધી ખોલે છે.", "link.open": "પ્રિસ્ક્રિપ્શન ખોલો",
   "link.expired": "આ લિંકની મુદત પૂરી થઈ ગઈ છે.", "link.signIn": "બધું જોવા સાઇન ઇન કરો",

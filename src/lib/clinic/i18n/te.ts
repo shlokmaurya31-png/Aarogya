@@ -35,7 +35,7 @@ const d: Record<ClinicKey, string> = {
   "fu.title": "ఫాలో-అప్‌లు", "fu.overdue": "గడువు దాటింది", "fu.done": "అయింది", "fu.cancel": "రద్దు చేయండి", "fu.empty": "ఫాలో-అప్‌లు ఏవీ లేవు.", "fu.week": "తదుపరి 7 రోజులు",
   "dayClose.visits": "సందర్శనలు", "dayClose.receipts": "రసీదులు", "dayClose.total": "మొత్తం వసూలు", "dayClose.close": "రోజును ముగించండి", "dayClose.closed": "రోజు ముగిసింది", "dayClose.report": "గత 30 రోజులు",
   "settings.letterhead": "లెటర్‌హెడ్", "settings.team": "బృందం", "settings.addByEmail": "ఈమెయిల్‌తో స్టాఫ్ లాగిన్ జోడించండి", "settings.add": "జోడించండి", "settings.remove": "తీసివేయండి",
-  "settings.addRoom": "గది జోడించండి", "settings.aiOff": "ఈ క్లినిక్‌కు AI ఆఫ్‌లో ఉంది.", "settings.admin": "అడ్మిన్",
+  "settings.addRoom": "గది జోడించండి", "settings.aiOff": "ఈ క్లినిక్‌కు AI ఆఫ్‌లో ఉంది.", "settings.admin": "అడ్మిన్", "settings.roleDoctor": "డాక్టర్", "settings.roleDesk": "ఫ్రంట్ డెస్క్",
   "common.error": "ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.", "common.loading": "లోడ్ అవుతోంది…", "common.back": "వెనక్కి",
   "link.title": "మీ ప్రిస్క్రిప్షన్", "link.lead": "ఈ లింక్ ఒక ప్రిస్క్రిప్షన్‌ను, కొన్నిసార్లు, 24 గంటల వరకు తెరుస్తుంది.", "link.open": "ప్రిస్క్రిప్షన్ తెరవండి",
   "link.expired": "ఈ లింక్ గడువు ముగిసింది.", "link.signIn": "అన్నీ చూడటానికి సైన్ ఇన్ చేయండి",
