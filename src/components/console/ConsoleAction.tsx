@@ -1,12 +1,14 @@
 "use client";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { clearConfirmation, showConfirmation } from "./shell/confirmation";
 import { act, getAssertion } from "./webauthnClient";
 
 /**
  * One console action: a small form posting { op, ...fixed, ...fields } to /api/console/act. Fields are typed by the
  * person (a reason, a code); `fixed` are the target's identifiers. A field named "params.x" goes into `params`.
- * Shows the server's answer; refreshes the page on success.
+ * Shows the server's answer; refreshes the page on success. When that refresh takes this form off the screen (the row
+ * it acted on is gone), the answer moves to the shell's confirmation bar, so it is never lost before it is read.
  *
  * Command centre §16.2: a dangerous request first asks the server which path it takes. In single-owner mode a guarded
  * kind also needs the member's passkey or security key: the browser signs a challenge bound to this exact action,
@@ -16,12 +18,16 @@ export type Field = { name: string; label: string; type?: "text" | "password" | 
 
 export function ConsoleAction({ op, label, fixed = {}, fields = [], danger = false }: { op: string; label: string; fixed?: Record<string, unknown>; fields?: Field[]; danger?: boolean }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [values, setValues] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const confirmed = useRef<string | null>(null);
+  useEffect(() => () => { if (confirmed.current) showConfirmation({ path: pathname, text: confirmed.current }); }, [pathname]);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setMsg(null);
+    confirmed.current = null; clearConfirmation();
     const params: Record<string, unknown> = { ...((fixed.params as Record<string, unknown>) ?? {}) };
     const top: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(values)) { if (k.startsWith("params.")) params[k.slice(7)] = v; else top[k] = v; }
@@ -39,9 +45,11 @@ export function ConsoleAction({ op, label, fixed = {}, fields = [], danger = fal
     const d = await r.json().catch(() => ({}));
     setBusy(false);
     if (r.ok) {
-      setMsg({ ok: true, text: d?.mode === "SINGLE_OWNER" ? `Requested with your passkey: runs at ${new Date(d.executeAfter).toLocaleTimeString()} (in 1 hour) unless cancelled. You've been emailed; cancel from Approvals.`
+      const text = d?.mode === "SINGLE_OWNER" ? `Requested with your passkey: runs at ${new Date(d.executeAfter).toLocaleTimeString()} (in 1 hour) unless cancelled. You've been emailed; cancel from Approvals.`
         : d?.mode === "SINGLE_OWNER_INSTANT" ? "Done (single owner: this one runs at once)."
-        : d?.executeAfter ? `Requested: runs after ${d.executeAfter} unless cancelled.` : d?.id && op === "dangerous.request" ? "Requested: waits for a second owner or admin." : d?.account === null ? "No account matches." : "Done." });
+        : d?.executeAfter ? `Requested: runs after ${d.executeAfter} unless cancelled.` : d?.id && op === "dangerous.request" ? "Requested: waits for a second owner or admin." : d?.account === null ? "No account matches." : "Done.";
+      confirmed.current = `${label}: ${text}`;
+      setMsg({ ok: true, text });
       setValues({});
       router.refresh();
     } else setMsg({ ok: false, text: d?.error ?? `Refused (${r.status}).` });

@@ -473,6 +473,7 @@ All are in `src/components/console/ds/`. Server components unless they need stat
 
 - **Sidebar:** collapsible, grouped by area: Overview, Hospitals, Patients, Doctors, Operations, AI, Platform internals, Security, Compliance, Business, Reports, Settings. The collapsed state is kept per user. On a phone it is a drawer behind a menu button.
 - **Breadcrumbs** on every screen below the top level.
+- **Confirmations:** an action's answer shows beside its form. When the action takes that form off the screen (a retried dead letter leaves the list), the answer moves to a bar under the header and stays until it is dismissed, replaced by the next action, or the member leaves the screen.
 - **Command palette** (Ctrl/Cmd-K): jump to any screen, hospital, report or setting; run safe actions (generate a report, pause the live refresh, switch theme, pin the current screen to home). Dangerous actions are never runnable from the palette: it opens their screen instead.
 - **Recent items and favourites**, per user, in the palette and the sidebar.
 - **Notifications centre** (the bell): alerts (§14 a), pending dangerous actions with their countdown and a cancel button, scheduled reports ready, waivers expiring within 14 days, and checklist items due within 7 days. Read state is kept per user.
