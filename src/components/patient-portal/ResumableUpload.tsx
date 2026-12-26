@@ -93,8 +93,8 @@ export function ResumableUpload({ onUploaded }: { onUploaded: () => void }) {
         </label>
         {file && <span className="text-[12.5px] text-text-secondary" aria-live="polite">{file.name}</span>}
       </div>
-      <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 120))} placeholder="Title (optional)" aria-label="Title" className="min-h-[44px] w-full rounded-md border border-hairline bg-transparent px-3 py-2 text-[13px]" />
-      <button type="submit" disabled={!file || busy} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-50">
+      <input value={title} onChange={(e) => setTitle(e.target.value.slice(0, 120))} placeholder="Title (optional)" aria-label="Title" className="min-h-[44px] w-full rounded-xl border border-hairline-strong bg-transparent px-3 py-2 text-[13px]" />
+      <button type="submit" disabled={!file || busy} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-cyan px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-50">
         <Upload size={14} aria-hidden /> {busy ? "Uploading…" : "Upload"}
       </button>
       {phase.kind !== "idle" && (

@@ -35,9 +35,9 @@ function AddCard({ onDone }: { onDone: () => void }) {
     const r = await call("/api/patient/insurance/cards", { ...f, scheme: f.payerType === "GOVERNMENT_SCHEME" ? f.scheme : undefined, payerName: f.payerName || undefined, planName: f.planName || undefined, policyNumber: f.policyNumber || undefined, validTo: f.validTo || undefined });
     if (r.ok) onDone(); else setMsg(r.error);
   }
-  const input = "w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]";
+  const input = "w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-[13px]";
   return (
-    <div role="region" aria-label="Add a card" className="mt-3 space-y-2 rounded-xl border border-hairline p-3">
+    <div role="region" aria-label="Add a card" className="mt-3 space-y-2 rounded-2xl border border-hairline p-3.5">
       <select aria-label="Type" value={f.payerType} onChange={(e) => setF({ ...f, payerType: e.target.value })} className={input}>
         <option value="PRIVATE_INSURER">Health insurance</option><option value="CORPORATE">Employer (corporate) cover</option><option value="GOVERNMENT_SCHEME">Government scheme</option>
       </select>
@@ -50,10 +50,10 @@ function AddCard({ onDone }: { onDone: () => void }) {
       <input aria-label="Plan" placeholder="Plan (optional)" value={f.planName} onChange={(e) => setF({ ...f, planName: e.target.value })} className={input} />
       <input aria-label="Member number" placeholder="Member / card number" value={f.memberId} onChange={(e) => setF({ ...f, memberId: e.target.value })} className={input} />
       <input aria-label="Policy number" placeholder="Policy number (optional)" value={f.policyNumber} onChange={(e) => setF({ ...f, policyNumber: e.target.value })} className={input} />
-      <label className="flex items-center gap-2 text-[12.5px]">Valid until <input aria-label="Valid until" type="date" value={f.validTo} onChange={(e) => setF({ ...f, validTo: e.target.value })} className="rounded-md border border-hairline bg-surface px-2 py-1" /></label>
+      <label className="flex items-center gap-2 text-[12.5px]">Valid until <input aria-label="Valid until" type="date" value={f.validTo} onChange={(e) => setF({ ...f, validTo: e.target.value })} className="rounded-xl border border-hairline-strong bg-surface px-2 py-1" /></label>
       <p className="text-[11px] text-text-tertiary">Numbers are stored encrypted and shown only as the last 4 digits. The hospital sees your card only for a visit you check in for.</p>
       {msg && <p className="text-[12px] text-red">{msg}</p>}
-      <button onClick={save} disabled={!f.memberId} className="rounded-md bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-white disabled:opacity-50">Save card</button>
+      <button onClick={save} disabled={!f.memberId} className="rounded-full bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">Save card</button>
     </div>
   );
 }
@@ -89,7 +89,7 @@ function PayShare({ bill, onPaid }: { bill: Bill; onPaid: () => void }) {
   }
   return (
     <div className="mt-2">
-      <button onClick={pay} disabled={!!orderId} className="rounded-md bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-white disabled:opacity-50">Pay your share {rupees(bill.share.dueMinor)}</button>
+      <button onClick={pay} disabled={!!orderId} className="rounded-full bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">Pay your share {rupees(bill.share.dueMinor)}</button>
       {msg && <p className="mt-1 text-[12px] text-text-secondary" role="status">{msg}</p>}
     </div>
   );
@@ -111,7 +111,7 @@ function AttachDocuments({ requestId, onDone }: { requestId: string; onDone: () 
       ))}
       {msg && <p className="text-[12px] text-amber">{msg}</p>}
       {msg?.includes("sensitive") && <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={confirmSensitive} onChange={(e) => setConfirmSensitive(e.target.checked)} /> Yes, share it with the hospital for this claim</label>}
-      <button onClick={send} disabled={!picked.length} className="rounded-md border border-hairline px-2 py-1 text-[12px] disabled:opacity-50">Send to the hospital</button>
+      <button onClick={send} disabled={!picked.length} className="rounded-full border border-hairline px-2 py-1 text-[12px] disabled:opacity-50">Send to the hospital</button>
     </div>
   );
 }
@@ -119,7 +119,7 @@ function AttachDocuments({ requestId, onDone }: { requestId: string; onDone: () 
 function BillCard({ bill, reload }: { bill: Bill; reload: () => void }) {
   const [paid, setPaid] = useState(false);
   return (
-    <div role="region" aria-label={`Bill ${bill.invoiceNumber ?? ""}`.trim()} className="mt-3 rounded-xl border border-hairline p-3">
+    <div role="region" aria-label={`Bill ${bill.invoiceNumber ?? ""}`.trim()} className="mt-3 rounded-2xl border border-hairline p-3.5">
       <div className="flex items-center justify-between text-[13px]"><span className="font-medium">Bill {bill.invoiceNumber ?? ""}</span><StatusPill label={bill.statusLabel} /></div>
       <table className="mt-2 w-full text-[12.5px]" aria-label="Itemised bill">
         <tbody>
@@ -162,9 +162,9 @@ export default function InsurancePage() {
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-5">
-      <h1 className="text-[18px] font-semibold">Insurance</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Insurance</h1>
       <Card>
-        <div className="flex items-center justify-between"><SectionTitle>Your insurance cards</SectionTitle><button onClick={() => setAdding((v) => !v)} className="rounded-md border border-hairline px-2 py-1 text-[12px]">{adding ? "Close" : "Add a card"}</button></div>
+        <div className="flex items-center justify-between"><SectionTitle>Your insurance cards</SectionTitle><button onClick={() => setAdding((v) => !v)} className="rounded-full border border-hairline px-2 py-1 text-[12px]">{adding ? "Close" : "Add a card"}</button></div>
         {cards.state.status === "ok" && cards.state.data.cards.length ? (
           <ul className="space-y-2" aria-label="Cards">{cards.state.data.cards.map((c) => (
             <li key={c.id} className="text-[13px]"><span className="font-medium">{c.payerName}</span> · {c.payerTypeLabel}{c.planName ? ` · ${c.planName}` : ""} · {c.memberIdMasked}{c.validTo ? ` · valid until ${formatDate(c.validTo)}` : ""}</li>

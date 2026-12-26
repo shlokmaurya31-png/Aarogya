@@ -63,7 +63,7 @@ export function LabBookingScreen() {
   const when = (iso: string) => new Date(iso).toLocaleString(`${lang}-IN`, { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
     <div lang={lang} dir={dir} className="mx-auto flex max-w-2xl flex-col gap-3">
-      <h1 className="text-[20px] font-semibold">{t("book.title")}</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">{t("book.title")}</h1>
       {orders.length ? (
         <ul className="flex flex-col gap-2">
           {orders.map((o) => (
@@ -111,7 +111,7 @@ export function LabBookingScreen() {
             <input type="checkbox" className="h-5 w-5" checked={f.home} onChange={(e) => setF((x) => ({ ...x, home: e.target.checked }))} data-testid="book-home" />{t("book.home")}
           </label>
         ) : null}
-        {f.home ? <Field label={t("book.address")}><textarea required minLength={10} value={f.address} onChange={set("address")} rows={2} className="min-h-12 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-[16px]" data-testid="book-address" /></Field> : null}
+        {f.home ? <Field label={t("book.address")}><textarea required minLength={10} value={f.address} onChange={set("address")} rows={2} className="min-h-12 w-full rounded-2xl border border-hairline-strong bg-card px-3 py-2 text-[16px]" data-testid="book-address" /></Field> : null}
         {picked.length || order ? <p className="text-[15px] font-medium">{t("book.total", { amount: rupees(total) })}</p> : null}
         <p className="text-[13px] text-text-secondary">{t("book.reportNote")}</p>
         {msg ? <Note tone={msg.tone}>{msg.text}</Note> : null}
@@ -124,7 +124,7 @@ export function LabBookingScreen() {
             <li key={b.id} className="flex flex-wrap items-center gap-2 py-2 text-[14px]" data-testid="my-lab-booking">
               <span className="flex-1">{b.lab} · {when(b.slotStart)} · {b.tests.join(", ")}</span>
               <span data-testid="booking-status">{t(`status.${b.status}` as LabKey)}</span>
-              {b.amended ? <span className="rounded bg-amber-100 px-2 py-0.5 text-[13px] font-semibold text-amber-900" data-testid="report-amended">{t("book.amended")}</span> : null}
+              {b.amended ? <span className="rounded bg-amber/10 px-2 py-0.5 text-[13px] font-semibold text-amber" data-testid="report-amended">{t("book.amended")}</span> : null}
               {b.reportReady ? <Btn tone="plain" data-testid="open-report" onClick={() => void api<{ downloadUrl: string }>(`/api/patient/lab-bookings/${b.id}/report${f.forWhom ? `?memberPersonId=${encodeURIComponent(f.forWhom)}` : ""}`).then((r) => window.open(r.downloadUrl, "_blank", "noopener")).catch((x) => setMsg({ tone: "error", text: x.message }))}>{t("book.openReport")}</Btn> : null}
               {b.status === "REQUESTED" ? <Btn tone="plain" onClick={() => void api(`/api/patient/lab-bookings/${b.id}`, { method: "DELETE" }).then(() => loadMine(f.forWhom)).catch((x) => setMsg({ tone: "error", text: x.message }))}>{t("book.cancel")}</Btn> : null}
             </li>

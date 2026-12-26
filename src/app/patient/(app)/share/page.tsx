@@ -93,7 +93,7 @@ export default function PatientSharePage() {
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-center gap-2">
         <KeyRound size={18} className="text-brand" />
-        <h1 className="text-[20px] font-semibold tracking-tight">Share with a doctor</h1>
+        <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Share with a doctor</h1>
       </div>
       <p className="text-[13px] leading-relaxed text-text-secondary">
         Choose what to share, then generate a one-time code and read it out to your doctor. They see only
@@ -114,7 +114,7 @@ export default function PatientSharePage() {
           </p>
           <div className="mt-4"><ShareChoices value={choice} onChange={setChoice} /></div>
           <label className="mt-3 flex items-center justify-center gap-2 text-[12.5px]">Valid for
-            <select value={hours} onChange={(e) => setHours(Number(e.target.value))} aria-label="Valid for" className="rounded-md border border-hairline bg-transparent px-2 py-1">
+            <select value={hours} onChange={(e) => setHours(Number(e.target.value))} aria-label="Valid for" className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1">
               {[1, 4, 8, 24].map((h) => <option key={h} value={h}>{h} hour{h > 1 ? "s" : ""}</option>)}
             </select>
           </label>

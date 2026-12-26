@@ -53,11 +53,11 @@ function Booker({ doctor, loc, onBooked }: { doctor: Entry; loc: Loc; onBooked: 
     else setError(body?.error ?? "That didn't go through. Try another time.");
   }
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-hairline p-3" aria-label="Book">
+    <div className="mt-3 space-y-3 rounded-2xl border border-hairline p-3.5" aria-label="Book">
       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-        <input type="date" aria-label="Day" value={day} onChange={(e) => { setDay(e.target.value); setStart(""); }} className="rounded-md border border-hairline bg-transparent px-2 py-1" />
+        <input type="date" aria-label="Day" value={day} onChange={(e) => { setDay(e.target.value); setStart(""); }} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1" />
         {loc.modes.length > 1 && (
-          <select aria-label="Visit type" value={mode} onChange={(e) => setMode(e.target.value)} className="rounded-md border border-hairline bg-transparent px-2 py-1">
+          <select aria-label="Visit type" value={mode} onChange={(e) => setMode(e.target.value)} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1">
             {loc.modes.map((m) => <option key={m} value={m}>{m === "VIDEO" ? "Video" : "In person"}</option>)}
           </select>
         )}
@@ -65,13 +65,13 @@ function Booker({ doctor, loc, onBooked }: { doctor: Entry; loc: Loc; onBooked: 
       {slots === null ? <Empty>Loading times…</Empty> : slots.length === 0 ? <Empty>No free times that day.</Empty> : (
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Times">
           {slots.slice(0, 24).map((s) => (
-            <button key={s.start} role="radio" aria-checked={start === s.start} onClick={() => setStart(s.start)} className={`rounded-md border px-2 py-1 text-[12px] ${start === s.start ? "border-brand bg-accent/10" : "border-hairline"}`}>
+            <button key={s.start} role="radio" aria-checked={start === s.start} onClick={() => setStart(s.start)} className={`rounded-full border px-2 py-1 text-[12px] ${start === s.start ? "border-brand bg-accent/10" : "border-hairline"}`}>
               {new Date(s.start).toLocaleTimeString(undefined, { timeStyle: "short" })}
             </button>
           ))}
         </div>
       )}
-      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the visit (optional)" className="w-full rounded-md border border-hairline bg-transparent px-2 py-1.5 text-[12.5px]" />
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the visit (optional)" className="w-full rounded-xl border border-hairline-strong bg-transparent px-2 py-1.5 text-[12.5px]" />
       <label className="flex items-center gap-2 text-[12.5px]">
         <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />
         Share my record with {doctor.name} for this visit (from a day before to a day after)
@@ -79,7 +79,7 @@ function Booker({ doctor, loc, onBooked }: { doctor: Entry; loc: Loc; onBooked: 
       {share && <ShareChoices value={choice} onChange={setChoice} />}
       {mode === "VIDEO" && <p className="text-[11.5px] text-text-tertiary">Video visits are not recorded.</p>}
       {error && <p className="text-[12px] text-amber">{error}</p>}
-      <button onClick={book} disabled={!start || (share && !choice.categories.length)} className="rounded-md bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">Book</button>
+      <button onClick={book} disabled={!start || (share && !choice.categories.length)} className="rounded-full bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">Book</button>
     </div>
   );
 }
@@ -104,24 +104,24 @@ export default function FindDoctorPage() {
   }
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <div className="flex items-center gap-2"><Stethoscope size={18} className="text-brand" /><h1 className="text-[20px] font-semibold tracking-tight">Find a doctor</h1></div>
+      <div className="flex items-center gap-2"><Stethoscope size={18} className="text-brand" /><h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Find a doctor</h1></div>
       <Card>
         <div className="grid gap-2 sm:grid-cols-2">
-          <select aria-label="Symptom" value={q.symptom} onChange={(e) => setQ({ ...q, symptom: e.target.value })} className="rounded-md border border-hairline bg-transparent px-2 py-1.5 text-[13px]">
+          <select aria-label="Symptom" value={q.symptom} onChange={(e) => setQ({ ...q, symptom: e.target.value })} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1.5 text-[13px]">
             <option value="">What&apos;s troubling you?</option>
             {symptoms.map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}
           </select>
-          <select aria-label="Language" value={q.language} onChange={(e) => setQ({ ...q, language: e.target.value })} className="rounded-md border border-hairline bg-transparent px-2 py-1.5 text-[13px]">
+          <select aria-label="Language" value={q.language} onChange={(e) => setQ({ ...q, language: e.target.value })} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1.5 text-[13px]">
             <option value="">Any language</option>
             {[["en", "English"], ["hi", "Hindi"], ["mr", "Marathi"], ["ta", "Tamil"], ["te", "Telugu"], ["bn", "Bengali"], ["kn", "Kannada"], ["gu", "Gujarati"]].map(([c, l]) => <option key={c} value={c}>{l}</option>)}
           </select>
-          <select aria-label="Visit type" value={q.mode} onChange={(e) => setQ({ ...q, mode: e.target.value })} className="rounded-md border border-hairline bg-transparent px-2 py-1.5 text-[13px]">
+          <select aria-label="Visit type" value={q.mode} onChange={(e) => setQ({ ...q, mode: e.target.value })} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1.5 text-[13px]">
             <option value="">In person or video</option><option value="IN_PERSON">In person</option><option value="VIDEO">Video</option>
           </select>
-          <input aria-label="Maximum fee" inputMode="numeric" value={q.maxFee} onChange={(e) => setQ({ ...q, maxFee: e.target.value })} placeholder="Maximum fee (₹)" className="rounded-md border border-hairline bg-transparent px-2 py-1.5 text-[13px]" />
+          <input aria-label="Maximum fee" inputMode="numeric" value={q.maxFee} onChange={(e) => setQ({ ...q, maxFee: e.target.value })} placeholder="Maximum fee (₹)" className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1.5 text-[13px]" />
         </div>
         {pending && <p className="mt-2 text-[11px] text-text-tertiary">The symptom list is waiting for our clinical advisor&apos;s review. It suggests a kind of doctor; it is not a diagnosis.</p>}
-        <button onClick={search} className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink"><Search size={13} /> Search</button>
+        <button onClick={search} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink"><Search size={13} /> Search</button>
       </Card>
       {done && <p className="rounded-xl border border-emerald/40 bg-emerald/5 px-3 py-2 text-[13px]" role="status">{done}</p>}
       {results !== null && (
@@ -143,7 +143,7 @@ export default function FindDoctorPage() {
                       <span className="text-text-tertiary">· Next: {when(l.nextSlotAt)}</span>
                     </p>
                     {open === l.id ? <Booker doctor={d} loc={l} onBooked={(m) => { setDone(m); setOpen(null); }} /> : (
-                      <button onClick={() => setOpen(l.id)} className="mt-1 rounded-md border border-hairline px-2.5 py-1 text-[12px]">Book here</button>
+                      <button onClick={() => setOpen(l.id)} className="mt-1 rounded-full border border-hairline px-2.5 py-1 text-[12px]">Book here</button>
                     )}
                   </div>
                 ))}

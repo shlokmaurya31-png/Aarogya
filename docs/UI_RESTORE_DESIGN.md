@@ -123,7 +123,7 @@ The old patient app had 6 tabs; today's has 15 destinations. The old six (minus 
 | Next appointment | `/api/patient/home` | Live |
 | "Get directions" | No reliable location for every facility | **Build later** |
 | Notifications | "New for you" on `/api/patient/person/home` | Live |
-| Timeline | `/api/patient/records` | Live |
+| Timeline | `overview`: visits, hospital stays, prescriptions and verified results, in plain words. The feed behind today's Records page is written for staff | Live |
 | Appointments | `/api/patient/appointments`, `/patient/doctors` | Live |
 | Medicines | `/patient/medications`, `/patient/prescriptions` | Live |
 | Printable prescription | The signed PDF, never a page built from screen data | Live |
@@ -176,7 +176,7 @@ The old patient app had 6 tabs; today's has 15 destinations. The old six (minus 
 
 ## 6. The one new read
 
-Nothing served a patient their own vitals or lab trends. `GET /api/patient/person/overview` will, and follows the existing rules:
+Nothing served a patient their own vitals or lab trends, or a plain-language timeline across every clinic and hospital they are linked to. `GET /api/patient/person/overview` will, and follows the existing rules:
 
 - **Whose:** the signed-in person's own `Person`, resolved on the server. No ID is accepted from the browser.
 - **Which records:** that person's active links only, with the filter inside the query.

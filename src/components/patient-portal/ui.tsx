@@ -9,11 +9,11 @@ import { useEffect, useState } from "react";
  */
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-hairline bg-card p-4 ${className}`}>{children}</div>;
+  return <div className={`min-w-0 rounded-[20px] border border-hairline bg-card p-4 sm:p-5 ${className}`}>{children}</div>;
 }
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="mb-3 text-[15px] font-semibold text-text-primary">{children}</h2>;
+  return <h2 className="mb-3 text-[14px] font-semibold text-text-primary">{children}</h2>;
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
@@ -23,7 +23,7 @@ export function Empty({ children }: { children: React.ReactNode }) {
 /** Honest unavailable state (brief §35) — never rendered as "no data" / "₹0". */
 export function Unavailable({ label }: { label: string }) {
   return (
-    <div className="rounded-lg border border-amber/30 bg-amber/5 px-3 py-2 text-[13px] text-amber">
+    <div className="rounded-2xl border border-amber/25 bg-amber/5 px-3.5 py-3 text-[13px] text-amber">
       {label} is temporarily unavailable. Please try again shortly.
     </div>
   );
@@ -62,7 +62,7 @@ export function StatusPill({ label, tone = "neutral" }: { label: string; tone?: 
     warn: "border-amber/30 text-amber bg-amber/5",
     info: "border-cyan/30 text-cyan bg-cyan/5",
   };
-  return <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${tones[tone]}`}>{label}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium leading-5 ${tones[tone]}`}><span aria-hidden className="size-1.5 rounded-full bg-current" />{label}</span>;
 }
 
 export function formatDateTime(iso: string | null | undefined): string {

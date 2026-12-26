@@ -70,7 +70,7 @@ export function SetupForm() {
         <Panel>
           <div className="flex flex-col gap-3">
             <Field label={t("setup.name")}><TextIn name="name" required minLength={2} value={f.name} onChange={set("name")} /></Field>
-            <Field label={t("setup.address")}><textarea name="address" required rows={2} value={f.address} onChange={set("address")} className="w-full rounded-lg border border-hairline bg-card p-3 text-[16px]" /></Field>
+            <Field label={t("setup.address")}><textarea name="address" required rows={2} value={f.address} onChange={set("address")} className="w-full rounded-2xl border border-hairline bg-card p-3 text-[16px]" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t("setup.city")}><TextIn name="city" required value={f.city} onChange={set("city")} /></Field>
               <Field label={t("setup.pincode")}><TextIn name="pincode" required inputMode="numeric" pattern="\d{6}" value={f.pincode} onChange={set("pincode")} /></Field>
@@ -80,7 +80,7 @@ export function SetupForm() {
               <span className="text-[14px] text-text-secondary">{t("setup.location")}</span>
               <div className="flex flex-wrap items-center gap-2">
                 <Btn type="button" tone="plain" onClick={locate}>{t("setup.useLocation")}</Btn>
-                {loc ? <span className="text-[14px] text-emerald-800">{t("setup.locationSet")}</span> : null}
+                {loc ? <span className="text-[14px] text-emerald">{t("setup.locationSet")}</span> : null}
               </div>
               {!loc ? (
                 <div className="grid grid-cols-2 gap-3">
@@ -109,7 +109,7 @@ export function SetupForm() {
         <Panel>
           <div className="flex flex-col gap-3">
             <Field label={t("setup.fee")}><TextIn name="fee" required inputMode="numeric" value={f.fee} onChange={set("fee")} /></Field>
-            <Field label={t("setup.rooms")}><textarea name="rooms" rows={2} value={f.rooms} onChange={set("rooms")} className="w-full rounded-lg border border-hairline bg-card p-3 text-[16px]" /></Field>
+            <Field label={t("setup.rooms")}><textarea name="rooms" rows={2} value={f.rooms} onChange={set("rooms")} className="w-full rounded-2xl border border-hairline bg-card p-3 text-[16px]" /></Field>
             <Field label={t("setup.paper")}><Pick name="paper" value={f.paper} onChange={set("paper")}><option value="A5">A5</option><option value="A4">A4</option></Pick></Field>
           </div>
         </Panel>

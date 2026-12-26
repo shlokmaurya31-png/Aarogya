@@ -151,6 +151,7 @@ async function main() {
       { name: "Command centre", as: "admin", path: `/api/hospital/command-center/overview` },
       { name: "Billing (an inpatient stay)", as: "billing", path: `/api/hospital/billing/${fx.heavyIpdEncounterId}` },
       { name: "Patient portal home", as: "patient", path: `/api/patient/home` },
+      { name: "Patient home cards", as: "patient", path: `/api/patient/person/overview`, maxBytes: PAGE_BYTES_BUDGET },
       { name: "Timeline", as: "doctor1", path: `/api/hospital/patients/${P}/timeline`, maxBytes: PAGE_BYTES_BUDGET },
       { name: "Timeline (next page)", as: "doctor1", path: `/api/hospital/patients/${P}/timeline?cursor=${encodeURIComponent(timelineCursor)}`, maxBytes: PAGE_BYTES_BUDGET },
       { name: "Visit brief (AI)", as: doctors, method: "POST", path: `/api/ai/ask`, body: { mode: "VISIT_BRIEF", patientId: P } },

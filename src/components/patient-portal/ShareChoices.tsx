@@ -57,9 +57,9 @@ export function ShareChoices({ value, onChange, allowed }: { value: ShareChoiceV
       </details>
       <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
         <span className="text-text-secondary">Only records from</span>
-        <input type="date" aria-label="From" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} className="rounded-md border border-hairline bg-transparent px-2 py-1" />
+        <input type="date" aria-label="From" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1" />
         <span className="text-text-secondary">to</span>
-        <input type="date" aria-label="To" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} className="rounded-md border border-hairline bg-transparent px-2 py-1" />
+        <input type="date" aria-label="To" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1" />
         <span className="text-[11.5px] text-text-tertiary">(optional)</span>
       </div>
     </div>

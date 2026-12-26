@@ -95,7 +95,7 @@ export function RxEditor({ encounterId, canRepeat, signed, finished, onSigned }:
   if (signed) {
     return (
       <Panel title={t("rx.title")}>
-        <p className="mb-2 font-medium text-emerald-900" data-testid="rx-signed">{t("rx.signed")}</p>
+        <p className="mb-2 font-medium text-emerald" data-testid="rx-signed">{t("rx.signed")}</p>
         <div className="flex flex-wrap gap-2">
           <Btn tone="plain" onClick={() => void reprint()}>{t("rx.print")}</Btn>
           {pdf ? <a href={pdf} target="_blank" rel="noopener" className="min-h-12 py-3 underline" data-testid="rx-pdf">PDF</a> : null}
@@ -115,12 +115,12 @@ export function RxEditor({ encounterId, canRepeat, signed, finished, onSigned }:
       ) : null}
       <Field label={t("rx.search")} hint={t("rx.pendingReview")}><TextIn type="search" name="medicineSearch" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
       {hits.length ? (
-        <ul className="mt-1 max-h-60 overflow-auto rounded-lg border border-hairline" role="listbox" aria-label={t("rx.search")}>
+        <ul className="mt-1 max-h-60 overflow-auto rounded-2xl border border-hairline" role="listbox" aria-label={t("rx.search")}>
           {hits.map((h, i) => (
             <li key={`${h.brand ?? ""}${h.inn}${i}`}>
-              <button type="button" role="option" aria-selected="false" className="min-h-12 w-full px-3 text-start hover:bg-slate-50" onClick={() => add(h)}>
+              <button type="button" role="option" aria-selected="false" className="min-h-12 w-full px-3 text-start hover:bg-fill-hover" onClick={() => add(h)}>
                 <strong>{h.inn}</strong>{h.strength ? ` ${h.strength}` : ""}{h.form ? ` · ${h.form}` : ""}{h.brand ? ` (${h.brand})` : ""}
-                {h.usual ? <span className="ms-2 text-[13px] text-emerald-800">{t("rx.usual")}: {h.usual.dose} {h.usual.frequency}</span> : null}
+                {h.usual ? <span className="ms-2 text-[13px] text-emerald">{t("rx.usual")}: {h.usual.dose} {h.usual.frequency}</span> : null}
               </button>
             </li>
           ))}
@@ -133,27 +133,27 @@ export function RxEditor({ encounterId, canRepeat, signed, finished, onSigned }:
             const needsStrength = noStrength.includes(i);
             const danger = f?.flags.some((x) => x.severity === "danger");
             return (
-              <li key={i} className="rounded-lg border border-hairline p-2" data-testid="rx-line">
+              <li key={i} className="rounded-2xl border border-hairline p-3" data-testid="rx-line">
                 <div className="flex items-center justify-between gap-2">
                   <strong>{l.inn}{l.strength ? ` ${l.strength}` : ""}{l.brand ? ` (${l.brand})` : ""}</strong>
                   <button type="button" className="min-h-10 px-2 text-[14px] text-danger" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>{t("rx.remove")}</button>
                 </div>
-                {f && !f.known ? <p className="text-[12px] text-amber-800">{t("rx.notInList")}</p> : null}
+                {f && !f.known ? <p className="text-[12px] text-amber">{t("rx.notInList")}</p> : null}
                 {needsStrength ? (
                   <div className="mt-2" data-testid="strength-needed">
-                    <p id={`strength-${i}`} role="alert" className="text-[14px] font-semibold text-red-800">{t("rx.strengthNeeded")}</p>
+                    <p id={`strength-${i}`} role="alert" className="text-[14px] font-semibold text-red">{t("rx.strengthNeeded")}</p>
                     <div className="mt-1 flex flex-wrap gap-2">{(f?.strengths ?? []).map((s) => <Btn key={s} tone="plain" onClick={() => edit(i, { strength: s })}>{s}</Btn>)}</div>
                   </div>
                 ) : null}
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                  <Field label={t("rx.strength")}><TextIn maxLength={40} value={l.strength ?? ""} onChange={(e) => edit(i, { strength: e.target.value || undefined })} aria-invalid={needsStrength || undefined} aria-describedby={needsStrength ? `strength-${i}` : undefined} className={needsStrength ? "border-2 border-red-700 bg-red-50" : undefined} /></Field>
+                  <Field label={t("rx.strength")}><TextIn maxLength={40} value={l.strength ?? ""} onChange={(e) => edit(i, { strength: e.target.value || undefined })} aria-invalid={needsStrength || undefined} aria-describedby={needsStrength ? `strength-${i}` : undefined} className={needsStrength ? "border-2 border-red bg-red/5" : undefined} /></Field>
                   <Field label={t("rx.dose")}><TextIn value={l.dose} onChange={(e) => edit(i, { dose: e.target.value })} /></Field>
                   <Field label={t("rx.frequency")}><Pick value={l.frequency} onChange={(e) => edit(i, { frequency: e.target.value })}>{FREQ.map((x) => <option key={x} value={x}>{x}</option>)}</Pick></Field>
                   <Field label={t("rx.days")}><TextIn inputMode="numeric" value={l.days ?? ""} onChange={(e) => edit(i, { days: e.target.value ? Number(e.target.value) : undefined })} /></Field>
                   <Field label={t("rx.timing")}><Pick value={l.timing} onChange={(e) => edit(i, { timing: e.target.value })}>{TIMING.map((x) => <option key={x} value={x}>{x.replace(/_/g, " ").toLowerCase()}</option>)}</Pick></Field>
                 </div>
                 <Field label={t("rx.instructions")} className="mt-2"><TextIn value={l.instructions ?? ""} onChange={(e) => edit(i, { instructions: e.target.value || undefined })} /></Field>
-                {f?.flags.map((x, k) => <p key={k} className={`mt-1 text-[13px] ${x.severity === "danger" ? "font-semibold text-red-800" : "text-amber-800"}`}>{x.message}</p>)}
+                {f?.flags.map((x, k) => <p key={k} className={`mt-1 text-[13px] ${x.severity === "danger" ? "font-semibold text-red" : "text-amber"}`}>{x.message}</p>)}
                 {danger ? <Field label={t("rx.allergyReason")} className="mt-2"><TextIn value={reasons[String(i)] ?? ""} onChange={(e) => setReasons((r) => ({ ...r, [String(i)]: e.target.value }))} /></Field> : null}
               </li>
             );

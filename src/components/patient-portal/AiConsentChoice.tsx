@@ -26,7 +26,7 @@ export function AiConsentChoice({ granted, proxy, ui, title, onChanged }: { gran
       {proxy ? <p className="mt-1 text-[13px] text-text-secondary">{tAi("ai.proxyOff", ui)}</p> : (
         <>
           <p className="mt-1 text-[13px] text-text-secondary">{tAi("ai.consentBody", ui)}</p>
-          <button type="button" onClick={() => decide("GRANTED")} disabled={busy} className="mt-3 rounded-md bg-cyan px-4 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">{tAi("ai.turnOn", ui)}</button>
+          <button type="button" onClick={() => decide("GRANTED")} disabled={busy} className="mt-3 rounded-full bg-cyan px-4 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">{tAi("ai.turnOn", ui)}</button>
         </>
       )}
     </section>

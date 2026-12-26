@@ -7,7 +7,7 @@ import { LanguagePick } from "./LabScreens";
 export function CentreShell({ children, centreName }: { children: ReactNode; centreName: string }) {
   const { t, lang, dir } = useLabT();
   return (
-    <div lang={lang} dir={dir} className="min-h-dvh bg-[#f6f7f6] text-text-primary">
+    <div lang={lang} dir={dir} className="min-h-dvh bg-ink text-text-primary">
       <header className="sticky top-0 z-10 border-b border-hairline bg-card print:hidden">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 px-3 py-2">
           <span className="font-semibold">{t("centre.title")}</span>

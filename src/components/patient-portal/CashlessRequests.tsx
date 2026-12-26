@@ -41,7 +41,7 @@ function Approve({ r, member, onDone }: { r: Req; member: string | null; onDone:
       ))}
       {msg && <p role="alert" className="text-[12px] text-amber">{msg}</p>}
       {msg?.includes("sensitive") && <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={confirmSensitive} onChange={(e) => setConfirmSensitive(e.target.checked)} /> Yes, send it to my insurer for this request</label>}
-      <button onClick={send} className="min-h-[44px] rounded-md bg-cyan px-3 py-1 text-[13px] font-medium text-ink">Confirm my choices</button>
+      <button onClick={send} className="min-h-[44px] rounded-full bg-cyan px-3 py-1 text-[13px] font-medium text-ink">Confirm my choices</button>
     </fieldset>
   );
 }

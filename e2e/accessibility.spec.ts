@@ -32,7 +32,10 @@ test("accessibility: the patient screens pass WCAG 2.2 AA (axe) in all 11 langua
       const t = (k: string) => translate(k, code as LanguageCode);
       const nav = page.getByRole("navigation", { name: t("patient.nav.label") });
       await expect(nav.getByRole("link", { name: t("patient.nav.insurance"), exact: true })).toBeVisible();
-      await expect(nav.getByRole("link", { name: t("patient.nav.documents"), exact: true })).toBeAttached();
+      // Under More on a phone: opened, it must be visible, not only in the page.
+      await nav.getByRole("button").click();
+      await expect(nav.getByRole("link", { name: t("patient.nav.documents"), exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
       await expect(page.getByRole("banner").getByRole("button", { name: t("patient.signOut"), exact: true })).toBeVisible();
       await expect(page.getByRole("banner").getByRole("combobox", { name: t("patient.language"), exact: true })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

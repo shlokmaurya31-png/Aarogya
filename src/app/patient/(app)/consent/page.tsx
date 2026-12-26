@@ -14,7 +14,7 @@ export default function ConsentPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-[18px] font-semibold">Consent & sharing</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Consent & sharing</h1>
       <p className="text-[13px] text-text-secondary">Control who may access your health information, for what purpose, and until when.</p>
       <Card>
         <SectionTitle>Your consents</SectionTitle>
@@ -33,8 +33,8 @@ export default function ConsentPage() {
                   {c.expiresAt ? ` · until ${formatDate(c.expiresAt)}` : ""}
                 </div>
                 <div className="mt-2 flex gap-2">
-                  {c.canGrant && <button onClick={() => act(c.id, "grant")} className="rounded-md bg-cyan px-3 py-1 text-[12px] font-medium text-white">Approve</button>}
-                  {c.canRevoke && <button onClick={() => act(c.id, "revoke")} className="rounded-md border border-hairline px-3 py-1 text-[12px] text-text-secondary hover:border-red/30 hover:text-red">Revoke</button>}
+                  {c.canGrant && <button onClick={() => act(c.id, "grant")} className="rounded-full bg-cyan px-3 py-1 text-[12px] font-medium text-ink">Approve</button>}
+                  {c.canRevoke && <button onClick={() => act(c.id, "revoke")} className="rounded-full border border-hairline px-3 py-1 text-[12px] text-text-secondary hover:border-red/30 hover:text-red">Revoke</button>}
                 </div>
               </li>
             ))}

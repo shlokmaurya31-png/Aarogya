@@ -20,7 +20,7 @@ export default function BillingPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-[18px] font-semibold">Bills</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Bills</h1>
       {msg && <Card className="border-amber/30 bg-amber/5"><p className="text-[13px] text-amber">{msg}</p></Card>}
       {state.status === "loading" ? <Empty>Loading…</Empty> : state.status === "error" ? <Unavailable label="Billing" /> : state.data.invoices.length === 0 ? (
         <Card><Empty>You have no bills.</Empty></Card>
@@ -39,7 +39,7 @@ export default function BillingPage() {
               <span className="font-semibold">{rupees(inv.outstandingMinor)} due</span>
             </div>
             {inv.issuedAt && <div className="mt-1 text-[12px] text-text-tertiary">Issued {formatDate(inv.issuedAt)}{inv.dueAt ? ` · due ${formatDate(inv.dueAt)}` : ""}</div>}
-            {inv.payable && <button onClick={() => pay(inv.id)} className="mt-3 rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-white">Pay {rupees(inv.outstandingMinor)}</button>}
+            {inv.payable && <button onClick={() => pay(inv.id)} className="mt-3 rounded-full bg-cyan px-4 py-2 text-[13px] font-medium text-ink">Pay {rupees(inv.outstandingMinor)}</button>}
           </Card>
         ))
       )}

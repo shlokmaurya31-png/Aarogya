@@ -37,7 +37,7 @@ function RequestCard({ r, onDone }: { r: Request; onDone: () => void }) {
     if (e) setError(e); else onDone();
   };
   return (
-    <li className="rounded-xl border border-hairline p-3" aria-label="Access request">
+    <li className="rounded-2xl border border-hairline p-3.5" aria-label="Access request">
       <p className="text-[13px]"><span className="font-medium">{r.requesterName ?? r.facilityName}</span>{r.requesterName ? ` at ${r.facilityName}` : ""} asks to see your {cats(r.categories).toLowerCase()} for {PURPOSE[r.purpose] ?? r.purpose}.</p>
       {r.reason && <p className="mt-1 text-[12.5px] text-text-secondary">&ldquo;{r.reason}&rdquo;</p>}
       <p className="mt-1 text-[11.5px] text-text-tertiary">Asked {formatDateTime(r.createdAt)} · waits until {formatDateTime(r.expiresAt)}</p>
@@ -45,16 +45,16 @@ function RequestCard({ r, onDone }: { r: Request; onDone: () => void }) {
         <div className="mt-3 space-y-3">
           <ShareChoices value={choice} onChange={setChoice} allowed={r.categories} />
           <label className="flex items-center gap-2 text-[12.5px]">For
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="rounded-md border border-hairline bg-transparent px-2 py-1">
+            <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="rounded-xl border border-hairline-strong bg-transparent px-2 py-1">
               {[1, 7, 30, 90].map((d) => <option key={d} value={d}>{d} day{d > 1 ? "s" : ""}</option>)}
             </select>
           </label>
-          <button onClick={() => decide("APPROVE")} disabled={!choice.categories.length} className="rounded-md bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">Approve</button>
+          <button onClick={() => decide("APPROVE")} disabled={!choice.categories.length} className="rounded-full bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink disabled:opacity-50">Approve</button>
         </div>
       ) : (
         <div className="mt-2 flex gap-2">
-          <button onClick={() => setOpen(true)} className="rounded-md bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink">Review and approve</button>
-          <button onClick={() => decide("DECLINE")} className="rounded-md border border-hairline px-3 py-1.5 text-[12.5px]">Decline</button>
+          <button onClick={() => setOpen(true)} className="rounded-full bg-cyan px-3 py-1.5 text-[12.5px] font-medium text-ink">Review and approve</button>
+          <button onClick={() => decide("DECLINE")} className="rounded-full border border-hairline px-3 py-1.5 text-[12.5px]">Decline</button>
         </div>
       )}
       {error && <p className="mt-2 text-[12px] text-amber">{error}</p>}
@@ -112,7 +112,7 @@ export function SharingCenter({ reloadKey = 0 }: { reloadKey?: number }) {
                 </span>
                 <span className="flex items-center gap-2">
                   <StatusPill label={s.status === "ACTIVE" ? "Active" : "Waiting"} tone={s.status === "ACTIVE" ? "good" : "info"} />
-                  <button onClick={() => stop(s.id)} className="rounded-md border border-hairline px-2.5 py-1 text-[12px] hover:border-danger/40 hover:text-danger">Stop sharing</button>
+                  <button onClick={() => stop(s.id)} className="rounded-full border border-hairline px-2.5 py-1 text-[12px] hover:border-danger/40 hover:text-danger">Stop sharing</button>
                 </span>
               </li>
             ))}
@@ -147,15 +147,15 @@ export function SharingCenter({ reloadKey = 0 }: { reloadKey?: number }) {
         <p className="text-[12.5px] text-text-secondary">Ends every code and share you&apos;ve given, declines waiting requests, withdraws consents you gave to hospitals and stops sharing your uploads with them. Hospitals treating you keep their own records of your care.</p>
         {confirming ? (
           <div className="mt-3 flex gap-2">
-            <button onClick={revokeAll} className="rounded-md bg-danger px-3 py-1.5 text-[12.5px] font-medium text-white">Yes, revoke all</button>
-            <button onClick={() => setConfirming(false)} className="rounded-md border border-hairline px-3 py-1.5 text-[12.5px]">Cancel</button>
+            <button onClick={revokeAll} className="rounded-full bg-danger px-3 py-1.5 text-[12.5px] font-medium text-white">Yes, revoke all</button>
+            <button onClick={() => setConfirming(false)} className="rounded-full border border-hairline px-3 py-1.5 text-[12.5px]">Cancel</button>
           </div>
         ) : (
-          <button onClick={() => setConfirming(true)} className="mt-3 rounded-md border border-danger/40 px-3 py-1.5 text-[12.5px] text-danger">Revoke all access</button>
+          <button onClick={() => setConfirming(true)} className="mt-3 rounded-full border border-danger/40 px-3 py-1.5 text-[12.5px] text-danger">Revoke all access</button>
         )}
         {message && <p className="mt-2 text-[12px] text-text-secondary">{message}</p>}
         {paper.length > 0 && (
-          <div className="mt-3 rounded-lg border border-hairline p-3" aria-label="Paper consents">
+          <div className="mt-3 rounded-2xl border border-hairline p-3" aria-label="Paper consents">
             <p className="text-[12.5px] font-medium">Consents you signed on paper (not changed by revoke all)</p>
             <ul className="mt-1.5 space-y-2">
               {paper.map((c) => <li key={c.id} className="text-[12px]"><span className="font-medium">{c.facilityName}</span> · for {c.purpose} · recorded {formatDateTime(c.recordedAt)}<br /><span className="text-text-secondary">{c.howToWithdraw}</span></li>)}

@@ -36,24 +36,24 @@ export default function AppointmentsPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-[18px] font-semibold">Appointments</h1>
-        <button onClick={() => setBooking((v) => !v)} className="rounded-md bg-cyan px-3 py-1.5 text-[12px] font-medium text-white">{booking ? "Close" : "Book appointment"}</button>
+        <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Appointments</h1>
+        <button onClick={() => setBooking((v) => !v)} className="rounded-full bg-cyan px-3 py-1.5 text-[12px] font-medium text-ink">{booking ? "Close" : "Book appointment"}</button>
       </div>
 
       {booking && (
         <Card>
           <SectionTitle>Request an appointment</SectionTitle>
           <form onSubmit={book} className="space-y-3">
-            <select required value={doctorStaffId} onChange={(e) => setDoctorStaffId(e.target.value)} className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]">
+            <select required value={doctorStaffId} onChange={(e) => setDoctorStaffId(e.target.value)} className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]">
               <option value="">Select a doctor…</option>
               {docs.state.status === "ok" && docs.state.data.doctors.map((d) => (
                 <option key={d.staffId} value={d.staffId}>{d.name} — {d.role}{d.department ? ` (${d.department})` : ""}</option>
               ))}
             </select>
-            <input required type="datetime-local" value={scheduledStart} onChange={(e) => setScheduledStart(e.target.value)} className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]" />
-            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (optional)" className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]" />
+            <input required type="datetime-local" value={scheduledStart} onChange={(e) => setScheduledStart(e.target.value)} className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]" />
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (optional)" className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]" />
             {msg && <p className="text-[12px] text-red">{msg}</p>}
-            <button type="submit" className="rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-white">Request</button>
+            <button type="submit" className="rounded-full bg-cyan px-4 py-2 text-[13px] font-medium text-ink">Request</button>
           </form>
         </Card>
       )}
@@ -71,8 +71,8 @@ export default function AppointmentsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill label={a.statusLabel} tone="info" />
-                  {a.checkInOpen && <Link href={`/patient/checkin?appointmentId=${a.id}`} className="rounded-md bg-cyan px-2 py-1 text-[11px] font-medium text-white">Check in</Link>}
-                  {a.canCancel && <button onClick={() => cancel(a.id)} className="rounded-md border border-hairline px-2 py-1 text-[11px] text-text-secondary hover:border-red/30 hover:text-red">Cancel</button>}
+                  {a.checkInOpen && <Link href={`/patient/checkin?appointmentId=${a.id}`} className="rounded-full bg-cyan px-2 py-1 text-[11px] font-medium text-ink">Check in</Link>}
+                  {a.canCancel && <button onClick={() => cancel(a.id)} className="rounded-full border border-hairline px-2 py-1 text-[11px] text-text-secondary hover:border-red/30 hover:text-red">Cancel</button>}
                 </div>
               </li>
             ))}
