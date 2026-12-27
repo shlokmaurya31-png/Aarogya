@@ -16,7 +16,7 @@ const TINT: Record<Tone, string> = {
 };
 const PILL: Record<Tone, string> = {
   brand: "border-cyan/20 bg-cyan/10 text-cyan", good: "border-emerald/25 bg-emerald/10 text-emerald", warn: "border-amber/25 bg-amber/10 text-amber",
-  bad: "border-red/25 bg-red/10 text-red", neutral: "border-hairline bg-fill-muted text-text-secondary",
+  bad: "border-red/25 bg-red/10 text-red dark:text-[#fca5a5]", neutral: "border-hairline bg-fill-muted text-text-secondary",
 };
 
 /** Buttons, as class names, so a <button> and a <Link> look the same. */
@@ -146,7 +146,7 @@ export function TrendCard({ trend, name, when, first, rise }: { trend: Trend; na
         <h3 className="type-label min-w-0">{name}</h3>
         {change !== null && change !== 0 ? <span className="shrink-0 text-[12px] tabular-nums text-text-secondary" dir="ltr">{change > 0 ? "↑" : "↓"} {Math.abs(change)}</span> : null}
       </div>
-      <p className="mt-1.5" dir="ltr"><span className="text-[26px] font-semibold leading-tight tabular-nums text-text-primary">{trend.latest}</span> <span className="text-[12px] text-text-tertiary">{trend.unit}</span></p>
+      <p className="mt-1.5"><bdi dir="ltr"><span className="text-[26px] font-semibold leading-tight tabular-nums text-text-primary">{trend.latest}</span> <span className="text-[12px] text-text-tertiary">{trend.unit}</span></bdi></p>
       {values.length > 1 ? (
         <svg aria-hidden viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-2 h-12 w-full text-cyan">
           <path d={`${line} L100 40 L0 40 Z`} fill="currentColor" opacity="0.1" />

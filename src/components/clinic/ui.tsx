@@ -29,7 +29,7 @@ export function Btn({ className, tone = "primary", ...p }: ButtonHTMLAttributes<
         "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[16px] font-medium transition active:scale-[0.98] disabled:opacity-50 sm:min-h-10 sm:px-4 sm:text-[13px]",
         tone === "primary" && "bg-cyan text-ink hover:brightness-110",
         tone === "plain" && "border border-hairline-strong bg-card text-text-primary hover:border-cyan/40 hover:text-cyan",
-        tone === "danger" && "border border-red/30 text-red hover:bg-red/5",
+        tone === "danger" && "border border-red/30 text-red dark:text-[#fca5a5] hover:bg-red/5",
         className,
       )}
     />

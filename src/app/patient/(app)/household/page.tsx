@@ -1,5 +1,6 @@
 "use client";
 
+import { preloadData } from "@/lib/preload";
 import dynamic from "next/dynamic";
 // RAG Phase 6b: the AI panel in its own bundle, loaded only when shown (acting for a member; explaining a report), so the screen's JS stays in perf:mobile's budget.
 const PatientAi = dynamic(() => import("@/components/ai/PatientAi").then((m) => m.PatientAi), { ssr: false });
@@ -231,6 +232,7 @@ function MemberPanel({ profile }: { profile: Profile }) {
 }
 
 export default function HouseholdPage() {
+  preloadData("/api/patient/household", "/api/patient/proxies/profiles", "/api/patient/proxies/about-me");
   const [households, setHouseholds] = useState<Household[] | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);

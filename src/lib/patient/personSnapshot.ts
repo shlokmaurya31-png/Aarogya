@@ -6,6 +6,7 @@ import { memberRecords } from "@/lib/household/proxy";
 import { myLabBookings } from "@/lib/lab/orders";
 import { listCards } from "@/lib/insurance/cards";
 import { listOwnAccessLog } from "@/lib/sharing/accessLog";
+import { personHome } from "./personHome";
 import { safeSection } from "./experience/section";
 import { labTrends, vitalTrends } from "./trends";
 
@@ -93,7 +94,9 @@ async function timeline(patientIds: string[]): Promise<TimelineItem[]> {
 export async function personSnapshot(userId: string) {
   const personId = await requireOwnedPerson(userId);
   const { patientIds } = await memberRecords(personId);
-  const [d, tr, tl, labs, insurance, access] = await Promise.all([
+  const [home, d, tr, tl, labs, insurance, access] = await Promise.all([
+    // "New for you", today's doses and the family: one request with the rest (the home has a phone budget to keep).
+    safeSection(() => personHome(userId)),
     safeSection(() => details(personId, patientIds)),
     safeSection(() => trends(patientIds)),
     safeSection(() => timeline(patientIds)),
@@ -101,6 +104,6 @@ export async function personSnapshot(userId: string) {
     safeSection(async () => (await listCards({ userId })).cards.map((c) => ({ id: c.id, payer: c.payerName, plan: c.planName, memberIdMasked: c.memberIdMasked, validTo: c.validTo }))),
     safeSection(async () => (await listOwnAccessLog(userId, { limit: 30 })).entries.filter((e) => e.kind === "RECORD_ACCESSED").slice(0, 3).map((e) => ({ id: e.id, at: e.at, who: e.who, facility: e.facility }))),
   ]);
-  return { hasRecord: patientIds.length > 0, details: d, trends: tr, timeline: tl, labs, insurance, access };
+  return { hasRecord: patientIds.length > 0, home, details: d, trends: tr, timeline: tl, labs, insurance, access };
 }
 export type PersonSnapshot = Awaited<ReturnType<typeof personSnapshot>>;

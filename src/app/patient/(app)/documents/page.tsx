@@ -1,5 +1,6 @@
 "use client";
 
+import { preloadData } from "@/lib/preload";
 import { ResumableUpload } from "@/components/patient-portal/ResumableUpload";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, CheckCircle2 } from "lucide-react";
@@ -139,6 +140,7 @@ function DocumentRow({ doc }: { doc: Doc }) {
 }
 
 export default function DocumentsPage() {
+  preloadData("/api/patient/person/documents");
   const { state, reload } = usePatientData<{ documents: Doc[] }>("/api/patient/person/documents");
   return (
     <div className="space-y-5">

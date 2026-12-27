@@ -302,7 +302,7 @@
   --color-fill-hover: var(--fill-hover);
   --color-fill-active: var(--fill-active);
 
-  --font-sans: var(--font-finlandica), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-finlandica-latin), var(--font-finlandica), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 
   /* Card radius, retuned down from 24/28/20 — "huge rounded cards" was an

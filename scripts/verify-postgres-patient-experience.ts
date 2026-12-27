@@ -10,6 +10,8 @@
  *   PX4  ABDM: test mode only; an Aadhaar-like number refused whole; request → consent → fetched by the consumer →
  *        person-owned, labelled records and a notice; another person sees and touches nothing; revoke keeps what came;
  *        delete; a share carries them only when ABDM is ticked; no ABHA address or name in any event
+ *   PX5  the home's cards: the person's own records only; a lab value appears once it is verified, never before; vitals
+ *        as recorded; an ended link's record is gone while the others stay
  * Usage: through `npm run verify:all`.
  */
 import "./lib/gateBootstrap";
@@ -18,6 +20,8 @@ import { registerWalkIn } from "../src/lib/clinic/queue";
 import { startVisit } from "../src/lib/clinic/visit";
 import { signPrescription } from "../src/lib/clinic/prescriptions";
 import { personHome, markNoticeSeen, personPrescriptions, prescriptionPdf } from "../src/lib/patient/personHome";
+import { unlinkByPerson } from "../src/lib/person/linking";
+import { personSnapshot } from "../src/lib/patient/personSnapshot";
 import { createReminder, changeReminder, stopReminder, markDose, myReminders, sweepReminders, outOfQuietHours, TZ } from "../src/lib/reminders/reminders";
 import { startPull, decidePull, revokePull, myPulls, myExternalRecords, deleteExternalRecord } from "../src/lib/abdmHiu/pulls";
 import { hiuAdapter } from "../src/lib/abdmHiu/adapter";
@@ -178,6 +182,24 @@ async function main() {
   await decidePull(A.userId, denied.id, { decision: "DENY" });
   await drain();
   report("PX4n: declined: nothing is fetched", (await prisma.abdmPull.findUniqueOrThrow({ where: { id: denied.id } })).status === "DENIED" && !(await prisma.externalRecord.count({ where: { pullId: denied.id } })));
+
+  // PX5 — the home's cards.
+  const staffId = (await prisma.encounter.findUniqueOrThrow({ where: { id: vis.encounterId }, select: { attendingStaffId: true } })).attendingStaffId!;
+  await prisma.vital.create({ data: { encounterId: vis.encounterId, recordedByStaffId: staffId, sbp: 128, dbp: 82 } });
+  const lab = (testName: string, status: "ENTERED" | "VERIFIED", value: string) => prisma.labOrder.create({ data: { encounterId: vis.encounterId, patientId: A.patientId, testName, category: "BIOCHEMISTRY", orderedByStaffId: staffId, results: { create: { value, unit: "mg/dL", status, isCurrent: true } } } });
+  await lab(`Glucose ${tag}`, "VERIFIED", "112");
+  await lab(`Creatinine ${tag}`, "ENTERED", "9.9");
+  const ok = <T,>(x: { status: "OK"; data: T } | { status: "UNAVAILABLE" }): T => { if (x.status !== "OK") throw new Error("a section failed"); return x.data; };
+  const snap = await personSnapshot(A.userId);
+  report("PX5a: a verified value is a trend and in the timeline", ok(snap.trends).some((x) => x.name === `Glucose ${tag}` && x.latest === "112") && ok(snap.timeline).some((x) => x.kind === "LAB" && x.detail === `Glucose ${tag}`));
+  report("PX5b: a value the lab hasn't verified is nowhere in the answer", !JSON.stringify(snap).includes(`Creatinine ${tag}`));
+  report("PX5c: vitals as recorded, and the clinic visit with its prescription in the timeline", ok(snap.trends).some((x) => x.name === "bp" && x.latest === "128/82") && ok(snap.timeline).some((x) => x.id === `VISIT:${vis.encounterId}`) && ok(snap.timeline).some((x) => x.kind === "PRESCRIPTION" && !!x.detail?.includes("Amlodipine")));
+  const other = await personSnapshot(X.userId);
+  report("PX5d: another person's home carries none of it", !ok(other.trends).some((x) => x.name === `Glucose ${tag}`) && !ok(other.timeline).some((x) => x.id === `VISIT:${vis.encounterId}`));
+  await unlinkByPerson(A.userId, (await prisma.personPatientLink.findFirstOrThrow({ where: { personId: A.personId, patientId: A.patientId, status: "ACTIVE" }, select: { id: true } })).id);
+  const ended = await personSnapshot(A.userId);
+  report("PX5e: once the link ends, that record's values and visits are gone; the person's other hospital stays",
+    ok(snap.timeline).some((x) => x.id === `VISIT:${A.punEnc}`) && !ok(ended.trends).length && ok(ended.timeline).map((x) => x.id).join() === `VISIT:${A.punEnc}`);
 
   await done();
 }

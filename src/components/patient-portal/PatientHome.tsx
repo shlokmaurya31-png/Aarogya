@@ -29,11 +29,6 @@ interface HomeData {
   billing: Section<{ outstandingMinor: number; currency: string; invoiceCount: number }>;
   actionsRequired: string[];
 }
-interface PersonHome {
-  members: { personId: string; name: string; permissions: string[]; categories: string[] }[];
-  newForYou: { id: string; title: string; body: string; at: string; href: string }[];
-  today: { doseId: string; dueAt: string; medicine: string; forName: string | null }[];
-}
 
 const TZ = "Asia/Kolkata";
 const greeting = (): PxKey => {
@@ -46,7 +41,6 @@ const more = "text-[13px] font-medium text-cyan underline-offset-2 hover:underli
 export function PatientHome({ accountName }: { accountName: string }) {
   const { t, lang, dir } = usePxT();
   const home = usePatientData<HomeData>("/api/patient/home").state;
-  const person = usePatientData<PersonHome>("/api/patient/person/home").state;
   const snap = usePatientData<PersonSnapshot>("/api/patient/person/overview").state;
   const [marked, setMarked] = useState<Record<string, "TAKEN" | "SKIPPED">>({});
   const [err, setErr] = useState<string | null>(null);
@@ -58,12 +52,12 @@ export function PatientHome({ accountName }: { accountName: string }) {
   const seen = (id: string) => { void api(`/api/patient/person/notices/${id}/seen`, { body: {} }).catch(() => undefined); };
 
   const h = home.status === "ok" ? home.data : null;
-  const p = person.status === "ok" ? person.data : null;
   const s = snap.status === "ok" ? snap.data : null;
+  const p = s?.home.status === "OK" ? s.home.data : null;
   // Someone who only looks after another person's hospital record: their own cards don't belong on it.
   const self = h?.isSelf !== false;
   const name = (self ? (s?.details.status === "OK" ? s.details.data.name : accountName) : h?.patientName) || accountName;
-  const loading = [home, person, snap].some((x) => x.status === "loading");
+  const loading = [home, snap].some((x) => x.status === "loading");
   const down = <Note tone="info">{t("home.unavailable")}</Note>;
   /** One section: its data, "can't be shown" if its read failed, nothing while it loads. */
   const show = <T,>(status: string, section: Section<T> | undefined, body: (d: T) => ReactNode): ReactNode =>
@@ -81,7 +75,8 @@ export function PatientHome({ accountName }: { accountName: string }) {
       {err ? <Note tone="error">{err}</Note> : null}
 
       {self ? <AskCard hasRecord={s?.hasRecord ?? false} /> : null}
-      {self ? <SharingChoice /> : null}
+      {/* English until translated, like the sentences below: marked so, and left to right inside an Urdu page. */}
+      {self ? <div lang="en" dir="ltr" className="empty:hidden"><SharingChoice /></div> : null}
       {h && h.actionsRequired.length > 0 ? (
         // These sentences are English until the hospital side is translated.
         <div lang="en" dir="ltr"><KitCard className="border-amber/30 bg-amber/5" label="Needs your attention">
@@ -122,10 +117,10 @@ export function PatientHome({ accountName }: { accountName: string }) {
               ))}
             </KitCard>
             <KitCard label={t("home.newForYou")} rise={4}>
-              {person.status === "error" ? down : !p?.newForYou.length ? <Quiet>{t("home.nothingNew")}</Quiet> : (
+              {!p ? down : !p.newForYou.length ? <Quiet>{t("home.nothingNew")}</Quiet> : (
                 <ul className="flex flex-col gap-1">
                   {p.newForYou.map((n) => (
-                    <li key={n.id}><Link href={n.href} onClick={() => seen(n.id)} className="-mx-2 block min-h-12 rounded-2xl p-2 hover:bg-fill-hover" data-testid="new-card"><Row icon={Bell} title={n.title} detail={n.body} /></Link></li>
+                    <li key={n.id}><Link href={n.href} onClick={() => seen(n.id)} className="-mx-2 block min-h-12 rounded-2xl p-2 hover:bg-fill-hover" data-testid="new-card"><Row icon={Bell} title={<bdi>{n.title}</bdi>} detail={<bdi>{n.body}</bdi>} /></Link></li>
                   ))}
                 </ul>
               )}
@@ -134,7 +129,7 @@ export function PatientHome({ accountName }: { accountName: string }) {
           </div>
 
           <KitCard label={t("home.medicines")} rise={5} action={<Link href="/patient/reminders" className={more}>{t("link.reminders")}</Link>}>
-            {person.status === "error" ? down : !p?.today.length ? <Quiet>{t("home.noDoses")}</Quiet> : (
+            {!p ? down : !p.today.length ? <Quiet>{t("home.noDoses")}</Quiet> : (
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {p.today.map((d) => (
                   <li key={d.doseId} className="flex flex-col gap-3 rounded-2xl bg-fill-muted p-3.5" data-testid="dose">

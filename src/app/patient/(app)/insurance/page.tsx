@@ -1,5 +1,6 @@
 "use client";
 
+import { preloadData } from "@/lib/preload";
 import { useEffect, useState } from "react";
 import { CashlessRequests } from "@/components/patient-portal/CashlessRequests";
 import { Card, SectionTitle, Empty, Unavailable, usePatientData, formatDate, StatusPill, rupees } from "@/components/patient-portal/ui";
@@ -156,6 +157,7 @@ function BillCard({ bill, reload }: { bill: Bill; reload: () => void }) {
 }
 
 export default function InsurancePage() {
+  preloadData("/api/patient/insurance/cards", "/api/patient/insurance/status", "/api/patient/insurance", "/api/patient/insurance/cashless");
   const cards = usePatientData<{ cards: CardDto[] }>("/api/patient/insurance/cards");
   const status = usePatientData<{ visits: Visit[] }>("/api/patient/insurance/status");
   const legacy = usePatientData<{ coverages: Coverage[] }>("/api/patient/insurance");
