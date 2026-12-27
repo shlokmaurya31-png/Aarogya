@@ -126,6 +126,7 @@ test("patient experience: the new screens pass axe, Hindi and Urdu (right to lef
       await page.goto(url);
       await expect(page.locator("main#main h1").first()).toBeVisible();
       if (url !== "/patient") await expect(page.locator("main#main [dir]").first()).toHaveAttribute("dir", code === "ur" ? "rtl" : "ltr");
+      await page.waitForLoadState("networkidle");
       await settled(page);
       const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       expect(r.violations.map((v) => `${url} ${code} ${v.id}: ${v.nodes.length}`)).toEqual([]);

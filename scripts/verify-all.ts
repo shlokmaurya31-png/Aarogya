@@ -203,6 +203,8 @@ const ORDER = [
   "verify-postgres-message-links",
   // Patient experience: prescriptions, the home, reminders and ABDM pulls.
   "verify-postgres-patient-experience",
+  // What the patient side is shown of a result, before and after it is verified.
+  "verify-postgres-released-results",
   // Labs: orders in, the bench, release and critical alerts, home collection; the route boundary (HTTP).
   "verify-postgres-lab-core",
   "verify-postgres-lab-tenancy",

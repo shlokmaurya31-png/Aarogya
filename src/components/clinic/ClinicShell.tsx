@@ -8,6 +8,7 @@ import { PillTabs } from "@/components/kit";
 import { ThemeToggle } from "@/components/navigation/ThemeToggle";
 import { api } from "./ui";
 import { DemoBanner, Feedback, usePilotState } from "./PilotKit";
+import { IdleWatch, SignOut } from "./SignOut";
 
 const SELECT = "min-h-10 rounded-full border border-hairline-strong bg-card px-3 text-[14px] text-text-secondary";
 
@@ -64,17 +65,19 @@ export function ClinicShell({ children, userName }: { children: ReactNode; userN
             </label>
           ) : null}
           <PillTabs label={t("shell.clinic")} tabs={tabs.map(([href, key]) => ({ href, text: t(key), on: href === "/clinic" ? path === "/clinic" || path.startsWith("/clinic/visit") : path.startsWith(href) }))}
-            className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-ink px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:static sm:order-last sm:w-full sm:border-t-0 sm:p-0 lg:order-none lg:mx-auto lg:w-auto [&>ul]:sm:w-fit print:hidden" />
-          <span className="ms-auto flex items-center gap-2 lg:ms-0">
-            <span className="hidden text-[13px] text-text-secondary xl:inline">{userName}</span>
+            className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-ink px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:static sm:order-last sm:w-full sm:border-t-0 sm:p-0 [&>ul]:sm:w-fit print:hidden" />
+          <span className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+            <span className="hidden text-[13px] text-text-secondary md:inline">{userName}</span>
             <Feedback />
             <select aria-label={t("shell.language")} value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className={SELECT}>
               {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.nativeLabel}</option>)}
             </select>
             <ThemeToggle className="min-h-10" />
+            <SignOut />
           </span>
         </div>
       </header>
+      <IdleWatch />
       <main id="main" className="mx-auto max-w-[1160px] px-4 py-5 sm:py-7">{children}</main>
     </div>
   );

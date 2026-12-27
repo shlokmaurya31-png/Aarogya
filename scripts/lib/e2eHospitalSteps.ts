@@ -458,7 +458,7 @@ async function main() {
         await tx.domainEventOutbox.updateMany({ where: { aggregateId: id }, data: { status: "DEAD_LETTER", lastErrorCode: "E2E" } }); return id; });
       const ev = await prisma.domainEventOutbox.findFirstOrThrow({ where: { aggregateId }, select: { eventId: true } });
       await prisma.domainEventOutbox.update({ where: { eventId: ev.eventId }, data: { status: "DEAD_LETTER", lastErrorCode: "E2E" } });
-      return out({ eventId: ev.eventId });
+      return out({ eventId: ev.eventId, aggregateId });
     }
     case "cc-schedule-due": {
       // A schedule made in the browser, run now as the hourly job would: its report lands in the archive.

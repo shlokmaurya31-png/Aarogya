@@ -67,7 +67,7 @@ export function PatientHome({ accountName }: { accountName: string }) {
   return (
     <div lang={lang} dir={dir} className="flex flex-col gap-4" data-testid="person-home">
       <SectionHeader eyebrow={t(greeting())} title={t("home.headline", { name })} action={self && family.length ? (
-        <ul className="flex flex-wrap gap-2" aria-label={t("home.family")}>
+        <ul className="flex flex-wrap gap-2 sm:justify-end" aria-label={t("home.family")}>
           {family.map((m) => <li key={m.personId}><Link href={`/patient/prescriptions?member=${encodeURIComponent(m.personId)}`} className={`${pill.plain} min-h-11`} data-testid="family-member">{m.name} · {t("link.prescriptions")}</Link></li>)}
         </ul>
       ) : undefined} />

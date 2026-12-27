@@ -30,12 +30,13 @@ export const TITLE = "text-[22px] font-semibold leading-tight tracking-tight tex
 export function SectionHeader({ eyebrow, title, subtitle, action, titleTestId }: { eyebrow?: ReactNode; title: ReactNode; subtitle?: ReactNode; action?: ReactNode; titleTestId?: string }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
+      {/* The title keeps at least 40% of the row: a long action (a big family's names) wraps instead of crushing it. */}
+      <div className="min-w-0 sm:flex-1">
         {eyebrow ? <p className="kit-eyebrow mb-1.5">{eyebrow}</p> : null}
         <h1 className={TITLE} data-testid={titleTestId}>{title}</h1>
         {subtitle ? <p className="mt-1 text-[13px] text-text-secondary">{subtitle}</p> : null}
       </div>
-      {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
+      {action ? <div className="flex flex-wrap items-center gap-2 sm:max-w-[60%] sm:shrink-0 sm:justify-end">{action}</div> : null}
     </div>
   );
 }

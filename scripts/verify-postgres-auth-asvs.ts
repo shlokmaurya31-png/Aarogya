@@ -9,6 +9,7 @@
  *       password, and that device's cookie stops working at once; another person's session can't be ended
  *   A4  V3.3.2: a session idle for 30 minutes, or 12 hours old, no longer works; a cookie from before (no session
  *       id) no longer works
+ *   A4b …and a screen refreshing itself on a timer doesn't keep a session alive
  *   A5  V2.7/V2.8: with an authenticator app on, the password alone gives no session (only the code does); a wrong
  *       code, and the same code twice, are refused; removing the app needs the password and a code
  *   A6  V2.2.3: each change is followed by an email to the account holder naming it, with no secret in it
@@ -95,6 +96,16 @@ async function main() {
     const legacyCookie = `aarogya_scholar_session=${legacyPayload}.${createHmac("sha256", purposeKey("session")).update(legacyPayload).digest("base64url")}`;
     report("A4: V3.3.2 idle 30 minutes, or past 12 hours, the session no longer works; a cookie with no session id doesn't either",
       freshOk && !idleOk && !oldOk && !(await alive(legacyCookie)), `fresh ${freshOk}, idle ${idleOk}, past 12 h ${oldOk}`);
+
+    // ── A4b ──
+    const poll = await signIn(idleUser.email);
+    const quiet = new Date(Date.now() - 10 * 60_000);
+    await prisma.userSession.updateMany({ where: { userId: idleUser.id, revokedAt: null }, data: { lastSeenAt: quiet } });
+    const seenAt = async () => (await prisma.userSession.findFirstOrThrow({ where: { userId: idleUser.id, revokedAt: null }, orderBy: { createdAt: "desc" }, select: { lastSeenAt: true } })).lastSeenAt.getTime();
+    const bg = await fetch(`${base}/api/scholar-auth/me`, { headers: { "x-forwarded-for": ip(), cookie: poll.cookie, "x-aarogya-background": "1" } });
+    const answered = !!((await bg.json()) as { user?: unknown }).user, afterPoll = await seenAt();
+    const used = await alive(poll.cookie), afterUse = await seenAt();
+    report("A4b: a screen refreshing itself is answered but is not activity; a request someone made is", answered && afterPoll === quiet.getTime() && used && afterUse > quiet.getTime());
 
     // ── A5 ──
     const m = await user("mfa");
