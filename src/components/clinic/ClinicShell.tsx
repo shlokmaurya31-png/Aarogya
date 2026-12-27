@@ -7,6 +7,7 @@ import { useLanguageStore } from "@/store/useLanguageStore";
 import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
 import { api } from "./ui";
 import { DemoBanner, Feedback, usePilotState } from "./PilotKit";
+import { IdleWatch, SignOut } from "./SignOut";
 
 interface Place { facilityId: string; name: string; kind: string; surface: string }
 
@@ -63,6 +64,7 @@ export function ClinicShell({ children, userName }: { children: ReactNode; userN
           <select aria-label={t("shell.language")} value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className="min-h-10 rounded-md border border-hairline bg-card px-2 text-[14px]">
             {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.nativeLabel}</option>)}
           </select>
+          <SignOut />
         </div>
         <nav aria-label={t("shell.clinic")} className="fixed inset-x-0 bottom-0 border-t border-hairline bg-card sm:static sm:border-t-0 print:hidden">
           <ul className="mx-auto flex max-w-4xl">
@@ -79,6 +81,7 @@ export function ClinicShell({ children, userName }: { children: ReactNode; userN
           </ul>
         </nav>
       </header>
+      <IdleWatch />
       <main id="main" className="mx-auto max-w-4xl p-3">{children}</main>
     </div>
   );

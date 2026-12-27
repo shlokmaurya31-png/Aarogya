@@ -4,6 +4,7 @@ export const REVIEW = "machine translation, pending native review (Clinic first,
 
 const d: Record<ClinicKey, string> = {
   "nav.today": "आज", "nav.followUps": "फॉलो-अप", "nav.day": "दिवसाचा हिशोब", "nav.settings": "सेटिंग्ज",
+  "shell.signOut": "लॉग आउट", "shell.signOutFailed": "लॉग आउट झाले नाही: तुम्ही अजूनही साइन इन आहात. कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
   "shell.place": "कामाचे ठिकाण", "shell.language": "भाषा", "shell.clinic": "क्लिनिक",
   "setup.title": "तुमचे क्लिनिक सेट करा", "setup.lead": "चार गोष्टी, सुमारे पाच मिनिटे. नंतर बदलू शकता.",
   "setup.name": "क्लिनिकचे नाव", "setup.address": "पत्ता", "setup.city": "शहर", "setup.pincode": "पिन कोड",

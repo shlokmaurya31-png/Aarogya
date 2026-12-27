@@ -39,8 +39,8 @@ export function TodayBoard() {
   const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => api<{ waiting: number; seen: number; tokens: Token[] }>("/api/clinic/today").then(setBoard).catch(() => setMsg({ tone: "error", text: t("common.error") })), [t]);
-  useEffect(() => { void load(); const i = setInterval(() => void load(), 20_000); return () => clearInterval(i); }, [load]);
+  const load = useCallback((background = false) => api<{ waiting: number; seen: number; tokens: Token[] }>("/api/clinic/today", { background }).then(setBoard).catch(() => setMsg({ tone: "error", text: t("common.error") })), [t]);
+  useEffect(() => { void load(); const i = setInterval(() => void load(true), 20_000); return () => clearInterval(i); }, [load]);
   useEffect(() => {
     const term = q.trim();
     if (term.length < 3) return;

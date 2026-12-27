@@ -49,8 +49,15 @@ const bound = (r: Range) => r ?? {};
 const notNull = (r: Range) => ({ not: null, ...bound(r) });
 const STAFF_NAME = { select: { user: { select: { displayName: true } } } } as const;
 
-function streamsFor(patientIds: string[], documentsVisible: Awaited<ReturnType<typeof documentVisibilityFor>>, opts: { importedAtFacility?: string } = {}): Stream[] {
+/**
+ * Which lab results and imaging reports a viewer is shown: staff, all of them; the patient and a proxy, only a released
+ * one (verified, or a correction of a verified one) in its current version. The same rule as Reports and sharing, in the query.
+ */
+const releasedFor = (viewer: DocumentViewer) => (viewer.kind === "STAFF" ? {} : { isCurrent: true, status: { in: ["VERIFIED" as const, "AMENDED" as const] } });
+
+function streamsFor(viewer: DocumentViewer, patientIds: string[], documentsVisible: Awaited<ReturnType<typeof documentVisibilityFor>>, opts: { importedAtFacility?: string } = {}): Stream[] {
   const P = { in: patientIds };
+  const released = releasedFor(viewer);
   const desc = <F extends string>(field: F) => [{ [field]: "desc" }, { id: "asc" }] as { [K in F]: "desc" }[] & { id: "asc" }[];
   // Flagship 4b: results imported from the previous system (LegacyLabResult),
   // only when the staff viewer asked for them. They are a separate table, so
@@ -91,7 +98,7 @@ function streamsFor(patientIds: string[], documentsVisible: Awaited<ReturnType<t
       .map((n) => ({ id: `note-${n.id}`, timestamp: n.createdAt.toISOString(), type: "Note", summary: `${n.type} note ${n.status === "SIGNED" ? "signed" : n.status.toLowerCase()}`, actor: n.author?.user?.displayName, sourceType: "ClinicalNote", sourceId: n.id })) },
     { prefix: "medorder", fetch: async (r, take) => (await prisma.medicationOrder.findMany({ where: { patientId: P, orderedAt: bound(r) }, orderBy: desc("orderedAt"), take }))
       .map((m) => ({ id: `medorder-${m.id}`, timestamp: m.orderedAt.toISOString(), type: "Medication", summary: `Medication ordered: ${m.drugName} ${doseOrNotRecorded(m)} ${m.route} ${m.frequency}`, sourceType: "MedicationOrder", sourceId: m.id })) },
-    { prefix: "lab", fetch: async (r, take) => (await prisma.labOrder.findMany({ where: { patientId: P, orderedAt: bound(r) }, include: { results: { where: { isCurrent: true } } }, orderBy: desc("orderedAt"), take }))
+    { prefix: "lab", fetch: async (r, take) => (await prisma.labOrder.findMany({ where: { patientId: P, orderedAt: bound(r) }, include: { results: { where: { isCurrent: true, ...released } } }, orderBy: desc("orderedAt"), take }))
       .map((l) => { const current = l.results[0]; return { id: `lab-${l.id}`, timestamp: l.orderedAt.toISOString(), type: "Order", summary: `Lab ordered: ${l.testName}${current ? ` — result: ${current.value} ${current.unit ?? ""}` : ""}`, sourceType: "LabOrder", sourceId: l.id }; }) },
     { prefix: "specimen-collected", fetch: async (r, take) => (await prisma.specimen.findMany({ where: { patientId: P, collectedAt: notNull(r) }, orderBy: desc("collectedAt"), take }))
       .map((s) => ({ id: `specimen-collected-${s.id}`, timestamp: s.collectedAt!.toISOString(), type: "Specimen", summary: `Specimen collected — ${s.specimenType} (${s.accessionNumber})`, sourceType: "Specimen", sourceId: s.id })) },
@@ -101,13 +108,13 @@ function streamsFor(patientIds: string[], documentsVisible: Awaited<ReturnType<t
       .map((s) => ({ id: `specimen-rejected-${s.id}`, timestamp: s.rejectedAt!.toISOString(), type: "Specimen", summary: `Specimen rejected — ${s.accessionNumber} (${s.rejectedReason ?? "unspecified"})`, sourceType: "Specimen", sourceId: s.id })) },
     { prefix: "specimen-recollected", fetch: async (r, take) => (await prisma.specimen.findMany({ where: { patientId: P, recollectionOfSpecimenId: { not: null }, createdAt: bound(r) }, orderBy: desc("createdAt"), take }))
       .map((s) => ({ id: `specimen-recollected-${s.id}`, timestamp: s.createdAt.toISOString(), type: "Specimen", summary: `Specimen recollected — ${s.accessionNumber}`, sourceType: "Specimen", sourceId: s.id })) },
-    { prefix: "result-entered", fetch: async (r, take) => (await prisma.labResult.findMany({ where: { labOrder: { patientId: P }, resultedAt: bound(r) }, orderBy: desc("resultedAt"), take }))
+    { prefix: "result-entered", fetch: async (r, take) => (await prisma.labResult.findMany({ where: { ...released, labOrder: { patientId: P }, resultedAt: bound(r) }, orderBy: desc("resultedAt"), take }))
       .map((x) => ({ id: `result-entered-${x.id}`, timestamp: x.resultedAt.toISOString(), type: "Result", summary: `Lab result entered${x.isCritical ? " — CRITICAL" : ""}: ${x.value} ${x.unit ?? ""}`, sourceType: "LabResult", sourceId: x.id })) },
-    { prefix: "result-verified", fetch: async (r, take) => (await prisma.labResult.findMany({ where: { labOrder: { patientId: P }, verifiedAt: notNull(r) }, orderBy: desc("verifiedAt"), take }))
+    { prefix: "result-verified", fetch: async (r, take) => (await prisma.labResult.findMany({ where: { ...released, labOrder: { patientId: P }, verifiedAt: notNull(r) }, orderBy: desc("verifiedAt"), take }))
       .map((x) => ({ id: `result-verified-${x.id}`, timestamp: x.verifiedAt!.toISOString(), type: "Result", summary: "Lab result verified", sourceType: "LabResult", sourceId: x.id })) },
-    { prefix: "result-amended", fetch: async (r, take) => (await prisma.labResult.findMany({ where: { labOrder: { patientId: P }, amendedAt: notNull(r) }, orderBy: desc("amendedAt"), take }))
+    { prefix: "result-amended", fetch: async (r, take) => (await prisma.labResult.findMany({ where: { ...released, labOrder: { patientId: P }, amendedAt: notNull(r) }, orderBy: desc("amendedAt"), take }))
       .map((x) => ({ id: `result-amended-${x.id}`, timestamp: x.amendedAt!.toISOString(), type: "Result", summary: `Lab result amended: ${x.amendedReason ?? ""}`, sourceType: "LabResult", sourceId: x.id })) },
-    { prefix: "imaging", fetch: async (r, take) => (await prisma.imagingOrder.findMany({ where: { patientId: P, orderedAt: bound(r) }, include: { reports: { where: { isCurrent: true } } }, orderBy: desc("orderedAt"), take }))
+    { prefix: "imaging", fetch: async (r, take) => (await prisma.imagingOrder.findMany({ where: { patientId: P, orderedAt: bound(r) }, include: { reports: { where: { isCurrent: true, ...released } } }, orderBy: desc("orderedAt"), take }))
       .map((im) => { const currentReport = im.reports[0]; return { id: `imaging-${im.id}`, timestamp: im.orderedAt.toISOString(), type: "Order", summary: `${im.modality} ordered: ${im.studyDescription}${currentReport ? ` — ${currentReport.impression}` : ""}`, sourceType: "ImagingOrder", sourceId: im.id }; }) },
     { prefix: "study-scheduled", fetch: async (r, take) => (await prisma.imagingStudy.findMany({ where: { patientId: P, scheduledAt: bound(r) }, orderBy: desc("scheduledAt"), take }))
       .map((s) => ({ id: `study-scheduled-${s.id}`, timestamp: s.scheduledAt.toISOString(), type: "Study", summary: `${s.modality} study scheduled — ${s.accessionNumber}`, sourceType: "ImagingStudy", sourceId: s.id })) },
@@ -117,13 +124,13 @@ function streamsFor(patientIds: string[], documentsVisible: Awaited<ReturnType<t
       .map((s) => ({ id: `study-started-${s.id}`, timestamp: s.startedAt!.toISOString(), type: "Study", summary: `${s.modality} study started`, sourceType: "ImagingStudy", sourceId: s.id })) },
     { prefix: "study-completed", fetch: async (r, take) => (await prisma.imagingStudy.findMany({ where: { patientId: P, performedAt: notNull(r) }, orderBy: desc("performedAt"), take }))
       .map((s) => ({ id: `study-completed-${s.id}`, timestamp: s.performedAt!.toISOString(), type: "Study", summary: `${s.modality} study completed`, sourceType: "ImagingStudy", sourceId: s.id })) },
-    { prefix: "imaging-report-entered", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { imagingOrder: { patientId: P }, reportedAt: bound(r) }, orderBy: desc("reportedAt"), take }))
+    { prefix: "imaging-report-entered", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { ...released, imagingOrder: { patientId: P }, reportedAt: bound(r) }, orderBy: desc("reportedAt"), take }))
       .map((x) => ({ id: `imaging-report-entered-${x.id}`, timestamp: x.reportedAt.toISOString(), type: "Result", summary: `Imaging report entered${x.isCritical ? " — CRITICAL" : ""}: ${x.impression}`, sourceType: "ImagingReport", sourceId: x.id })) },
-    { prefix: "imaging-report-verified", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { imagingOrder: { patientId: P }, verifiedAt: notNull(r) }, orderBy: desc("verifiedAt"), take }))
+    { prefix: "imaging-report-verified", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { ...released, imagingOrder: { patientId: P }, verifiedAt: notNull(r) }, orderBy: desc("verifiedAt"), take }))
       .map((x) => ({ id: `imaging-report-verified-${x.id}`, timestamp: x.verifiedAt!.toISOString(), type: "Result", summary: "Imaging report verified", sourceType: "ImagingReport", sourceId: x.id })) },
-    { prefix: "imaging-report-acknowledged", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { imagingOrder: { patientId: P }, acknowledgedAt: notNull(r) }, orderBy: desc("acknowledgedAt"), take }))
+    { prefix: "imaging-report-acknowledged", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { ...released, imagingOrder: { patientId: P }, acknowledgedAt: notNull(r) }, orderBy: desc("acknowledgedAt"), take }))
       .map((x) => ({ id: `imaging-report-acknowledged-${x.id}`, timestamp: x.acknowledgedAt!.toISOString(), type: "Result", summary: "Critical imaging finding acknowledged", sourceType: "ImagingReport", sourceId: x.id })) },
-    { prefix: "imaging-report-amended", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { imagingOrder: { patientId: P }, amendedAt: notNull(r) }, orderBy: desc("amendedAt"), take }))
+    { prefix: "imaging-report-amended", fetch: async (r, take) => (await prisma.imagingReport.findMany({ where: { ...released, imagingOrder: { patientId: P }, amendedAt: notNull(r) }, orderBy: desc("amendedAt"), take }))
       .map((x) => ({ id: `imaging-report-amended-${x.id}`, timestamp: x.amendedAt!.toISOString(), type: "Result", summary: `Imaging report amended: ${x.amendedReason ?? ""}`, sourceType: "ImagingReport", sourceId: x.id })) },
     { prefix: "task", fetch: async (r, take) => (await prisma.task.findMany({ where: { patientId: P, createdAt: bound(r) }, orderBy: desc("createdAt"), take }))
       .map((t) => ({ id: `task-${t.id}`, timestamp: t.createdAt.toISOString(), type: "Task", summary: `Task created: ${t.title} (${t.status})`, sourceType: "Task", sourceId: t.id })) },
@@ -174,7 +181,7 @@ const afterCursor = (e: TimelineEntry, c: TimelineCursor) => e.timestamp < c.t |
 /** `viewer` decides which patient uploads appear (Phase 0, personAccess): required, so no caller can skip it. */
 export async function buildPatientTimeline(patientId: string, viewer: DocumentViewer): Promise<TimelineEntry[]> {
   const patientIds = await resolvePatientIdsForRead(patientId);
-  const streams = streamsFor(patientIds, await documentVisibilityFor(viewer, patientIds));
+  const streams = streamsFor(viewer, patientIds, await documentVisibilityFor(viewer, patientIds));
   const parts = await Promise.all([...streams.map((s) => s.fetch(null, TIMELINE_ROW_LIMIT)), personEntries(viewer, patientIds)]);
   return parts.flat().sort(byFeedOrder);
 }
@@ -191,7 +198,7 @@ export async function timelinePage(patientId: string, viewer: DocumentViewer, op
   const cursor = decodeTimelineCursor(opts.cursor);
   const patientIds = await resolvePatientIdsForRead(patientId);
   // Imported results are for staff only: the patient's own and a proxy's feeds never carry them.
-  const streams = streamsFor(patientIds, await documentVisibilityFor(viewer, patientIds), { importedAtFacility: opts.includeImported && viewer.kind === "STAFF" ? viewer.facilityId : undefined });
+  const streams = streamsFor(viewer, patientIds, await documentVisibilityFor(viewer, patientIds), { importedAtFacility: opts.includeImported && viewer.kind === "STAFF" ? viewer.facilityId : undefined });
   const take = limit + 1;
   // A stream cut at `take` rows is completed with every row at its last
   // moment, so the cut never falls inside a run of equal timestamps (whose
