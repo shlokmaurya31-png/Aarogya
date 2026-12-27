@@ -239,14 +239,16 @@ test("clinic: sign-out is on every screen, desktop and phone, and a screen left 
   const poll = page.waitForRequest((r) => r.url().endsWith("/api/clinic/today") && !!r.headers()["x-aarogya-background"]);
   await page.clock.runFor(21_000);
   await poll;
-  // The session has ended on the server: the screen, untouched for 30 minutes, doesn't stay up.
-  await page.route("**/api/scholar-auth/me", (r) => r.fulfill({ json: { user: null } }));
+  // The session has ended: the screen, untouched for 30 minutes, doesn't stay up. The cookie goes, rather than a
+  // mocked answer: the service worker makes this request itself, so page.route never sees it.
+  await page.context().clearCookies();
   await page.clock.runFor(31 * 60_000);
-  await page.waitForURL(/\/hospital-os\/login/);
+  await expect(page).toHaveURL(/\/hospital-os\/login/);
   await expect(page.getByText(s.patientOne)).toHaveCount(0);
-  await page.unroute("**/api/scholar-auth/me");
 
   // Signing out ends the session: going back, or opening Clinic again, shows the sign-in page.
+  await signIn(page, "/login", s.email, f.password);
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto("/clinic");
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/hospital-os\/login/);
