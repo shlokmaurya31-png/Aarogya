@@ -104,3 +104,16 @@ export function freezeAppClockAtMidday(env: Record<string, string | undefined> =
   env[TEST_CLOCK_ENV] = String(offset);
   return offset;
 }
+
+// ── The rate limiter's clock, held still ────────────────────────────────────
+// The limiter counts in fixed windows of the clock (a minute, 15 minutes). A gate that sends "one more than the limit"
+// failed when the window turned in the middle of its requests, so its server's limiter is held at one instant.
+export const RATE_LIMIT_CLOCK_ENV = "AAROGYA_TEST_RATE_LIMIT_NOW_MS";
+
+/**
+ * The environment that holds a server's rate limiter at 59 seconds past this minute, yesterday: an instant no other
+ * gate counts in, and one a check can tell from the real clock.
+ */
+export function frozenRateLimitClock(real: number = Date.now()): { [RATE_LIMIT_CLOCK_ENV]: string } {
+  return { [RATE_LIMIT_CLOCK_ENV]: String(Math.floor(real / 60_000) * 60_000 - 24 * HOUR_MS + 59_000) };
+}

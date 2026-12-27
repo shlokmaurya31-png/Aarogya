@@ -27,10 +27,18 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # On demand, on any branch. With e2e_only, just the Browser smoke job: to prove a flaky journey is fixed, start several
+  #   gh workflow run ci.yml --ref <branch> -f e2e_only=true
+  workflow_dispatch:
+    inputs:
+      e2e_only:
+        description: Run only the Browser smoke job
+        type: boolean
+        default: false
 
-# A newer push to the same branch/PR cancels the older in-flight run.
+# A newer push to the same branch/PR cancels the older in-flight run. Runs started by hand never cancel each other.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 # Security wave 1: least privilege; each job declares what it needs (read-only: no job writes to the repository).
@@ -42,6 +50,7 @@ jobs:
     permissions:
       contents: read
     name: Test & Build
+    if: ${{ !inputs.e2e_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -67,7 +76,7 @@ jobs:
       AI_PROVIDER: mock
       ABDM_ENVIRONMENT: DISABLED
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -97,6 +106,7 @@ jobs:
     permissions:
       contents: read
     name: Integrity gates
+    if: ${{ !inputs.e2e_only }}
     runs-on: ubuntu-latest
     # Flagship 3: 128 gates, including the 50,000-row import (~2 min), take ~20 min on a runner.
     # Flagship 4: 131 gates took 30 min on a runner (the import-lane gate builds and clears its own 50,000-row backlog).
@@ -127,7 +137,7 @@ jobs:
       AI_PROVIDER: mock
       ABDM_ENVIRONMENT: DISABLED
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -158,7 +168,7 @@ jobs:
 
       - name: Upload gate report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-report
           # The summary and every gate's own log (its checks, measurements and errors).
@@ -172,6 +182,7 @@ jobs:
     permissions:
       contents: read
     name: Scale gates
+    if: ${{ !inputs.e2e_only }}
     runs-on: ubuntu-latest
     # Flagship 5d: the two 50,000-row gates (the import lane builds and clears its own
     # backlog, ~10 min; the legacy import at scale), on their own database, in parallel with
@@ -201,7 +212,7 @@ jobs:
       AI_PROVIDER: mock
       ABDM_ENVIRONMENT: DISABLED
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -223,7 +234,7 @@ jobs:
 
       - name: Upload gate report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-report-scale
           # The summary and every gate's own log (its checks, measurements and errors).
@@ -237,6 +248,7 @@ jobs:
     permissions:
       contents: read
     name: Static analysis
+    if: ${{ !inputs.e2e_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     # Security wave 2: semgrep (TypeScript and Next.js security rules), gitleaks over the whole history, osv-scanner on
@@ -244,7 +256,7 @@ jobs:
     # finding is fixed or waived in security/static-waivers.json; the last step fails on any unwaived high finding and on
     # any waiver past its review date.
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: gitleaks (full history)
@@ -286,7 +298,7 @@ jobs:
       AI_PROVIDER: mock
       ABDM_ENVIRONMENT: DISABLED
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -296,8 +308,38 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The browser install can stall on the network, and once held this job to its 35-minute limit. The browser is
+      # cached by Playwright's version; each part has a short limit and one retry (scripts/ci-install-chromium.sh), and
+      # the step limits are the backstop. Saved right after the install, so a failing journey doesn't lose the cache.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Chromium
+        id: chromium-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium's system packages
+        timeout-minutes: 6
+        run: bash scripts/ci-install-chromium.sh deps
+
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 6
+        run: bash scripts/ci-install-chromium.sh browser
+
+      - name: Save Chromium
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 3
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
 
       - name: Create the smoke database
         run: PGPASSWORD=aarogya psql -h localhost -U aarogya -d aarogya -c "CREATE DATABASE aarogya_e2e"
@@ -312,7 +354,7 @@ jobs:
 
       - name: Upload smoke report
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-smoke
           path: |
@@ -326,6 +368,7 @@ jobs:
     permissions:
       contents: read
     name: ZAP baseline
+    if: ${{ !inputs.e2e_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -351,7 +394,7 @@ jobs:
       ABDM_ENVIRONMENT: DISABLED
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -372,7 +415,7 @@ jobs:
 
       - name: Upload ZAP report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zap-baseline
           path: .zap-report/
@@ -382,6 +425,7 @@ jobs:
     permissions:
       contents: read
     name: Migration drift
+    if: ${{ !inputs.e2e_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # prisma/migrations (Postgres, the only history) must reproduce
@@ -408,7 +452,7 @@ jobs:
       DIRECT_URL: "postgresql://aarogya:aarogya@localhost:5432/aarogya"
       SHADOW_DATABASE_URL: "postgresql://aarogya:aarogya@localhost:5432/aarogya_shadow"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -433,10 +477,11 @@ jobs:
     permissions:
       contents: read
     name: Lint
+    if: ${{ !inputs.e2e_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # RAG Phase 7: the secret scan reads the whole history.
           fetch-depth: 0
