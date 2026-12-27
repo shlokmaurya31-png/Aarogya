@@ -204,3 +204,23 @@ In `aarogya-review/old-ui/`. Each name exists as `-desktop.png` (1440 wide) and 
 - **Hospital portal:** hospital-overview, hospital-beds, hospital-patients, hospital-doctors, hospital-staff, hospital-departments, hospital-analytics
 - **Other:** lab, admin
 - **Dark theme, desktop only:** patient-home, doctor-home, hospital-home, search
+
+## 9. What was built
+
+- **Kit:** `src/components/kit`. The two older building-block files (`clinic/ui.tsx`, `patient-portal/ui.tsx`) take its shapes, so screens not rebuilt by hand changed with it.
+- **Two requests feed the home:** "New for you", today's doses and the family now also come in the overview, because a browser on HTTP/1.1 opens six connections and extra requests held back the scripts.
+- **Data starts with the page:** `src/lib/preload.ts` preloads what a screen waits for.
+- **Typeface:** the same Finlandica Text, as a 53 KB Latin file with the full 118 KB one on demand (`src/app/fonts/README.md`).
+- **Navigation:** six tabs and More on a desktop; four and More on a phone, instead of fifteen links in a scrolling strip.
+- **Known limit:** "Conditions on your record" lists the problem list only. A diagnosis made at a visit is in the timeline, because a one-off illness is not a lasting condition.
+
+Local measurement of the phone budget (3.5 s, 200 KB), with perf:mobile's own probe against a production build on the development machine. CI's perf:mobile is the check that counts.
+
+| Screen | Interactive | JS |
+|---|---|---|
+| Patient home | 3,268 ms | 183 KB |
+| Records | 3,225 ms | 180 KB |
+| Household | 3,293 ms | 188 KB |
+| Insurance | 3,326 ms | 179 KB |
+| Clinic Today | 2,907 ms | 175 KB |
+| Clinic day close | 3,091 ms | 172 KB |

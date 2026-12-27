@@ -56,7 +56,7 @@ export function Pick({ children, ...p }: SelectHTMLAttributes<HTMLSelectElement>
 
 export function Panel({ title, children, className, actions }: { title?: string; children: ReactNode; className?: string; actions?: ReactNode }) {
   return (
-    <section className={cn("min-w-0 rounded-[20px] border border-hairline bg-card p-4 sm:p-5", className)}>
+    <section className={cn("min-w-0 rounded-[20px] border border-hairline bg-card p-4 sm:p-5 sm:text-[14px]", className)}>
       {title || actions ? (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title ? <h2 className="text-[14px] font-semibold text-text-primary">{title}</h2> : <span />}

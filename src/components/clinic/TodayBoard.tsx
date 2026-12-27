@@ -121,8 +121,8 @@ export function TodayBoard() {
                 <span className="flex h-11 min-w-14 items-center justify-center rounded-2xl bg-cyan/10 px-2.5 text-[16px] font-semibold tabular-nums text-cyan">{x.label}</span>
                 <span className="min-w-40 flex-1 text-[14px] font-medium">{x.name} · {x.age ?? "?"} · {x.sex.charAt(0)}<span className="mt-1 block"><Pill tone={STATUS_TONE[x.status] ?? "neutral"}>{t(`status.${x.status}` as ClinicKey)}{x.room ? ` · ${x.room}` : ""}</Pill></span></span>
                 {x.status === "WAITING" || x.status === "CALLED" ? (
-                  <span className="flex w-full gap-2 sm:w-auto">
-                    <Btn className="flex-1" onClick={() => void start(x.tokenId)}>{t("today.start")}</Btn>
+                  <span className="flex w-full flex-wrap gap-2 sm:w-auto">
+                    <Btn className="flex-auto sm:flex-none" onClick={() => void start(x.tokenId)}>{t("today.start")}</Btn>
                     {x.status === "WAITING" ? <Btn tone="plain" onClick={() => void move(x.tokenId, "CALLED")}>{t("today.call")}</Btn> : null}
                     <Btn tone="plain" onClick={() => void move(x.tokenId, "SKIPPED")}>{t("today.skip")}</Btn>
                   </span>
