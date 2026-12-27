@@ -214,13 +214,13 @@ In `aarogya-review/old-ui/`. Each name exists as `-desktop.png` (1440 wide) and 
 - **Navigation:** six tabs and More on a desktop; four and More on a phone, instead of fifteen links in a scrolling strip.
 - **Known limit:** "Conditions on your record" lists the problem list only. A diagnosis made at a visit is in the timeline, because a one-off illness is not a lasting condition.
 
-Local measurement of the phone budget (3.5 s, 200 KB), with perf:mobile's own probe against a production build on the development machine. CI's perf:mobile is the check that counts.
+Local measurement of the phone budget (3.5 s, 200 KB), with perf:mobile's own probe against a production build on the development machine. CI does not run perf:mobile or perf:gate, so this is the only measurement so far.
 
 | Screen | Interactive | JS |
 |---|---|---|
 | Patient home | 3,268 ms | 183 KB |
-| Records | 3,225 ms | 180 KB |
-| Household | 3,293 ms | 188 KB |
-| Insurance | 3,326 ms | 179 KB |
-| Clinic Today | 2,907 ms | 175 KB |
-| Clinic day close | 3,091 ms | 172 KB |
+| Records | 3,217 ms | 180 KB |
+| Household | 3,314 ms | 188 KB |
+| Insurance | 3,297 ms | 179 KB |
+| Clinic Today | 2,909 ms | 176 KB |
+| Clinic day close | 3,123 ms | 173 KB |
