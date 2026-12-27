@@ -155,19 +155,26 @@ test("5. a scheduled report's link needs sign-in", async ({ browser }) => {
 
 test("6. the event explorer shows a dead-letter event and retries it", async () => {
   const { page } = owner;
-  const { eventId } = hospitalStep<{ eventId: string }>("cc-dead-letter");
+  const { eventId, aggregateId } = hospitalStep<{ eventId: string; aggregateId: string }>("cc-dead-letter");
   await page.goto("/console/spine");
   const row = page.getByTestId("dead-letter-row").filter({ hasText: eventId });
   await expect(row).toBeVisible();
   await axe(page, "event explorer");
   await row.getByLabel("Reason (the fix)").fill("E2E: the consumer was fixed");
-  // "Done." shows, then the page refreshes and the row leaves the list, taking the message with it: watch for it from
-  // before the click (polled every frame in the page), so the check doesn't depend on how fast the refresh lands.
-  const done = row.getByRole("status").filter({ hasText: /^Done\.$/ }).waitFor({ state: "visible", timeout: 30_000 });
   await row.getByRole("button", { name: "Retry" }).click();
-  await done;
-  await page.reload();
+  // The page refreshes itself and the row leaves the dead letters; the confirmation outlives the row, until dismissed.
+  await expect(row).toHaveCount(0);
+  const confirmation = page.getByTestId("console-confirmation");
+  await expect(confirmation.getByRole("status")).toHaveText("Retry: Done.");
+  await axe(page, "event explorer, confirmation");
+  await confirmation.getByRole("button", { name: "Dismiss" }).click();
+  await expect(confirmation).toHaveCount(0);
+  // The event itself, read again from the server: back in the queue (RETRY) or already on its way through the worker.
+  await page.goto(`/console/spine?aggregateId=${aggregateId}`);
   await expect(page.getByTestId("dead-letter-row").filter({ hasText: eventId })).toHaveCount(0);
+  const event = page.getByTestId("event-list").getByRole("row").filter({ hasText: "PlatformActionRecorded" });
+  await expect(event).toHaveCount(1);
+  await expect(event.getByRole("cell").nth(1)).toHaveText(/^(RETRY|PROCESSING|PROCESSED)$/);
 });
 
 test("7. a viewer can see the new screens but change nothing", async ({ browser }) => {

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { PlatformRole } from "@prisma/client";
 import { navFor, crumbsOf, screenOf, GO_KEYS } from "@/lib/platform/nav";
 import { CommandPalette } from "./CommandPalette";
+import { ConfirmationBar } from "./ConfirmationBar";
 import { NotificationBell, type Notice } from "./NotificationBell";
 
 /**
@@ -140,6 +141,7 @@ export function Shell({ me, prefs, notices, views, demoAlert, children }: {
             </ol></nav>
             <button type="button" onClick={toggleFav} aria-pressed={isFav} className="rounded-md px-2 py-0.5 text-xs text-cc-ink-2 hover:bg-cc-surface-2" data-testid="favourite-toggle">{isFav ? "★ Favourite" : "☆ Add to favourites"}</button>
           </div>
+          <ConfirmationBar />
           {children}
         </main>
       </div>
