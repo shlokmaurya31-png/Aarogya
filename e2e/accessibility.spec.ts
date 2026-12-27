@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { LANGUAGES, translate, type LanguageCode } from "../src/lib/i18n";
 import { fixture, signIn } from "./fixture";
 import { MOBILE_SCREENS, screenReady } from "./mobileScreens";
+import { settled } from "./settled";
 
 /**
  * Flagship 5, step 6b — WCAG 2.2 AA on the patient app's six busiest screens
@@ -40,6 +41,7 @@ test("accessibility: the patient screens pass WCAG 2.2 AA (axe) in all 11 langua
       await expect(page.getByRole("banner").getByRole("combobox", { name: t("patient.language"), exact: true })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 1) failures.push(`${code} ${screen.name}: scrolls sideways by ${overflow}px`);
+      await settled(page);
       const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       for (const v of axe.violations) failures.push(`${code} ${screen.name}: ${v.id} (${v.impact}) ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
     }

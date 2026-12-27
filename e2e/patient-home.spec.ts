@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixture, signIn } from "./fixture";
 import { hospitalStep } from "./steps";
 import hi from "../src/lib/patient/pxI18n/hi";
+import { settled } from "./settled";
 
 /**
  * Patient experience — in Hindi, a patient looks after a parent (docs/PATIENT_EXPERIENCE_DESIGN.md §2–§4, §7):
@@ -125,6 +126,7 @@ test("patient experience: the new screens pass axe, Hindi and Urdu (right to lef
       await page.goto(url);
       await expect(page.locator("main#main h1").first()).toBeVisible();
       if (url !== "/patient") await expect(page.locator("main#main [dir]").first()).toHaveAttribute("dir", code === "ur" ? "rtl" : "ltr");
+      await settled(page);
       const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       expect(r.violations.map((v) => `${url} ${code} ${v.id}: ${v.nodes.length}`)).toEqual([]);
     }
