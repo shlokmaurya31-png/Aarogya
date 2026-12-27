@@ -302,7 +302,7 @@
   --color-fill-hover: var(--fill-hover);
   --color-fill-active: var(--fill-active);
 
-  --font-sans: var(--font-finlandica), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-finlandica-latin), var(--font-finlandica), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 
   /* Card radius, retuned down from 24/28/20 — "huge rounded cards" was an
@@ -587,3 +587,20 @@ body {
   --color-cc-good: var(--cc-good); --color-cc-good-tint: var(--cc-good-tint); --color-cc-warn: var(--cc-warn); --color-cc-warn-tint: var(--cc-warn-tint);
   --color-cc-bad: var(--cc-bad); --color-cc-bad-tint: var(--cc-bad-tint); --color-cc-info: var(--cc-info); --color-cc-info-tint: var(--cc-info-tint);
 }
+
+/* ── The original look, restored (docs/UI_RESTORE_DESIGN.md). Cards fade and rise in (was framer-motion). ── */
+@keyframes aarogya-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.aarogya-rise { animation: aarogya-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .aarogya-rise { animation: none; }
+}
+/* The patient app's bottom tabs on a phone: the assistant's button sits above them, never over "More". */
+@media (max-width: 1023.98px) {
+  body:has([data-bottom-tabs]) { --assistant-lift: calc(3.75rem + env(safe-area-inset-bottom)); }
+}
+.kit-eyebrow { font-size: 0.6875rem; line-height: 1.2; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); }
+/* Letter spacing breaks joined scripts (Urdu) and pulls apart Indic clusters, and small capitals don't exist there: plain, a little larger. */
+:is(.type-label, .kit-eyebrow):is(:lang(hi), :lang(bn), :lang(mr), :lang(te), :lang(ta), :lang(gu), :lang(ur), :lang(kn), :lang(or), :lang(ml)) { letter-spacing: 0; font-size: 0.8125rem; line-height: 1.5; }

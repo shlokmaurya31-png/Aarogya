@@ -413,14 +413,14 @@ export function AiAssistantProvider({
 
       {/* Flagship 5 (6a): CSS entrances (globals.css, off under reduced motion) instead of framer-motion, which every portal page used to load for this alone. */}
       {open && (
-        <div role="dialog" aria-label={config.title} className="aarogya-pop fixed bottom-24 right-5 z-[60] w-[calc(100vw-2.5rem)] max-w-[380px] sm:right-6">
+        <div role="dialog" aria-label={config.title} className="aarogya-pop fixed bottom-[calc(6rem+var(--assistant-lift,0px))] right-5 z-[60] w-[calc(100vw-2.5rem)] max-w-[380px] sm:right-6">
           <Panel config={config} pageLabel={pageLabel} onClose={() => setOpen(false)} />
         </div>
       )}
 
       <button
         onClick={() => setOpen((o) => !o)}
-        className="aarogya-pop fixed bottom-5 right-5 z-[60] flex h-[52px] w-[52px] items-center justify-center rounded-full bg-cyan text-ink shadow-lg transition hover:brightness-110 active:scale-95 sm:right-6"
+        className="aarogya-pop fixed bottom-[calc(1.25rem+var(--assistant-lift,0px))] right-5 z-[60] flex h-[52px] w-[52px] items-center justify-center rounded-full bg-cyan text-ink shadow-lg transition hover:brightness-110 active:scale-95 sm:right-6"
         aria-label={open ? "Close Aarogya AI" : "Open Aarogya AI"}
       >
         {open ? <X size={20} aria-hidden /> : <Sparkles size={20} aria-hidden />}

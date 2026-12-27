@@ -25,7 +25,7 @@ export function SignOut({ className }: { className?: string }) {
   }
   return (
     <>
-      <button type="button" onClick={() => void signOut()} disabled={busy} data-testid="clinic-sign-out" className={cn("min-h-10 whitespace-nowrap rounded-md border border-hairline bg-card px-3 text-[14px] disabled:opacity-50", className)}>{t("shell.signOut")}</button>
+      <button type="button" onClick={() => void signOut()} disabled={busy} data-testid="clinic-sign-out" className={cn("min-h-10 whitespace-nowrap rounded-full border border-hairline-strong bg-card px-3 text-[14px] text-text-secondary disabled:opacity-50", className)}>{t("shell.signOut")}</button>
       {failed ? <p role="alert" className="fixed inset-x-3 top-16 z-20 mx-auto max-w-md rounded-lg border border-hairline bg-card p-3 text-[14px] shadow">{t("shell.signOutFailed")}</p> : null}
     </>
   );

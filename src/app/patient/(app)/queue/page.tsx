@@ -8,7 +8,7 @@ export default function QueuePage() {
   const { state } = usePatientData<{ positions: Q[] }>("/api/patient/queue");
   return (
     <div className="space-y-5">
-      <h1 className="text-[18px] font-semibold">Queue status</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Queue status</h1>
       <Card>
         <SectionTitle>Where you are right now</SectionTitle>
         {state.status === "loading" ? <Empty>Loading…</Empty> : state.status === "error" ? <Unavailable label="Queue status" /> : state.data.positions.length === 0 ? (

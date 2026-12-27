@@ -34,19 +34,19 @@ export default function FamilyPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-[18px] font-semibold">Family & caregiver access</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Family & caregiver access</h1>
       <p className="text-[13px] text-text-secondary">Invite someone you trust to view parts of your record. They can only see what you choose, and you can revoke access any time.</p>
 
       <Card>
         <SectionTitle>Invite someone</SectionTitle>
         <form onSubmit={invite} className="space-y-3">
           <div className="flex gap-2">
-            <select aria-label="Relationship" value={relationship} onChange={(e) => setRelationship(e.target.value)} className="rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]">
+            <select aria-label="Relationship" value={relationship} onChange={(e) => setRelationship(e.target.value)} className="rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]">
               {RELATIONSHIPS.map((r) => <option key={r} value={r}>{r.charAt(0) + r.slice(1).toLowerCase()}</option>)}
             </select>
-            <input required value={invitedContact} onChange={(e) => setInvitedContact(e.target.value)} placeholder="Their email or phone" aria-label="Their email or phone" className="flex-1 rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]" />
+            <input required value={invitedContact} onChange={(e) => setInvitedContact(e.target.value)} placeholder="Their email or phone" aria-label="Their email or phone" className="flex-1 rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]" />
           </div>
-          <input value={invitedName} onChange={(e) => setInvitedName(e.target.value)} placeholder="Their name (optional)" aria-label="Their name (optional)" className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]" />
+          <input value={invitedName} onChange={(e) => setInvitedName(e.target.value)} placeholder="Their name (optional)" aria-label="Their name (optional)" className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]" />
           <div className="flex flex-wrap gap-2">
             {SCOPES.map((s) => (
               <button type="button" key={s} onClick={() => toggleScope(s)} className={`rounded-full border px-2.5 py-1 text-[11px] ${scopes.includes(s) ? "border-cyan/40 bg-cyan/10 text-cyan" : "border-hairline text-text-secondary"}`}>
@@ -55,7 +55,7 @@ export default function FamilyPage() {
             ))}
           </div>
           {msg && <p className="text-[12px] text-red">{msg}</p>}
-          <button type="submit" className="rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-white">Create invitation</button>
+          <button type="submit" className="rounded-full bg-cyan px-4 py-2 text-[13px] font-medium text-ink">Create invitation</button>
         </form>
         {token && (
           <div className="mt-3 rounded-lg border border-cyan/30 bg-cyan/5 p-3 text-[12px]">
@@ -80,7 +80,7 @@ export default function FamilyPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill label={g.status === "ACTIVE" ? "Active" : g.status === "INVITED" ? "Invited" : g.status.toLowerCase()} tone={g.status === "ACTIVE" ? "good" : "neutral"} />
-                  {["ACTIVE", "INVITED"].includes(g.status) && <button onClick={() => revoke(g.id)} className="rounded-md border border-hairline px-2 py-1 text-[11px] text-text-secondary hover:border-red/30 hover:text-red">Revoke</button>}
+                  {["ACTIVE", "INVITED"].includes(g.status) && <button onClick={() => revoke(g.id)} className="rounded-full border border-hairline px-2 py-1 text-[11px] text-text-secondary hover:border-red/30 hover:text-red">Revoke</button>}
                 </div>
               </li>
             ))}

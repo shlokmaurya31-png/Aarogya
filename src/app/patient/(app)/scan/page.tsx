@@ -51,9 +51,9 @@ function Scan() {
       <SectionTitle>Check in at {target.facility}</SectionTitle>
       <p className="mt-1 text-[12.5px] text-text-secondary">{target.counter}. Share your ABHA profile (name, sex, date of birth, phone) and get a token. Nothing else is shared, and your Aadhaar number is never asked for.</p>
       <label className="mt-3 block text-[12px] text-text-secondary">Your ABHA address
-        <input aria-label="ABHA address" value={abha} onChange={(e) => setAbha(e.target.value)} placeholder="name@sbx" className="mt-1 block w-full rounded-md border border-hairline bg-card px-3 py-2 text-[14px]" />
+        <input aria-label="ABHA address" value={abha} onChange={(e) => setAbha(e.target.value)} placeholder="name@sbx" className="mt-1 block w-full rounded-xl border border-hairline-strong bg-card px-3 py-2 text-[14px]" />
       </label>
-      <button disabled={busy || !abha.trim()} onClick={share} className="mt-3 rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-50">Share and get my token</button>
+      <button disabled={busy || !abha.trim()} onClick={share} className="mt-3 rounded-full bg-cyan px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-50">Share and get my token</button>
       {err && <p className="mt-2 text-[12.5px] text-amber">{err}</p>}
     </Card>
   );

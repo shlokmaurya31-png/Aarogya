@@ -40,7 +40,7 @@ export function LabShell({ children, userName, labName }: { children: ReactNode;
   useDocLang();
   const tabs: [string, LabKey][] = [["/lab", "nav.work"], ["/lab/visits", "nav.visits"], ["/lab/settings", "nav.settings"], ["/lab/dashboard", "nav.dashboard"]];
   return (
-    <div lang={lang} dir={dir} className="min-h-dvh bg-[#f6f7f6] pb-20 text-text-primary sm:pb-0">
+    <div lang={lang} dir={dir} className="min-h-dvh bg-ink pb-20 text-text-primary sm:pb-0">
       <header className="sticky top-0 z-10 border-b border-hairline bg-card">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2 px-3 py-2">
           <span className="font-semibold">{t("shell.lab")}</span>
@@ -54,7 +54,7 @@ export function LabShell({ children, userName, labName }: { children: ReactNode;
               const on = href === "/lab" ? path === "/lab" || path.startsWith("/lab/accession") : path.startsWith(href);
               return (
                 <li key={href} className="flex-1">
-                  <Link href={href} aria-current={on ? "page" : undefined} className={`flex min-h-14 items-center justify-center px-2 text-center text-[14px] sm:min-h-11 ${on ? "font-semibold text-[#0b5c4b] underline underline-offset-4" : "text-text-secondary"}`}>
+                  <Link href={href} aria-current={on ? "page" : undefined} className={`flex min-h-14 items-center justify-center px-2 text-center text-[14px] sm:min-h-11 ${on ? "font-semibold text-cyan underline underline-offset-4" : "text-text-secondary"}`}>
                     {t(key)}
                   </Link>
                 </li>
@@ -106,7 +106,7 @@ export function LabSetupForm() {
       <p className="mb-3 text-[14px] text-text-secondary">{t("setup.lead")}</p>
       <form onSubmit={submit} className="flex flex-col gap-3" data-testid="lab-setup">
         <Field label={t("setup.name")}><TextIn required name="name" value={f.name} onChange={set("name")} /></Field>
-        <Field label={t("setup.address")}><textarea required name="address" value={f.address} onChange={set("address")} rows={2} className="min-h-12 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-[16px]" /></Field>
+        <Field label={t("setup.address")}><textarea required name="address" value={f.address} onChange={set("address")} rows={2} className="min-h-12 w-full rounded-2xl border border-hairline bg-card px-3 py-2 text-[16px]" /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("setup.city")}><TextIn required name="city" value={f.city} onChange={set("city")} /></Field>
           <Field label={t("setup.pincode")}><TextIn required name="pincode" inputMode="numeric" pattern="\d{6}" value={f.pincode} onChange={set("pincode")} /></Field>
@@ -154,7 +154,7 @@ export function LabWork() {
     <div className="flex flex-col gap-3">
       {err ? <Note tone="error">{err}</Note> : null}
       {/* A full load: the receipt page is the only lab page allowed the camera (its own Permissions-Policy). */}
-      <a href="/lab/receive" className="inline-flex min-h-12 w-fit items-center rounded-lg border border-hairline bg-card px-4 font-medium" data-testid="lab-receive-link">{t("nav.receive")}</a>
+      <a href="/lab/receive" className="inline-flex min-h-12 w-fit items-center rounded-2xl border border-hairline bg-card px-4 font-medium" data-testid="lab-receive-link">{t("nav.receive")}</a>
       <Panel title={t("work.inbox")}>
         {inbox && !inbox.requisitions.length && !inbox.bookings.length ? <p className="text-[14px] text-text-secondary">{t("work.empty")}</p> : null}
         <ul className="flex flex-col divide-y divide-hairline">
@@ -190,7 +190,7 @@ export function LabWork() {
               <Link href={`/lab/accession/${a.id}`} className="flex min-h-12 flex-wrap items-center gap-2">
                 <span className="font-medium">{who(a)}</span>
                 <span className="text-[13px] text-text-secondary">{a.code} · {t(`status.${a.status}` as LabKey)}</span>
-                {a.callNeeded ? <span className="rounded bg-red-100 px-2 py-0.5 text-[13px] font-semibold text-red-800">{t("work.callNeeded")}</span> : a.critical ? <span className="rounded bg-red-50 px-2 py-0.5 text-[13px] text-red-800">{t("acc.critical")}</span> : null}
+                {a.callNeeded ? <span className="rounded bg-red/10 px-2 py-0.5 text-[13px] font-semibold text-red">{t("work.callNeeded")}</span> : a.critical ? <span className="rounded bg-red-50 px-2 py-0.5 text-[13px] text-red">{t("acc.critical")}</span> : null}
                 <span className="w-full text-[13px]">{a.tests.map((x) => x.name).join(", ")}</span>
               </Link>
             </li>
@@ -241,7 +241,7 @@ export function AccessionScreen({ id, pathologist }: { id: string; pathologist: 
     <div className="flex flex-col gap-3" data-testid="lab-bench">
       <Panel title={`${a.patient.name}${a.patient.age !== null ? `, ${a.patient.age}` : ""} ${a.patient.sex.charAt(0)}`}>
         <p className="text-[14px] text-text-secondary">{t("acc.code")}: <span data-testid="acc-code">{a.code}</span> · {t(`status.${a.status}` as LabKey)}</p>
-        {a.critical ? <p className="mt-2 rounded bg-red-100 px-2 py-1 text-[14px] font-semibold text-red-800" data-testid="acc-critical">{t("acc.critical")}</p> : null}
+        {a.critical ? <p className="mt-2 rounded bg-red/10 px-2 py-1 text-[14px] font-semibold text-red" data-testid="acc-critical">{t("acc.critical")}</p> : null}
       </Panel>
       {msg ? <Note tone={msg.tone}>{msg.text}</Note> : null}
       {a.status === "OPEN" ? (
@@ -270,9 +270,9 @@ export function AccessionScreen({ id, pathologist }: { id: string; pathologist: 
               {a.tests.map((x) => (
                 <tr key={x.orderId} className="border-b border-hairline last:border-0">
                   <th scope="row" className="py-2 text-start font-normal">{x.name}</th>
-                  <td className={`py-2 ${x.result?.isCritical ? "font-semibold text-red-800" : ""}`}>
+                  <td className={`py-2 ${x.result?.isCritical ? "font-semibold text-red" : ""}`}>
                     {x.result ? `${x.result.value} ${x.unit ?? ""}` : "—"}
-                    {x.result?.status === "AMENDED" ? <span className="ms-2 rounded bg-amber-100 px-1.5 text-[12px] font-semibold text-amber-900">{t("acc.amended")}</span> : null}
+                    {x.result?.status === "AMENDED" ? <span className="ms-2 rounded bg-amber/10 px-1.5 text-[12px] font-semibold text-amber">{t("acc.amended")}</span> : null}
                     {x.superseded.map((p) => <span key={p.id} className="block text-[13px] font-normal text-text-secondary line-through decoration-1" data-testid="acc-superseded">{t("acc.superseded", { value: `${p.value} ${x.unit ?? ""}`.trim() })}</span>)}
                   </td>
                   <td className="py-2 text-text-secondary">{x.result?.referenceRange ?? ""}</td>

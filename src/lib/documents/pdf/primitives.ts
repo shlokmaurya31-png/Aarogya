@@ -190,6 +190,43 @@ export function applyDraftWatermark(ctx: RenderCtx): void {
   }
 }
 
+/** The prescription's patient box: a tinted panel, up to four facts across, wrapped. */
+export function drawFactBox(ctx: RenderCtx, facts: Array<{ label: string; value: string }>): void {
+  const cols = Math.min(4, facts.length);
+  const pad = 12;
+  const width = (CONTENT_WIDTH - pad * 2) / cols;
+  for (let i = 0; i < facts.length; i += cols) {
+    const row = facts.slice(i, i + cols).map((f) => ({ label: f.label, lines: wrapText(f.value || "-", ctx.bold, 10, width - 10) }));
+    const height = pad * 2 + 12 + Math.max(...row.map((r) => r.lines.length)) * 13;
+    ensureSpace(ctx, height);
+    const top = yTop(ctx);
+    ctx.page.drawRectangle({ x: MARGIN, y: top - height, width: CONTENT_WIDTH, height, color: rgb(0.965, 0.965, 0.96) });
+    row.forEach((r, c) => {
+      const x = MARGIN + pad + c * width;
+      ctx.page.drawText(r.label, { x, y: top - pad - 8, size: 8, font: ctx.font, color: MUTED });
+      r.lines.forEach((line, l) => ctx.page.drawText(line, { x, y: top - pad - 23 - l * 13, size: 10, font: ctx.bold, color: INK }));
+    });
+    ctx.y += height;
+  }
+}
+
+/** A line in the serif italic the original prescription used for "Rx" and the doctor's name. */
+export async function drawSerifItalic(ctx: RenderCtx, text: string, size: number, color = INK): Promise<void> {
+  const font = await ctx.pdf.embedFont(StandardFonts.TimesRomanItalic);
+  for (const line of wrapText(text, font, size, CONTENT_WIDTH)) {
+    ensureSpace(ctx, size + 6);
+    ctx.page.drawText(line, { x: MARGIN, y: yTop(ctx) - size, size, font, color });
+    ctx.y += size + 6;
+  }
+}
+
+/** The heavy rule under a prescription's letterhead. */
+export function drawThickRule(ctx: RenderCtx): void {
+  ctx.y += 6;
+  ctx.page.drawLine({ start: { x: MARGIN, y: yTop(ctx) }, end: { x: PAGE_WIDTH - MARGIN, y: yTop(ctx) }, thickness: 1.5, color: INK });
+  ctx.y += 14;
+}
+
 /** Footer with page N of M on every page. Call last. */
 export function applyFooters(ctx: RenderCtx, footerNote: string): void {
   const pages = ctx.pdf.getPages();

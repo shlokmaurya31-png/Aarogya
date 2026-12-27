@@ -35,7 +35,7 @@ export default function ProfilePage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-[18px] font-semibold">Profile</h1>
+        <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Profile</h1>
         <Link href="/account/password" className="text-[12.5px] text-cyan hover:underline">Change password</Link>
       </div>
       <Card>
@@ -51,17 +51,17 @@ export default function ProfilePage() {
       <Card>
         <SectionTitle>Contact & preferences</SectionTitle>
         <form onSubmit={save} className="space-y-3">
-          <input name="preferredName" defaultValue={p.preferredName ?? ""} placeholder="Preferred name" className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]" />
-          <input name="phone" defaultValue={p.phone ?? ""} placeholder="Phone" className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]" />
-          <input name="address" defaultValue={p.address ?? ""} placeholder="Address" className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]" />
-          <select name="communicationPreference" defaultValue={p.communicationPreference ?? "SMS"} className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]">
+          <input name="preferredName" aria-label="Preferred name" defaultValue={p.preferredName ?? ""} placeholder="Preferred name" className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]" />
+          <input name="phone" aria-label="Phone" defaultValue={p.phone ?? ""} placeholder="Phone" className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]" />
+          <input name="address" aria-label="Address" defaultValue={p.address ?? ""} placeholder="Address" className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]" />
+          <select name="communicationPreference" aria-label="How to notify you" defaultValue={p.communicationPreference ?? "SMS"} className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]">
             <option value="SMS">Notify me by SMS</option>
             <option value="EMAIL">Notify me by email</option>
             <option value="CALL">Notify me by call</option>
             <option value="NONE">No notifications</option>
           </select>
           {msg && <p className="text-[12px] text-text-secondary">{msg}</p>}
-          <button type="submit" className="rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-white">Save</button>
+          <button type="submit" className="rounded-full bg-cyan px-4 py-2 text-[13px] font-medium text-ink">Save</button>
         </form>
       </Card>
       <Card>

@@ -1,5 +1,6 @@
 "use client";
 
+import { preloadData } from "@/lib/preload";
 import { ResumableUpload } from "@/components/patient-portal/ResumableUpload";
 import { useCallback, useEffect, useState } from "react";
 import { FileText, CheckCircle2 } from "lucide-react";
@@ -77,7 +78,7 @@ function Review({ processingId, onDone }: { processingId: string; onDone: () => 
       <p className="text-[12px] text-text-secondary">Check each line against your report. Only what you confirm is added to your record, marked as from your upload.{more.total > facts.length && ` Showing ${facts.length} of ${more.total}, least certain first.`}</p>
       {bulk.length > 1 && (
         <button disabled={busy} onClick={() => post("/api/patient/person/facts/bulk", { decisions: bulk.map((f) => ({ factId: f.id, version: f.version, decision: "CONFIRM" })) })}
-          className="rounded-md bg-cyan px-3 py-1.5 text-[12px] font-medium text-ink disabled:opacity-50">
+          className="rounded-full bg-cyan px-3 py-1.5 text-[12px] font-medium text-ink disabled:opacity-50">
           Confirm all {bulk.length} clearly printed lines
         </button>
       )}
@@ -86,8 +87,8 @@ function Review({ processingId, onDone }: { processingId: string; onDone: () => 
           <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline px-3 py-2 text-[13px]">
             <span>{factLine(f)}{f.handwritten && <span className="ml-1.5 text-[11px] text-text-tertiary">handwritten</span>}{f.confidenceBand === "LOW" && <span className="ml-1.5 text-[11px] text-amber">check carefully</span>}</span>
             <span className="flex gap-1.5">
-              {f.confirmable && <button disabled={busy} onClick={() => post(`/api/patient/person/facts/${f.id}/confirm`, { version: f.version })} className="rounded-md border border-hairline px-2.5 py-1 text-[12px] hover:bg-black/[0.03] disabled:opacity-50">Confirm</button>}
-              <button disabled={busy} onClick={() => post(`/api/patient/person/facts/${f.id}/reject`, { version: f.version })} className="rounded-md border border-hairline px-2.5 py-1 text-[12px] text-text-secondary hover:bg-black/[0.03] disabled:opacity-50">Not right</button>
+              {f.confirmable && <button disabled={busy} onClick={() => post(`/api/patient/person/facts/${f.id}/confirm`, { version: f.version })} className="rounded-full border border-hairline px-2.5 py-1 text-[12px] hover:bg-fill-hover disabled:opacity-50">Confirm</button>}
+              <button disabled={busy} onClick={() => post(`/api/patient/person/facts/${f.id}/reject`, { version: f.version })} className="rounded-full border border-hairline px-2.5 py-1 text-[12px] text-text-secondary hover:bg-fill-hover disabled:opacity-50">Not right</button>
             </span>
           </li>
         ))}
@@ -127,7 +128,7 @@ function DocumentRow({ doc }: { doc: Doc }) {
         </div>
         <div className="flex items-center gap-2">
           {status?.status === "AWAITING_REVIEW" && status.processingId && (
-            <button onClick={() => setOpen(!open)} aria-expanded={open} className="rounded-md border border-hairline px-2.5 py-1 text-[12px] hover:bg-black/[0.03]">{open ? "Close" : "Review"}</button>
+            <button onClick={() => setOpen(!open)} aria-expanded={open} className="rounded-full border border-hairline px-2.5 py-1 text-[12px] hover:bg-fill-hover">{open ? "Close" : "Review"}</button>
           )}
           <StatusPill label={label} tone={tone} />
         </div>
@@ -139,10 +140,11 @@ function DocumentRow({ doc }: { doc: Doc }) {
 }
 
 export default function DocumentsPage() {
+  preloadData("/api/patient/person/documents");
   const { state, reload } = usePatientData<{ documents: Doc[] }>("/api/patient/person/documents");
   return (
     <div className="space-y-5">
-      <h1 className="text-[18px] font-semibold">My documents</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">My documents</h1>
       <Card>
         <SectionTitle>Add a report</SectionTitle>
         <ResumableUpload onUploaded={reload} />

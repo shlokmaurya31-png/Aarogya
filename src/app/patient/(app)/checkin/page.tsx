@@ -54,7 +54,7 @@ function CheckIn() {
   if (!opts) return <Empty>Loading…</Empty>;
   return (
     <div className="space-y-4">
-      <h1 className="text-[18px] font-semibold">Check in before you arrive</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">Check in before you arrive</h1>
       <p className="text-[13px] text-text-secondary">{opts.visit.label} · {formatDateTime(opts.visit.start)}</p>
       {done ? (
         <Card>
@@ -95,7 +95,7 @@ function CheckIn() {
           </Card>
           <Card>
             <SectionTitle>3. Insurance</SectionTitle>
-            <select aria-label="Insurance" value={cardId} onChange={(e) => setCardId(e.target.value)} className="w-full rounded-md border border-hairline bg-surface px-3 py-2 text-[13px]">
+            <select aria-label="Insurance" value={cardId} onChange={(e) => setCardId(e.target.value)} className="w-full rounded-xl border border-hairline-strong bg-surface px-3 py-2 text-[13px]">
               <option value="">Choose…</option>
               {opts.cards.map((c) => <option key={c.id} value={c.id}>{c.payerName} · {c.payerTypeLabel} · {c.memberIdMasked}</option>)}
               <option value="SELF">I&apos;ll pay myself</option>
@@ -104,7 +104,7 @@ function CheckIn() {
             <p className="mt-1 text-[12px] text-text-tertiary">The hospital checks your card; your check-in doesn&apos;t wait for the insurer.</p>
           </Card>
           {err && <p className="text-[12px] text-red" role="alert">{err}</p>}
-          <button onClick={submit} disabled={!confirmed || !cardId} className="rounded-md bg-cyan px-4 py-2 text-[13px] font-medium text-white disabled:opacity-50">Check in and get my token</button>
+          <button onClick={submit} disabled={!confirmed || !cardId} className="rounded-full bg-cyan px-4 py-2 text-[13px] font-medium text-ink disabled:opacity-50">Check in and get my token</button>
         </>
       )}
     </div>

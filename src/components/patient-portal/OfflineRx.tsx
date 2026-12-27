@@ -39,7 +39,7 @@ export function KeepOffline({ who, label, memberName, prescriptions }: { who: st
     } catch { setOn(!next); }
   }
   return (
-    <div className="rounded-lg border border-hairline bg-card p-3">
+    <div className="rounded-2xl border border-hairline bg-card p-3">
       <label className="flex min-h-12 items-center gap-3 text-[15px]">
         <input type="checkbox" className="h-5 w-5 shrink-0" checked={on} onChange={(e) => void toggle(e.target.checked)} data-testid="keep-offline" />
         {memberName ? t("offline.keepMember", { name: memberName }) : t("offline.keep")}
@@ -62,7 +62,7 @@ export function SavedRxList({ copy }: { copy: SavedRx<OfflineRxVisit[]> }) {
           <p className="mb-2 text-[13px] text-text-secondary">{p.doctor}</p>
           <ul className="flex flex-col gap-2">
             {p.lines.filter((l) => l.active).map((l) => (
-              <li key={l.orderId} className="rounded-lg border border-hairline p-2" data-testid="saved-rx-line">
+              <li key={l.orderId} className="rounded-2xl border border-hairline p-3" data-testid="saved-rx-line">
                 <p className="font-medium" dir="ltr"><bdi>{l.name}</bdi>{l.strength ? ` ${l.strength}` : l.noStrength ? `, ${t("rx.noStrength")}` : ""}{l.brand ? ` (${l.brand})` : ""}</p>
                 <p className="text-[14px]">{words(l)}</p>
                 {l.instructions ? <p className="text-[13px] text-text-secondary">{l.instructions}</p> : null}
@@ -90,7 +90,7 @@ export function OfflineBanner() {
   if (!offline) return null;
   return (
     <div lang={lang} dir={dir} className="mx-auto mb-3 max-w-2xl" data-testid="offline-banner">
-      <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[15px] text-amber-950">
+      <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber/30 bg-amber/5 p-3 text-[15px] text-text-primary">
         <span className="font-medium">{t("offline.banner")}</span>
         {copies === null ? <Btn tone="plain" onClick={() => void (offlineRxStore()?.all<OfflineRxVisit[]>() ?? Promise.resolve([])).then(setCopies)} data-testid="offline-open">{t("offline.open")}</Btn>
           : <Btn tone="plain" onClick={() => setCopies(null)}>{t("offline.close")}</Btn>}

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useClinicT } from "@/lib/clinic/i18n";
+import { Pill, SectionHeader, StatCard } from "@/components/kit";
 import { api, Btn, Field, Note, Panel, TextIn, rupees } from "./ui";
 import { ClinicBasics } from "./PilotKit";
 import { AlertPhone } from "./AlertPhone";
@@ -20,20 +21,21 @@ export function FollowUpsPage() {
     try { await api(`/api/clinic/follow-ups/${f.id}`, { method: "PATCH", body: { to, version: f.version } }); await load(); } catch (x) { setErr((x as Error).message); }
   }
   return (
-    <Panel title={t("fu.title")} actions={<Btn tone="plain" onClick={() => setRange(range === "week" ? "today" : "week")}>{range === "week" ? t("nav.today") : t("fu.week")}</Btn>}>
+    <div className="flex flex-col gap-4">
+      <SectionHeader title={t("fu.title")} action={<Btn tone="plain" onClick={() => setRange(range === "week" ? "today" : "week")}>{range === "week" ? t("nav.today") : t("fu.week")}</Btn>} />
       {err ? <Note tone="error">{err}</Note> : null}
-      {!rows ? <p>{t("common.loading")}</p> : rows.length === 0 ? <p className="text-text-secondary">{t("fu.empty")}</p> : (
+      {!rows ? <p>{t("common.loading")}</p> : rows.length === 0 ? <Panel><p className="text-text-secondary">{t("fu.empty")}</p></Panel> : (
         <ul className="flex flex-col gap-2">
           {rows.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline p-2">
-              <span className="flex-1">{f.name} · {f.age ?? "?"} · {f.sex.charAt(0)}<br /><span className={`text-[13px] ${f.overdue ? "font-semibold text-red-800" : "text-text-secondary"}`}>{f.dueOn}{f.overdue ? ` · ${t("fu.overdue")}` : ""}</span></span>
+            <li key={f.id} className="flex flex-wrap items-center gap-2 rounded-[20px] border border-hairline bg-card p-4">
+              <span className="min-w-40 flex-1 text-[14px] font-medium">{f.name} · {f.age ?? "?"} · {f.sex.charAt(0)}<span className="mt-1 block"><Pill tone={f.overdue ? "bad" : "neutral"}>{f.dueOn}{f.overdue ? ` · ${t("fu.overdue")}` : ""}</Pill></span></span>
               <Btn tone="plain" onClick={() => void change(f, "DONE")}>{t("fu.done")}</Btn>
               <Btn tone="plain" onClick={() => void change(f, "CANCELLED")}>{t("fu.cancel")}</Btn>
             </li>
           ))}
         </ul>
       )}
-    </Panel>
+    </div>
   );
 }
 
@@ -47,27 +49,21 @@ export function DayPage() {
   const load = useCallback(() => Promise.all([api<Day>("/api/clinic/day"), api<{ days: typeof rep }>("/api/clinic/reports")]).then(([day, r]) => { setD(day); setRep(r.days); }).catch((x) => setErr((x as Error).message)), []);
   useEffect(() => { void load(); }, [load]);
   return (
-    <div className="flex flex-col gap-3">
-      <Panel title={`${t("nav.day")} · ${d?.day ?? ""}`}>
-        {err ? <Note tone="error">{err}</Note> : null}
-        {d ? (
-          <>
-            <dl className="grid grid-cols-2 gap-2 text-[15px]">
-              <dt>{t("dayClose.visits")}</dt><dd className="text-end">{d.visits}</dd>
-              <dt>{t("dayClose.receipts")}</dt><dd className="text-end">{d.receipts}</dd>
-              <dt>{t("receipt.cash")}</dt><dd className="text-end">{rupees(d.byMethod.CASH?.amountMinor ?? 0)}</dd>
-              <dt>{t("receipt.upi")}</dt><dd className="text-end">{rupees(d.byMethod.UPI?.amountMinor ?? 0)}</dd>
-              <dt className="font-semibold">{t("dayClose.total")}</dt><dd className="text-end font-semibold" data-testid="day-total">{rupees(d.totalMinor)}</dd>
-            </dl>
-            <div className="mt-3">
-              {d.closedAt ? <Note tone="ok">{t("dayClose.closed")}</Note> : <Btn onClick={() => api("/api/clinic/day", { body: {} }).then(load).catch((x) => setErr((x as Error).message))}>{t("dayClose.close")}</Btn>}
-            </div>
-          </>
-        ) : <p>{t("common.loading")}</p>}
-      </Panel>
+    <div className="flex flex-col gap-4">
+      <SectionHeader title={t("nav.day")} subtitle={d?.day} action={d && !d.closedAt ? <Btn onClick={() => api("/api/clinic/day", { body: {} }).then(load).catch((x) => setErr((x as Error).message))}>{t("dayClose.close")}</Btn> : undefined} />
+      {err ? <Note tone="error">{err}</Note> : null}
+      {d?.closedAt ? <Note tone="ok">{t("dayClose.closed")}</Note> : null}
+      {d ? (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatCard label={t("dayClose.total")} value={rupees(d.totalMinor)} detail={`${t("dayClose.receipts")}: ${d.receipts}`} testId="day-total" rise={0} />
+          <StatCard label={t("dayClose.visits")} value={d.visits} rise={1} />
+          <StatCard label={t("receipt.cash")} value={rupees(d.byMethod.CASH?.amountMinor ?? 0)} rise={2} />
+          <StatCard label={t("receipt.upi")} value={rupees(d.byMethod.UPI?.amountMinor ?? 0)} rise={3} />
+        </div>
+      ) : err ? null : <p>{t("common.loading")}</p>}
       <Panel title={t("dayClose.report")}>
-        <table className="w-full text-[14px]">
-          <thead><tr className="text-start text-text-secondary"><th className="text-start" scope="col">{t("nav.day")}</th><th scope="col">{t("dayClose.visits")}</th><th scope="col">{t("receipt.cash")}</th><th scope="col">{t("receipt.upi")}</th></tr></thead>
+        <table className="w-full text-[14px] [&_td]:py-2.5 [&_tbody_tr]:border-t [&_tbody_tr]:border-hairline [&_th]:py-2.5">
+          <thead><tr className="text-start text-text-secondary"><th className="text-start" scope="col">{t("nav.day")}</th><th scope="col">{t("dayClose.visits")}</th><th className="text-end" scope="col">{t("receipt.cash")}</th><th className="text-end" scope="col">{t("receipt.upi")}</th></tr></thead>
           <tbody>{rep.map((r) => <tr key={r.day}><th scope="row" className="text-start font-normal">{r.day}</th><td className="text-center">{r.visits}</td><td className="text-end">{rupees(r.cashMinor)}</td><td className="text-end">{rupees(r.upiMinor)}</td></tr>)}</tbody>
         </table>
       </Panel>
@@ -89,7 +85,8 @@ export function SettingsPage() {
   useEffect(() => { void load(); }, [load]);
   const act = (p: Promise<unknown>) => p.then(load).catch((x) => setErr((x as Error).message));
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <SectionHeader title={t("nav.settings")} subtitle={s?.name} />
       {err ? <Note tone="error">{err}</Note> : null}
       {s ? (
         <Panel title={t("settings.letterhead")}>

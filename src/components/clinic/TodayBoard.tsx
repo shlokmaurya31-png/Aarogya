@@ -4,7 +4,10 @@ import { useRouter } from "next/navigation";
 import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
 import { LabAlerts } from "./LabAlerts";
 import { Checklist, usePilotState } from "./PilotKit";
+import { Pill, SectionHeader, StatCard, type Tone } from "@/components/kit";
 import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
+
+const STATUS_TONE: Record<string, Tone> = { WAITING: "neutral", CALLED: "warn", IN_SERVICE: "brand", COMPLETED: "good" };
 
 interface Token { tokenId: string; label: string; status: string; room: string | null; patientId: string; name: string; sex: string; age: number | null; encounterId: string | null }
 interface Hit { id: string; name: string; sex: string; age: number | null; uhid: string; phoneLast4: string | null }
@@ -23,7 +26,7 @@ function carrySearch<T extends { fullName: string; phone: string }>(n: T, before
 }
 
 export function TodayBoard() {
-  const { t } = useClinicT();
+  const { t, lang } = useClinicT();
   const router = useRouter();
   const pilot = usePilotState();
   const [board, setBoard] = useState<{ waiting: number; seen: number; tokens: Token[] } | null>(null);
@@ -71,20 +74,22 @@ export function TodayBoard() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
+      <SectionHeader title={t("nav.today")} subtitle={new Date().toLocaleDateString(lang === "en" ? "en-IN" : lang, { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" })} />
       <Checklist steps={pilot?.checklist ?? null} />
       <LabAlerts />
-      <div className="grid grid-cols-2 gap-3">
-        <Panel><p className="text-[13px] text-text-secondary">{t("today.waiting")}</p><p className="text-[28px] font-semibold" data-testid="waiting-count">{board?.waiting ?? "–"}</p></Panel>
-        <Panel><p className="text-[13px] text-text-secondary">{t("today.seen")}</p><p className="text-[28px] font-semibold">{board?.seen ?? "–"}</p></Panel>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <StatCard label={t("today.waiting")} value={board?.waiting ?? "–"} testId="waiting-count" rise={0} />
+        <StatCard label={t("today.seen")} value={board?.seen ?? "–"} rise={1} />
       </div>
 
+      <div className="grid items-start gap-4 lg:grid-cols-3">
       <Panel title={t("today.newWalkIn")}>
         <Field label={t("today.search")}><TextIn type="search" value={q} onChange={(e) => { const v = e.target.value; setNp((n) => carrySearch(n, q, v)); setQ(v); }} autoComplete="off" /></Field>
         {hits.length ? (
-          <ul className="mt-2 divide-y divide-hairline rounded-lg border border-hairline">
+          <ul className="mt-2 divide-y divide-hairline rounded-2xl border border-hairline">
             {hits.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-2 p-2">
+              <li key={h.id} className="flex items-center justify-between gap-2 p-2.5">
                 <span>{h.name} · {h.age ?? "?"} · {h.sex.charAt(0)} {h.phoneLast4 ? `· …${h.phoneLast4}` : ""}</span>
                 <Btn tone="plain" disabled={busy} onClick={() => void token({ patientId: h.id })}>{t("today.giveToken")}</Btn>
               </li>
@@ -92,7 +97,7 @@ export function TodayBoard() {
           </ul>
         ) : null}
         <div className="mt-3">
-          <button type="button" aria-expanded={showNew} aria-controls="new-patient" onClick={() => setNewOpen(!showNew)} className="min-h-12 py-3 text-start font-medium">{t("today.newPatient")}</button>
+          <button type="button" aria-expanded={showNew} aria-controls="new-patient" onClick={() => setNewOpen(!showNew)} className="min-h-12 py-3 text-start text-[14px] font-medium text-cyan">{t("today.newPatient")}</button>
           {showNew ? <form id="new-patient" className="grid grid-cols-2 gap-3" onSubmit={(e) => { e.preventDefault(); void token({ fullName: np.fullName, sex: np.sex, ageYears: Number(np.ageYears), phone: np.phone }); }}>
             <Field label={t("today.fullName")} className="col-span-2"><TextIn name="fullName" required minLength={2} value={np.fullName} onChange={(e) => setNp({ ...np, fullName: e.target.value })} /></Field>
             <Field label={t("today.sex")}>
@@ -108,22 +113,27 @@ export function TodayBoard() {
         {msg ? <div className="mt-3"><Note tone={msg.tone}>{msg.text}</Note></div> : null}
       </Panel>
 
-      <Panel title={t("nav.today")}>
-        {!board ? <p>{t("common.loading")}</p> : board.tokens.length === 0 ? <p className="text-text-secondary">{t("today.empty")}</p> : (
+      <section aria-label={t("nav.today")} className="min-w-0 lg:col-span-2">
+        {!board ? <p>{t("common.loading")}</p> : board.tokens.length === 0 ? <Panel><p className="text-text-secondary">{t("today.empty")}</p></Panel> : (
           <ul className="flex flex-col gap-2">
             {board.tokens.map((x) => (
-              <li key={x.tokenId} className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline p-2" data-testid="token-row">
-                <span className="min-w-14 text-[20px] font-semibold">{x.label}</span>
-                <span className="flex-1">{x.name} · {x.age ?? "?"} · {x.sex.charAt(0)}<br /><span className="text-[13px] text-text-secondary">{t(`status.${x.status}` as ClinicKey)}{x.room ? ` · ${x.room}` : ""}</span></span>
-                {x.status === "WAITING" ? <Btn tone="plain" onClick={() => void move(x.tokenId, "CALLED")}>{t("today.call")}</Btn> : null}
-                {x.status === "WAITING" || x.status === "CALLED" ? <Btn onClick={() => void start(x.tokenId)}>{t("today.start")}</Btn> : null}
+              <li key={x.tokenId} className="flex flex-wrap items-center gap-x-3 gap-y-3 rounded-[20px] border border-hairline bg-card p-4" data-testid="token-row">
+                <span className="flex h-11 min-w-14 items-center justify-center rounded-2xl bg-cyan/10 px-2.5 text-[16px] font-semibold tabular-nums text-cyan">{x.label}</span>
+                <span className="min-w-40 flex-1 text-[14px] font-medium">{x.name} · {x.age ?? "?"} · {x.sex.charAt(0)}<span className="mt-1 block"><Pill tone={STATUS_TONE[x.status] ?? "neutral"}>{t(`status.${x.status}` as ClinicKey)}{x.room ? ` · ${x.room}` : ""}</Pill></span></span>
+                {x.status === "WAITING" || x.status === "CALLED" ? (
+                  <span className="flex w-full flex-wrap gap-2 sm:w-auto">
+                    <Btn className="flex-auto sm:flex-none" onClick={() => void start(x.tokenId)}>{t("today.start")}</Btn>
+                    {x.status === "WAITING" ? <Btn tone="plain" onClick={() => void move(x.tokenId, "CALLED")}>{t("today.call")}</Btn> : null}
+                    <Btn tone="plain" onClick={() => void move(x.tokenId, "SKIPPED")}>{t("today.skip")}</Btn>
+                  </span>
+                ) : null}
                 {x.status === "IN_SERVICE" && x.encounterId ? <Btn tone="plain" onClick={() => router.push(`/clinic/visit/${x.encounterId}`)}>{t("today.open")}</Btn> : null}
-                {x.status === "WAITING" || x.status === "CALLED" ? <Btn tone="plain" onClick={() => void move(x.tokenId, "SKIPPED")}>{t("today.skip")}</Btn> : null}
               </li>
             ))}
           </ul>
         )}
-      </Panel>
+      </section>
+      </div>
     </div>
   );
 }

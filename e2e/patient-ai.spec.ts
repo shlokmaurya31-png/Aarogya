@@ -4,6 +4,7 @@ import { tAi } from "../src/lib/i18nAi";
 import { translateShell, type LanguageCode } from "../src/lib/i18nShell";
 import { PHRASES } from "../src/lib/rag/phrases";
 import { fixture, signIn } from "./fixture";
+import { settled } from "./settled";
 
 /**
  * RAG Phase 6b — the patient surfaces' AI in the browser (mock models, synthetic data): the patient turns her AI on,
@@ -14,6 +15,7 @@ import { fixture, signIn } from "./fixture";
  */
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 async function axe(page: Page, who: string) {
+  await settled(page);
   const r = await new AxeBuilder({ page }).include("main").withTags(WCAG_22_AA).analyze();
   expect(r.violations.map((v) => `${who}: ${v.id} (${v.impact}) ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`), "WCAG 2.2 AA").toEqual([]);
 }

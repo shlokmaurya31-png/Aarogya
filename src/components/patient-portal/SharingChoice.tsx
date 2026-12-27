@@ -29,7 +29,7 @@ export function SharingChoice() {
     reload();
   };
 
-  const button = "rounded-md border border-hairline px-3 py-1.5 text-[13px] font-medium text-text-primary hover:border-cyan/40 disabled:opacity-50";
+  const button = "rounded-full border border-hairline px-3.5 py-1.5 text-[13px] font-medium text-text-primary hover:border-cyan/40 disabled:opacity-50";
   return (
     <Card className="border-cyan/30 bg-cyan/5">
       <p className="text-[14px] font-medium">Share your uploads with hospitals treating you?</p>

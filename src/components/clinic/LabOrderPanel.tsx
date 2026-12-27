@@ -46,7 +46,7 @@ export function LabOrderPanel({ encounterId }: { encounterId: string }) {
         {reqs.length === 0 ? <p className="text-[14px] text-text-secondary">{t("order.none")}</p> : null}
         <ul className="flex flex-col gap-2">
           {reqs.map((r) => (
-            <li key={r.id} className="rounded-lg border border-hairline p-2 text-[14px]" data-testid="lab-requisition-line">
+            <li key={r.id} className="rounded-2xl border border-hairline p-3 text-[14px]" data-testid="lab-requisition-line">
               <p className="font-medium">{r.lab} · <span data-testid="lab-req-status">{t(`status.${r.status}` as LabKey)}</span></p>
               <p className="text-text-secondary">{r.tests.join(", ")}</p>
               {r.results.length ? (
@@ -54,7 +54,7 @@ export function LabOrderPanel({ encounterId }: { encounterId: string }) {
                   <caption className="sr-only">{t("order.results")}</caption>
                   <tbody>
                     {r.results.map((x, i) => (
-                      <tr key={i} className={x.critical ? "font-semibold text-red-800" : ""} data-testid={x.critical ? "lab-critical-result" : undefined}>
+                      <tr key={i} className={x.critical ? "font-semibold text-red" : ""} data-testid={x.critical ? "lab-critical-result" : undefined}>
                         <th scope="row" className="py-1 text-start font-normal">{x.test}</th>
                         <td className="py-1">{x.value} {x.unit ?? ""}</td>
                         <td className="py-1 text-text-secondary">{x.range ?? ""}</td>

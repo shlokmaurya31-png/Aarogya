@@ -5,6 +5,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { fixture, signIn } from "./fixture";
 import { hospitalStep } from "./steps";
 import { ActionCounter, reportActions } from "./actions";
+import { settled } from "./settled";
 
 /**
  * Clinic pilot — the doctor's whole pilot day on a phone (390 × 844, touch), counted against the action budgets:
@@ -64,6 +65,7 @@ test("pilot: the demo clinic on a phone says Demo on every screen and has its sa
   await expect(page.getByTestId("token-row").filter({ hasText: "Suresh Yadav" })).toHaveCount(1);
   // Its set-up is complete: no checklist.
   await expect(page.getByTestId("first-run-checklist")).toHaveCount(0);
+  await settled(page);
   const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
   // A demo visit lists no lab to order from.
@@ -216,6 +218,7 @@ test("pilot: a doctor's first day on a phone: set-up, checklist, walk-in, repeat
   await expect(page.getByTestId("sheet-hi")).toContainText("+91 11 4100 2200");
   await expect(page.getByTestId("sheet-en")).toContainText("Getting started with Aarogya");
   await expect(page.getByTestId("sheet-hi")).toContainText("Aarogya के साथ शुरुआत");
+  await settled(page);
   const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
 

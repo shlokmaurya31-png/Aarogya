@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { fixture, signIn } from "./fixture";
 import { hospitalStep } from "./steps";
 import { ActionCounter, reportActions } from "./actions";
+import { settled } from "./settled";
 
 /**
  * Clinic first — the doctor's day, counted against the action budgets (AGENTS.md: taps, typed fields and screens):
@@ -214,6 +215,7 @@ test("clinic: the clinic screens pass WCAG 2.2 AA (axe), in English and in Urdu 
       await page.goto(p);
       await page.waitForLoadState("networkidle");
       if (lang === "ur") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      await settled(page);
       const axe = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       expect(axe.violations.map((v) => `${p} [${lang}] ${v.id}: ${v.nodes.length}`)).toEqual([]);
     }

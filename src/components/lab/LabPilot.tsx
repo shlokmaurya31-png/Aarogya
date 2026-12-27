@@ -95,7 +95,7 @@ export function ReceiveScreen() {
               {d.items.map((i) => (
                 <li key={i.accessionId} className="flex flex-wrap justify-between gap-2 border-b border-hairline py-1 last:border-0">
                   <span>{i.code} · {i.uhid} · {i.samples.map((s) => s.code).join(", ")}</span>
-                  <span className={i.received ? "text-[#0b5c4b]" : "text-text-secondary"}>{i.received ? t("recv.got") : t("recv.waiting")}</span>
+                  <span className={i.received ? "text-cyan" : "text-text-secondary"}>{i.received ? t("recv.got") : t("recv.waiting")}</span>
                 </li>
               ))}
             </ul>
@@ -180,7 +180,7 @@ export function BenchExtras({ id, status, pendingCollection, routed, amendments,
         ) : null}
       </div>
       {routed && status === "OPEN" ? <p className="text-[14px] text-text-secondary" data-testid="acc-routed">{t("acc.routed")}</p> : null}
-      {amendments > 0 ? <p className="w-fit rounded bg-amber-100 px-2 py-0.5 text-[14px] font-semibold text-amber-900" data-testid="acc-amended">{t("acc.amended")}</p> : null}
+      {amendments > 0 ? <p className="w-fit rounded bg-amber/10 px-2 py-0.5 text-[14px] font-semibold text-amber" data-testid="acc-amended">{t("acc.amended")}</p> : null}
       {status === "RELEASED" && pathologist ? (
         <Panel title={t("acc.amend")}>
           <form className="flex flex-col gap-3" data-testid="acc-amend" onSubmit={(e) => { e.preventDefault(); void post("amend", amend, t("acc.amendDone")).then(() => setAmend((a) => ({ ...a, value: "", reason: "" }))); }}>

@@ -40,7 +40,7 @@ export function Checklist({ steps }: { steps: Step[] | null }) {
       <ol className="flex flex-col gap-1" data-testid="first-run-checklist">
         {steps.map((s) => (
           <li key={s.step} className="flex min-h-10 items-center gap-2 text-[15px]" data-testid={`check-${s.step}`} data-done={s.done}>
-            <span aria-hidden className={`inline-flex h-6 w-6 items-center justify-center rounded-full border ${s.done ? "border-emerald-700 bg-emerald-700 text-white" : "border-hairline"}`}>{s.done ? "✓" : ""}</span>
+            <span aria-hidden className={`inline-flex h-6 w-6 items-center justify-center rounded-full border ${s.done ? "border-emerald bg-emerald text-ink" : "border-hairline"}`}>{s.done ? "✓" : ""}</span>
             {s.done ? <span className="text-text-secondary line-through decoration-1">{t(`check.${s.step}` as ClinicKey)}<span className="sr-only"> · {t("check.done")}</span></span>
               : s.step === "firstPatient" || s.step === "firstPrescription" ? <span>{t(`check.${s.step}` as ClinicKey)}</span>
               : <Link href={href[s.step]} className="underline">{t(`check.${s.step}` as ClinicKey)}</Link>}
@@ -76,12 +76,12 @@ export function Feedback() {
   }
   return (
     <div data-feedback-ui className="print:hidden">
-      <button type="button" onClick={() => { setOpen((o) => !o); setMsg(null); }} aria-expanded={open} className="min-h-10 rounded-md border border-hairline bg-card px-3 text-[14px]" data-testid="feedback-open">{t("fb.open")}</button>
-      {msg && !open ? <p role="status" className="fixed inset-x-3 top-16 z-20 mx-auto max-w-md rounded-lg border border-hairline bg-card p-3 text-[14px] shadow" data-testid="feedback-status">{msg.text}</p> : null}
+      <button type="button" onClick={() => { setOpen((o) => !o); setMsg(null); }} aria-expanded={open} className="min-h-10 rounded-full border border-hairline-strong bg-card px-3.5 text-[13px] text-text-secondary hover:text-cyan" data-testid="feedback-open">{t("fb.open")}</button>
+      {msg && !open ? <p role="status" className="fixed inset-x-3 top-16 z-20 mx-auto max-w-md rounded-2xl border border-hairline bg-card p-3 text-[14px] shadow" data-testid="feedback-status">{msg.text}</p> : null}
       {open ? (
-        <form onSubmit={send} className="fixed inset-x-3 top-16 z-20 mx-auto flex max-h-[80dvh] max-w-md flex-col gap-3 overflow-auto rounded-xl border border-hairline bg-card p-3 shadow-lg" data-testid="feedback-form">
+        <form onSubmit={send} className="fixed inset-x-3 top-16 z-20 mx-auto flex max-h-[80dvh] max-w-md flex-col gap-3 overflow-auto rounded-[20px] border border-hairline-strong bg-card p-4 shadow-lg" data-testid="feedback-form">
           <Field label={t("fb.text")} hint={t("fb.noPatient")}>
-            <textarea required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-lg border border-hairline bg-card px-3 py-2 text-[16px]" data-testid="feedback-text" />
+            <textarea required minLength={3} maxLength={2000} rows={4} value={text} onChange={(e) => setText(e.target.value)} className="w-full rounded-2xl border border-hairline bg-card px-3 py-2 text-[16px]" data-testid="feedback-text" />
           </Field>
           <label className="flex min-h-12 items-center gap-2 text-[15px]">
             <input type="checkbox" className="h-5 w-5" checked={want} onChange={(e) => { setWant(e.target.checked); if (e.target.checked && !shot) void take(); }} data-testid="feedback-shot" />

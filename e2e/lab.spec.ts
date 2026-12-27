@@ -4,6 +4,7 @@ import { fixture, signIn } from "./fixture";
 import { hospitalStep } from "./steps";
 import { ActionCounter, reportActions } from "./actions";
 import hi from "../src/lib/lab/i18n/hi";
+import { settled } from "./settled";
 
 /**
  * Labs — the browser journeys (docs/LAB_DESIGN.md §11):
@@ -274,6 +275,7 @@ test("labs: the lab and booking screens pass WCAG 2.2 AA (axe), English and Urdu
     await page.goto("/lab/setup");
     await expect(page.locator("main#main h1")).toBeVisible();
     if (lang === "ur") await expect(page.locator("main#main")).toHaveAttribute("dir", "rtl");
+    await settled(page);
     const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
     expect(r.violations.map((v) => `/lab/setup ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
   }
@@ -290,6 +292,7 @@ test("labs: the lab and booking screens pass WCAG 2.2 AA (axe), English and Urdu
       await page.goto(url);
       await page.waitForLoadState("networkidle");
       if (lang === "ur") await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+      await settled(page);
       const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       expect(r.violations.map((v) => `${url} ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
     }
@@ -306,6 +309,7 @@ test("labs: the lab and booking screens pass WCAG 2.2 AA (axe), English and Urdu
     await page.goto("/lab/centre");
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("centre-screen")).toBeVisible();
+    await settled(page);
     const r = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
     expect(r.violations.map((v) => `/lab/centre ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
   }
@@ -314,6 +318,7 @@ test("labs: the lab and booking screens pass WCAG 2.2 AA (axe), English and Urdu
     await setLanguage(pat, lang);
     await pat.goto("/patient/labs");
     await expect(pat.locator("main#main h1").first()).toBeVisible();
+    await settled(pat);
     const r = await new AxeBuilder({ page: pat }).withTags(WCAG_22_AA).analyze();
     expect(r.violations.map((v) => `/patient/labs ${lang} ${v.id}: ${v.nodes.length}`)).toEqual([]);
   }

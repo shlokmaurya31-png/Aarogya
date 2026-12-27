@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { usePxT, type PxKey } from "@/lib/patient/pxI18n";
 import { api, Btn, Field, Note, Panel, Pick, TextIn } from "@/components/clinic/ui";
@@ -12,76 +11,11 @@ import { offlineRxStore, SELF, type SavedRx } from "@/lib/patient/offlineRx";
  * app language (Urdu right to left). A medicine's name is never translated.
  */
 const TZ = "Asia/Kolkata";
-const clock = (iso: string, lang: string) => new Date(iso).toLocaleTimeString(lang, { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
 const date = (iso: string, lang: string) => new Date(iso).toLocaleDateString(lang, { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
 const msg = (x: unknown) => (x as Error).message;
 
 interface Member { personId: string; name: string; permissions: string[]; categories: string[] }
-interface Home { name: string; members: Member[]; newForYou: { id: string; kind: string; title: string; body: string; at: string; href: string }[]; today: { doseId: string; dueAt: string; medicine: string; forName: string | null }[] }
-
-/** Above the existing home: what's new, today's doses, and the way to everything else. */
-export function PersonHomeCards() {
-  const { t, lang, dir } = usePxT();
-  const [h, setH] = useState<Home | null>(null);
-  const [marked, setMarked] = useState<Record<string, "TAKEN" | "SKIPPED">>({});
-  const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => api<Home>("/api/patient/person/home").then(setH).catch((x) => setErr(msg(x))), []);
-  useEffect(() => { void load(); }, [load]);
-  const mark = (doseId: string, to: "TAKEN" | "SKIPPED") => api(`/api/patient/reminders/doses/${doseId}`, { body: { to } }).then(() => setMarked((m) => ({ ...m, [doseId]: to }))).catch((x) => setErr(msg(x)));
-  const seen = (id: string) => { void api(`/api/patient/person/notices/${id}/seen`, { body: {} }).catch(() => undefined); };
-  const family = (h?.members ?? []).filter((m) => m.permissions.includes("VIEW") && m.categories.includes("PRESCRIPTIONS"));
-  return (
-    <div lang={lang} dir={dir} className="flex flex-col gap-3" data-testid="person-home">
-      {err ? <Note tone="error">{err}</Note> : null}
-      <Panel title={t("home.newForYou")}>
-        {!h ? null : h.newForYou.length === 0 ? <p className="text-text-secondary">{t("home.nothingNew")}</p> : (
-          <ul className="flex flex-col gap-2">
-            {h.newForYou.map((n) => (
-              <li key={n.id}>
-                <Link href={n.href} onClick={() => seen(n.id)} className="block min-h-12 rounded-lg border border-hairline p-3 hover:bg-slate-50" data-testid="new-card">
-                  <span className="block font-medium">{n.title}</span>
-                  <span className="block text-[13px] text-text-secondary">{n.body}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-      <Panel title={t("home.today")}>
-        {!h ? null : h.today.length === 0 ? <p className="text-text-secondary">{t("home.noDoses")}</p> : (
-          <ul className="flex flex-col gap-2">
-            {h.today.map((d) => (
-              <li key={d.doseId} className="flex flex-wrap items-center gap-2" data-testid="dose">
-                <span className="flex-1"><bdi>{d.medicine}</bdi> · {clock(d.dueAt, lang)}{d.forName ? ` · ${t("home.forMember", { name: d.forName })}` : ""}</span>
-                {marked[d.doseId] ? <span className="text-emerald-800">{marked[d.doseId] === "TAKEN" ? t("rem.markedTaken") : t("rem.markedSkipped")}</span> : (
-                  <>
-                    <Btn onClick={() => void mark(d.doseId, "TAKEN")}>{t("rem.taken")}</Btn>
-                    <Btn tone="plain" onClick={() => void mark(d.doseId, "SKIPPED")}>{t("rem.skip")}</Btn>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-      <Panel title={t("home.links")}>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {([["/patient/prescriptions", "link.prescriptions"], ["/patient/reminders", "link.reminders"], ["/patient/hospital-records", "link.hospital"], ["/patient/labs", "link.labs"], ["/patient/messages", "link.messages"]] as [string, PxKey][]).map(([href, key]) => (
-            <li key={href}><Link href={href} className="flex min-h-12 items-center rounded-lg border border-hairline px-3 hover:bg-slate-50">{t(key)}</Link></li>
-          ))}
-        </ul>
-        {family.length ? (
-          <div className="mt-3">
-            <p className="mb-1 text-[13px] text-text-secondary">{t("home.family")}</p>
-            <ul className="flex flex-wrap gap-2">
-              {family.map((m) => <li key={m.personId}><Link href={`/patient/prescriptions?member=${encodeURIComponent(m.personId)}`} className="flex min-h-12 items-center rounded-lg border border-hairline px-3" data-testid="family-member">{m.name} · {t("link.prescriptions")}</Link></li>)}
-            </ul>
-          </div>
-        ) : null}
-      </Panel>
-    </div>
-  );
-}
+interface Home { name: string; members: Member[]; newForYou: { id: string; kind: string; title: string; body: string; at: string; href: string }[]; }
 
 interface RxLine { orderId: string; name: string; brand: string | null; strength?: string | null; noStrength?: boolean; dose: string; frequency: string; days: number | null; timing: string | null; instructions: string | null; active: boolean }
 interface Rx { visitId: string; at: string; facility: string; doctor: string; documentId: string | null; lines: RxLine[] }
@@ -120,7 +54,7 @@ export function PrescriptionsScreen({ member }: { member: string | null }) {
   const words = (l: RxLine) => [l.dose, FREQ_KEYS.includes(l.frequency) ? t(`freq.${l.frequency}` as PxKey) : l.frequency, l.timing && TIMING_KEYS.includes(l.timing) ? t(`timing.${l.timing}` as PxKey) : null, l.days ? t("rx.days", { n: l.days }) : null].filter(Boolean).join(" · ");
   return (
     <div lang={lang} dir={dir} className="mx-auto flex max-w-2xl flex-col gap-3">
-      <h1 className="text-[20px] font-semibold">{t("rx.title")}</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">{t("rx.title")}</h1>
       {members.length ? (
         <Field label={t("rx.whose")}>
           <Pick value={member ?? ""} onChange={(e) => { window.location.href = e.target.value ? `/patient/prescriptions?member=${encodeURIComponent(e.target.value)}` : "/patient/prescriptions"; }}>
@@ -144,13 +78,13 @@ export function PrescriptionsScreen({ member }: { member: string | null }) {
           <p className="mb-2 text-[13px] text-text-secondary">{p.doctor}</p>
           <ul className="flex flex-col gap-2">
             {p.lines.map((l) => (
-              <li key={l.orderId} className="rounded-lg border border-hairline p-2" data-testid="person-rx-line">
+              <li key={l.orderId} className="rounded-2xl border border-hairline p-3" data-testid="person-rx-line">
                 <p className="font-medium" dir="ltr"><bdi>{l.name}</bdi>{l.strength ? ` ${l.strength}` : l.noStrength ? `, ${t("rx.noStrength")}` : ""}{l.brand ? ` (${l.brand})` : ""}</p>
                 <p className="text-[14px]">{words(l)}</p>
                 {l.instructions ? <p className="text-[13px] text-text-secondary">{l.instructions}</p> : null}
                 <div className="mt-2">
                   {!l.active ? <span className="text-text-secondary">{t("rx.stopped")}</span>
-                    : on.has(l.orderId) ? <span className="text-emerald-800">{t("rx.reminderOn")}</span>
+                    : on.has(l.orderId) ? <span className="text-emerald">{t("rx.reminderOn")}</span>
                     : <Btn tone="plain" onClick={() => void remind(l.orderId)} data-testid="remind-me">{t("rx.remind")}</Btn>}
                 </div>
               </li>
@@ -172,7 +106,7 @@ export function RemindersScreen() {
   const act = (p: Promise<unknown>) => p.then(load).catch((x) => setErr(msg(x)));
   return (
     <div lang={lang} dir={dir} className="mx-auto flex max-w-2xl flex-col gap-3">
-      <h1 className="text-[20px] font-semibold">{t("rem.title")}</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">{t("rem.title")}</h1>
       <p className="text-text-secondary">{t("rem.lead")}</p>
       {err ? <Note tone="error">{err}</Note> : null}
       {!rows ? null : rows.length === 0 ? <p className="text-text-secondary">{t("rem.empty")}</p> : rows.map((r) => {
@@ -219,7 +153,7 @@ export function HospitalRecordsScreen() {
   }
   return (
     <div lang={lang} dir={dir} className="mx-auto flex max-w-2xl flex-col gap-3">
-      <h1 className="text-[20px] font-semibold">{t("abdm.title")}</h1>
+      <h1 className="text-[22px] font-semibold leading-tight tracking-tight sm:text-[24px]">{t("abdm.title")}</h1>
       <p className="text-text-secondary">{t("abdm.lead")}</p>
       {d?.mode === "mock" ? <Note>{t("abdm.testMode")}</Note> : null}
       {err ? <Note tone="error">{err}</Note> : null}
@@ -251,7 +185,7 @@ export function HospitalRecordsScreen() {
         <Panel title={t("abdm.requests")}>
           <ul className="flex flex-col gap-2">
             {d.pulls.map((p) => (
-              <li key={p.id} className="rounded-lg border border-hairline p-2" data-testid="abdm-pull">
+              <li key={p.id} className="rounded-2xl border border-hairline p-3" data-testid="abdm-pull">
                 <p className="font-medium">{p.hipName}</p>
                 <p className="text-[13px] text-text-secondary">{p.hiTypes.map((h) => t(`hi.${h}` as PxKey)).join(", ")} · {p.from} – {p.to}</p>
                 <p className="text-[14px]" data-testid="abdm-status">{t(`abdm.status.${p.status}` as PxKey)}</p>
@@ -274,7 +208,7 @@ export function HospitalRecordsScreen() {
         {records.length === 0 ? <p className="text-text-secondary">{t("abdm.noRecords")}</p> : (
           <ul className="flex flex-col gap-2">
             {records.map((r) => (
-              <li key={r.id} className="rounded-lg border border-hairline p-2" data-testid="abdm-record">
+              <li key={r.id} className="rounded-2xl border border-hairline p-3" data-testid="abdm-record">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">{r.title}</p>

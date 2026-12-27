@@ -51,6 +51,12 @@ function patientSection(p: PatientRef): DocumentSection {
   return { kind: "keyValues", rows };
 }
 
+/** The same facts in the prescription's tinted box. */
+function patientFacts(p: PatientRef): DocumentSection {
+  const s = patientSection(p);
+  return { kind: "factBox", facts: s.kind === "keyValues" ? s.rows : [] };
+}
+
 // ── Per-type payloads ────────────────────────────────────────────────────────
 export interface RxItem { drug: string; dose: string; frequency: string; duration: string; instructions?: string }
 export interface PrescriptionInput {
@@ -232,13 +238,13 @@ export function buildDocumentSpec(input: DocumentInput, ctx: BuildContext): Docu
   switch (input.type) {
     case "prescription":
       sections = [
-        patientSection(input.patient),
+        patientFacts(input.patient),
         ...(input.diagnosis ? [{ kind: "keyValues", rows: [{ label: "Diagnosis", value: input.diagnosis }] } as DocumentSection] : []),
-        { kind: "heading", text: "Rx" },
+        { kind: "rx" },
         { kind: "table", headers: RX_HEADERS, rows: rxRows(input.items), widths: RX_WIDTHS },
         ...(input.advice ? [{ kind: "paragraph", text: `Advice: ${input.advice}` } as DocumentSection] : []),
         ...(input.followUp ? [{ kind: "keyValues", rows: [{ label: "Follow-up", value: input.followUp }] } as DocumentSection] : []),
-        sign("Prescribing Doctor"),
+        { ...sign("Prescribing Doctor"), serif: true } as DocumentSection,
       ];
       break;
     case "opd-summary":
@@ -401,5 +407,5 @@ export function buildDocumentSpec(input: DocumentInput, ctx: BuildContext): Docu
       break;
   }
 
-  return { ...base, sections };
+  return { ...base, sections, ...(input.type === "prescription" ? { prescriptionHead: true } : {}) };
 }
