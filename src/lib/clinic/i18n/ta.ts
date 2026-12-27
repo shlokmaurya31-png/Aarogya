@@ -4,6 +4,7 @@ export const REVIEW = "machine translation, pending native review (Clinic first,
 
 const d: Record<ClinicKey, string> = {
   "nav.today": "இன்று", "nav.followUps": "மறுபரிசோதனைகள்", "nav.day": "நாள் முடிவு", "nav.settings": "அமைப்புகள்",
+  "shell.signOut": "வெளியேறு", "shell.signOutFailed": "வெளியேற முடியவில்லை: நீங்கள் இன்னும் உள்நுழைந்துள்ளீர்கள். இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
   "shell.place": "பணியிடம்", "shell.language": "மொழி", "shell.clinic": "கிளினிக்",
   "setup.title": "உங்கள் கிளினிக்கை அமைக்கவும்", "setup.lead": "நான்கு விவரங்கள், சுமார் ஐந்து நிமிடங்கள். பின்னர் மாற்றலாம்.",
   "setup.name": "கிளினிக் பெயர்", "setup.address": "முகவரி", "setup.city": "நகரம்", "setup.pincode": "பின் கோடு",

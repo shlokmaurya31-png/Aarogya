@@ -7,6 +7,7 @@ const d: Record<ClinicKey, string> = {
   "nav.followUps": "फ़ॉलो-अप",
   "nav.day": "दिन का हिसाब",
   "nav.settings": "सेटिंग्स",
+  "shell.signOut": "लॉग आउट", "shell.signOutFailed": "लॉग आउट नहीं हो सका: आप अभी भी साइन इन हैं। कनेक्शन जाँचें और फिर कोशिश करें।",
   "shell.place": "काम की जगह",
   "shell.language": "भाषा",
   "shell.clinic": "क्लिनिक",

@@ -219,3 +219,38 @@ test("clinic: the clinic screens pass WCAG 2.2 AA (axe), in English and in Urdu 
     }
   }
 });
+
+test("clinic: sign-out is on every screen, desktop and phone, and a screen left open for 30 minutes goes to sign-in", async ({ page }) => {
+  const f = fixture();
+  const s = f.clinic.solo;
+  await page.clock.install();
+  await signIn(page, "/login", s.email, f.password);
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  for (const size of [{ width: 360, height: 640 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    for (const p of ["/clinic", "/clinic/follow-ups", "/clinic/day", "/clinic/settings"]) {
+      await page.goto(p);
+      await expect(page.getByRole("button", { name: "Sign out" })).toBeInViewport();
+    }
+  }
+  // Today refreshes itself, and says so: those requests don't keep the session alive (verify-postgres-auth-asvs A4b).
+  await page.goto("/clinic");
+  await expect(page.getByTestId("token-row").first()).toBeVisible();
+  const poll = page.waitForRequest((r) => r.url().endsWith("/api/clinic/today") && !!r.headers()["x-aarogya-background"]);
+  await page.clock.runFor(21_000);
+  await poll;
+  // The session has ended on the server: the screen, untouched for 30 minutes, doesn't stay up.
+  await page.route("**/api/scholar-auth/me", (r) => r.fulfill({ json: { user: null } }));
+  await page.clock.runFor(31 * 60_000);
+  await page.waitForURL(/\/hospital-os\/login/);
+  await expect(page.getByText(s.patientOne)).toHaveCount(0);
+  await page.unroute("**/api/scholar-auth/me");
+
+  // Signing out ends the session: going back, or opening Clinic again, shows the sign-in page.
+  await page.goto("/clinic");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/\/hospital-os\/login/);
+  expect((await page.request.get("/api/clinic/today")).status()).toBe(401);
+  await page.goto("/clinic");
+  await page.waitForURL(/\/hospital-os\/login/);
+});

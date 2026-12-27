@@ -1,15 +1,16 @@
 "use client";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
+import { BACKGROUND_HEADER } from "@/lib/auth/background";
 
 /**
  * Clinic first — the clinic screens' small, plain building blocks: phone-first (48px touch targets, 16px text so
  * phones don't zoom), no images or effects, so a mid-range Android phone on slow 4G stays fast (perf:mobile).
  */
-export async function api<T = Record<string, unknown>>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {
+export async function api<T = Record<string, unknown>>(url: string, init?: { method?: string; body?: unknown; background?: boolean }): Promise<T> {
   const res = await fetch(url, {
     method: init?.method ?? (init?.body !== undefined ? "POST" : "GET"),
-    headers: init?.body !== undefined ? { "content-type": "application/json" } : undefined,
+    headers: { ...(init?.body !== undefined ? { "content-type": "application/json" } : {}), ...(init?.background ? { [BACKGROUND_HEADER]: "1" } : {}) },
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   });

@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE } from "./sessionCookie";
+import { BACKGROUND_HEADER } from "./background";
 
 /**
  * Aarogya Scholar sessions are an httpOnly, HMAC-signed cookie — not a JWT
@@ -145,7 +146,8 @@ async function sessionState(sid: string, now = Date.now(), touch = true): Promis
   }
   const idle = now - row.lastSeenAt.getTime();
   if (row.wardDeviceId ? idle > WARD_LOCK_IDLE_MS : idle > SESSION_IDLE_MS) return row.wardDeviceId ? "LOCKED" : "DEAD";
-  if (touch && idle > TOUCH_MS) await prisma.userSession.update({ where: { id: row.id }, data: { lastSeenAt: new Date(now) } });
+  // A screen refreshing itself is not someone using it: such a request is answered, and the idle time keeps running.
+  if (touch && idle > TOUCH_MS && !(await headers()).has(BACKGROUND_HEADER)) await prisma.userSession.update({ where: { id: row.id }, data: { lastSeenAt: new Date(now) } });
   return "LIVE";
 }
 

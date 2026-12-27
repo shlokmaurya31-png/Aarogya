@@ -5,6 +5,7 @@ import { useClinicT, type ClinicKey } from "@/lib/clinic/i18n";
 import { LANGUAGES, type LanguageCode } from "@/lib/i18nShell";
 import { useLanguageStore } from "@/store/useLanguageStore";
 import { api, Btn, Field, Note, Panel, Pick, TextIn } from "./ui";
+import { IdleWatch, SignOut } from "./SignOut";
 
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + (m || 0); };
 
@@ -59,11 +60,13 @@ export function SetupForm() {
 
   return (
     <main id="main" lang={lang} dir={dir} className="mx-auto max-w-xl p-3">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h1 className="text-[22px] font-semibold">{t("setup.title")}</h1>
+      <IdleWatch />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h1 className="me-auto text-[22px] font-semibold">{t("setup.title")}</h1>
         <select aria-label={t("shell.language")} value={language} onChange={(e) => setLanguage(e.target.value as LanguageCode)} className="min-h-10 rounded-md border border-hairline bg-card px-2">
           {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.nativeLabel}</option>)}
         </select>
+        <SignOut />
       </div>
       <p className="mb-4 text-text-secondary">{t("setup.lead")}</p>
       <form onSubmit={submit} className="flex flex-col gap-4">

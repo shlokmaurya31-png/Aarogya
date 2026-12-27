@@ -8,6 +8,7 @@ const en = {
   "nav.followUps": "Follow-ups",
   "nav.day": "Day close",
   "nav.settings": "Settings",
+  "shell.signOut": "Sign out", "shell.signOutFailed": "Couldn't sign out: you are still signed in. Check the connection and try again.",
   "shell.place": "Working at",
   "shell.language": "Language",
   "shell.clinic": "Clinic",
